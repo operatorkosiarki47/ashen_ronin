@@ -64,6 +64,12 @@ func reset_position() -> void:
 	player.position = dummy.position + Vector2(0, 100)
 	player.velocity = Vector2.ZERO
 
+## Start each fight scenario from a clean state: dummy idle (no leftover
+## swing in progress), player recovered and in position.
+func prepare_fight() -> void:
+	await wait_until(func(): return dummy.state == 0 and player.state == 0)
+	reset_position()
+
 ## Wait until the dummy's attack is about to land in `seconds_before` seconds.
 func wait_for_dummy_swing(seconds_before: float) -> void:
 	await wait_until(func(): return dummy.state == 0)  # IDLE first, so we catch a fresh windup
@@ -117,11 +123,58 @@ func run() -> void:
 	await tap("attack")                       # cooldown over: works again
 	await frames(20)
 	check("attack works again after cooldown (damage %d)" % [hp - dummy.health], hp - dummy.health == 10)
+
+	# 1c) DEFLECT CANCELS any phase of any combo hit.
+	var back_to_idle := func(): return player.state == 0 and player.combo_cooldown_timer == 0.0
+	# Phase 1: wind-up of hit 1
+	await wait_until(back_to_idle)
+	await tap("attack")
+	await wait_until(func(): return player.state == 2)
+	var phase_ok: bool = player.state_time < player.attack_windup
+	await tap("deflect")
+	check("deflect during WIND-UP of hit 1 -> deflecting", phase_ok and player.state == 3)
+	# Phase 2: mid-swing (active) of hit 2
+	await wait_until(back_to_idle)
+	await tap("attack")
+	await wait_until(in_recovery)
+	await tap("attack")
+	await wait_until(func(): return player.combo_count == 2 and player.state_time >= player.attack_windup + 0.02)
+	phase_ok = player.hitbox.active
+	await tap("deflect")
+	check("deflect MID-SWING of hit 2 -> deflecting, sword hitbox off", phase_ok and player.state == 3 and not player.hitbox.active)
+	check("...combo reset, no cooldown (combo stopped early)", player.combo_count == 0 and player.combo_cooldown_timer == 0.0)
+	# Phase 3: recovery of hit 3 -> cooldown still applies
+	await wait_until(back_to_idle)
+	await tap("attack")
+	await wait_until(in_recovery)
+	await tap("attack")
+	await wait_until(func(): return player.combo_count == 2)
+	await wait_until(in_recovery)
+	await tap("attack")
+	await wait_until(func(): return player.combo_count == 3)
+	await wait_until(in_recovery)
+	await tap("deflect")
+	check("deflect during RECOVERY of hit 3 -> deflecting", player.state == 3)
+	check("...full combo used, so cooldown started", player.combo_cooldown_timer > 0.0)
+
+	# 1d) REAL FIGHT: caught mid-swing by the dummy's attack, deflect anyway.
+	await wait_until(back_to_idle)
 	dummy.idle_time = 1.2
+	await frames(130)  # let posture drain so the next check is clean
+	await prepare_fight()
+	var my_hp0: float = player.health
+	# Start swinging 0.25 s before impact: the swing's own wind-up (0.07 s)
+	# eats into that, leaving a fair ~0.1 s to deflect from mid-swing.
+	await wait_for_dummy_swing(0.25)
+	await tap("attack")
+	await wait_until(func(): return player.state == 2 and player.hitbox.active)  # we're mid-swing...
+	await tap("deflect")                                                     # ...dummy about to hit
+	await wait_for_swing_to_end()
+	check("deflect out of a mid-swing attack works in a real fight (health %d -> %d)" % [my_hp0, player.health], player.health == my_hp0 and dummy.state == 4)
 
 	# 2) PERFECT DEFLECT: click ~0.07 s before the swing lands.
 	await frames(130)  # let the 8 posture from the attack drain away first
-	reset_position()
+	await prepare_fight()
 	var my_hp: float = player.health
 	await wait_for_dummy_swing(0.07)
 	await tap("deflect")
@@ -131,7 +184,7 @@ func run() -> void:
 	check("perfect deflect: dummy posture +30 (now %d)" % dummy.posture, dummy.posture >= 29.0)
 
 	# 3) TOO EARLY: click at the very start of the windup (0.55 s early).
-	reset_position()
+	await prepare_fight()
 	my_hp = player.health
 	await wait_for_dummy_swing(dummy.windup_time)
 	await tap("deflect")
@@ -140,7 +193,7 @@ func run() -> void:
 
 	# 4) PERFECT TIMING BUT LOOKING AWAY: deflect must fail.
 	await frames(30)
-	reset_position()
+	await prepare_fight()
 	my_hp = player.health
 	aim_at_dummy = false
 	await wait_for_dummy_swing(0.07)
@@ -151,7 +204,7 @@ func run() -> void:
 
 	# 5) DODGE through the swing (i-frames).
 	await frames(30)
-	reset_position()
+	await prepare_fight()
 	my_hp = player.health
 	player.last_move_direction = Vector2.UP  # dodge INTO the dummy: only i-frames can save us
 	# 0.10 s before impact. (Pressing on the very frame the hit lands is too
@@ -165,7 +218,7 @@ func run() -> void:
 	var deflects := 0
 	while dummy.state != 5 and deflects < 6:
 		await frames(30)
-		reset_position()
+		await prepare_fight()
 		await wait_for_dummy_swing(0.07)
 		await tap("deflect")
 		await wait_for_swing_to_end()

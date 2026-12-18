@@ -224,7 +224,11 @@ func _state_dodge(_delta: float) -> void:
 #   WIND-UP  -> sword goes back. Can't hurt anyone yet.
 #   ACTIVE   -> sword sweeps across. The hitbox is ON.
 #   RECOVERY -> sword returns. You're vulnerable, but you can cancel
-#               into a deflect, a dodge, or the next swing (combo).
+#               into a dodge or the next swing (combo).
+#
+# DEFLECT can interrupt ANY phase of ANY swing, even mid-swing. Defense
+# always comes first: you're never "stuck" in an attack when the enemy
+# strikes. (Deflecting out of the 3rd hit still starts the combo cooldown.)
 #
 # COMBO: click again during recovery to chain up to 3 swings. After the 3rd
 # swing you can't attack for "combo_cooldown" seconds (the sword turns dull).
@@ -243,6 +247,11 @@ func _start_attack() -> void:
 
 
 func _state_attack(delta: float) -> void:
+	# Deflect cancels the swing at any moment (wind-up, active or recovery).
+	if Input.is_action_just_pressed("deflect"):
+		_start_deflect()
+		return
+
 	var t: float = state_time
 	var start_angle: float = -swing_angle * swing_side
 	var end_angle: float = swing_angle * swing_side
@@ -267,10 +276,8 @@ func _state_attack(delta: float) -> void:
 		sword_pivot.rotation = lerpf(end_angle, 0.0, p)
 		velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
 
-		# Cancels: recovery can be interrupted.
-		if Input.is_action_just_pressed("deflect"):
-			_start_deflect()
-		elif _wants_dodge():
+		# Recovery can also be cancelled into a dodge or the next swing.
+		if _wants_dodge():
 			_start_dodge(_read_move_input())
 		elif attack_buffer_timer > 0.0 and combo_count < combo_length:
 			_start_attack()  # next hit of the combo
