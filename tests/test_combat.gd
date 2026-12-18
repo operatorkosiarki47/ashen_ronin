@@ -70,10 +70,10 @@ func prepare_fight() -> void:
 	await wait_until(func(): return dummy.state == 0 and player.state == 0)
 	reset_position()
 
-## Wait until the dummy's attack is about to land in `seconds_before` seconds.
+## Wait until the dummy's blade will REACH the player in `seconds_before` seconds.
 func wait_for_dummy_swing(seconds_before: float) -> void:
 	await wait_until(func(): return dummy.state == 0)  # IDLE first, so we catch a fresh windup
-	await wait_until(func(): return dummy.state == 1 and dummy.state_time >= dummy.windup_time - seconds_before)
+	await wait_until(func(): return (dummy.state == 1 or dummy.state == 2) and dummy.time_until_impact() <= seconds_before)
 
 ## Deflect the dummy's attacks until its stance breaks.
 func break_stance() -> void:
@@ -225,7 +225,51 @@ func run() -> void:
 	await wait_for_swing_to_end()
 	check("dodge with good timing: no damage (health %d)" % player.health, player.health == my_hp)
 
+	# 7) DEFLECT TIMING MATCHES THE VISIBLE SWING.
+	# Record where the dummy's blade points at the moment its hit connects.
+	var blade_angle_at_hit := [INF]
+	dummy.hitbox.hit_landed.connect(func(_t, _r): blade_angle_at_hit[0] = dummy.weapon_pivot.rotation)
+
+	# (Refill health so a hit can't trigger the "you fell, health restored" refill.)
+	player.health = player.max_health
+
+	# a) Too early: weapon still being pulled back (moving AWAY from you).
+	dummy.posture = 0.0
+	await frames(30)
+	await prepare_fight()
+	my_hp = player.health
+	await wait_for_dummy_swing(0.35)
+	var phase_a: int = dummy.state
+	await tap("deflect")
+	await wait_for_swing_to_end()
+	check("deflect while sword is pulled back AWAY (windup) -> too early, hit", phase_a == 1 and player.health == my_hp - 20)
+	check("the hit connected when the blade pointed AT the player (angle %.2f rad)" % blade_angle_at_hit[0], absf(blade_angle_at_hit[0]) <= dummy.hit_arc + 0.05)
+
+	# b) A little moment before the sweep (end of windup): deflected.
+	dummy.posture = 0.0
+	await frames(30)
+	await prepare_fight()
+	my_hp = player.health
+	await wait_for_dummy_swing(0.12)
+	var phase_b: int = dummy.state
+	await tap("deflect")
+	await wait_for_swing_to_end()
+	check("deflect just BEFORE the sweep -> deflected", phase_b == 1 and player.health == my_hp and dummy.state == 4)
+
+	# c) Sword already sweeping TOWARD you: deflected.
+	dummy.posture = 0.0
+	await frames(30)
+	await prepare_fight()
+	my_hp = player.health
+	await wait_until(func(): return dummy.state == 0)
+	await wait_until(func(): return dummy.state == 2 and dummy.time_until_impact() <= 0.06)
+	var swinging_toward: bool = dummy.state == 2 and dummy.weapon_pivot.rotation < -dummy.hit_arc
+	await tap("deflect")
+	await wait_for_swing_to_end()
+	check("deflect while sword swings TOWARD you -> deflected", swinging_toward and player.health == my_hp and dummy.state == 4)
+
 	# 6) STANCE BREAK -> stagger -> CRITICAL HIT.
+	dummy.posture = 0.0
 	dummy.health = dummy.max_health  # so the critical can't "defeat" it and reset its health
 	await break_stance()
 	check("stance broken after deflects -> dummy staggered (BROKEN)", dummy.state == 5)

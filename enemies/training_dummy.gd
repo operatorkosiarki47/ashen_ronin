@@ -18,8 +18,11 @@ enum State { IDLE, WINDUP, ATTACK, RECOVER, STAGGER, BROKEN, EXECUTED }
 @export_group("Attack")
 @export var attack_range: float = 160.0   # only attacks if you're this close
 @export var idle_time: float = 1.2        # pause between attacks
-@export var windup_time: float = 0.55     # warning time: your cue to deflect
-@export var active_time: float = 0.12     # the swing itself
+@export var windup_time: float = 0.55     # warning time: weapon pulled back, glowing orange
+@export var swing_time: float = 0.2       # the full sweep, from one side to the other
+# The hit lands when the blade is within this angle (radians) of pointing
+# at you, i.e. at the moment it actually REACHES you.
+@export var hit_arc: float = 0.35
 @export var recover_time: float = 0.5
 @export var attack_damage: float = 20.0
 
@@ -53,6 +56,7 @@ var health: float = 100.0
 var posture: float = 0.0
 var posture_regen_timer: float = 0.0
 var player: Node2D
+var swing_hit_started: bool = false  # has this swing's hitbox switched on yet?
 
 
 func _ready() -> void:
@@ -92,11 +96,21 @@ func _physics_process(delta: float) -> void:
 			body.color = COLOR_NORMAL.lerp(COLOR_WINDUP, p)
 			if state_time >= windup_time:
 				_change_state(State.ATTACK)
-				hitbox.start()
+				swing_hit_started = false
 
 		State.ATTACK:
-			weapon_pivot.rotation = lerpf(-SWING_ANGLE, SWING_ANGLE, state_time / active_time)
-			if state_time >= active_time:
+			# The sweep: from pulled-back, THROUGH the player, to the other side.
+			weapon_pivot.rotation = lerpf(-SWING_ANGLE, SWING_ANGLE, state_time / swing_time)
+			# The blade is dangerous only while it's actually crossing the
+			# player (pointing within "hit_arc" of them). That's the moment of
+			# IMPACT, and the moment your deflect has to cover.
+			var crossing: bool = absf(weapon_pivot.rotation) <= hit_arc
+			if crossing and not swing_hit_started:
+				swing_hit_started = true
+				hitbox.start()
+			elif not crossing and swing_hit_started:
+				hitbox.stop()
+			if state_time >= swing_time:
 				_change_state(State.RECOVER)
 
 		State.RECOVER:
@@ -145,6 +159,19 @@ func _change_state(new_state: State) -> void:
 			_face_player()  # aim once, then commit
 		_:
 			body.color = COLOR_NORMAL
+
+
+## Seconds until the blade reaches the player (only meaningful while
+## winding up or swinging). Handy for tests, and later for AI or sound cues.
+func time_until_impact() -> float:
+	# The blade reaches the hit arc this far into the sweep:
+	var impact_in_swing: float = swing_time * (SWING_ANGLE - hit_arc) / (2.0 * SWING_ANGLE)
+	match state:
+		State.WINDUP:
+			return windup_time - state_time + impact_in_swing
+		State.ATTACK:
+			return impact_in_swing - state_time
+	return INF
 
 
 func _face_player() -> void:
