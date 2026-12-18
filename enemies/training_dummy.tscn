@@ -15,6 +15,8 @@ size = Vector2(80, 120)
 size = Vector2(40, 60)
 
 [node name="TrainingDummy" type="CharacterBody2D" groups=["enemy"]]
+collision_layer = 16
+collision_mask = 9
 motion_mode = 1
 script = ExtResource("1_script")
 

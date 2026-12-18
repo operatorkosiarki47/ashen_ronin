@@ -72,6 +72,12 @@ const SWORD_DEFLECT_POSE: float = -1.35  # sword held across the body (radians)
 @onready var hitbox: Hitbox = $AimPivot/SwordHitbox
 @onready var health_bar: Bar = $HealthBar
 @onready var camera: Camera2D = $Camera2D
+@onready var feet_shape: CollisionShape2D = $CollisionShape2D
+
+# Collision layers (named in Project Settings > Layer Names > 2D Physics).
+const PLAYER_BODY_LAYER: int = 4
+const ENEMY_BODY_LAYER: int = 5
+var passing_through_enemies: bool = false  # dodging through an enemy's body
 
 # ---------- Current situation ----------
 var state: State = State.MOVE
@@ -160,6 +166,11 @@ func _physics_process(delta: float) -> void:
 		sword_glow.modulate.a = strength
 	else:
 		sword_glow.visible = false
+
+	# After a dodge through an enemy, become solid again, but only once we've
+	# fully stepped out of its body (otherwise the two bodies would shove).
+	if passing_through_enemies and state != State.DODGE and not _overlapping_enemy_body():
+		_set_pass_through_enemies(false)
 
 	# Move! move_and_slide uses "velocity" and slides along walls and pillars.
 	move_and_slide()
@@ -251,6 +262,7 @@ func _start_dodge(input_direction: Vector2) -> void:
 
 	velocity = dodge_direction * dodge_speed
 	is_invincible = true
+	_set_pass_through_enemies(true)  # slip through enemies (walls still stop us)
 
 	# Placeholder "animation": squash down and turn see-through while invincible.
 	visual.scale.y = 0.75
@@ -272,6 +284,25 @@ func _state_dodge(_delta: float) -> void:
 	if state_time >= dodge_duration:
 		_change_state(State.MOVE)
 		dodge_cooldown_timer = dodge_cooldown
+
+
+## Turn "ghost mode" against enemy bodies on or off. Both sides must ignore
+## each other: we stop colliding with the enemy layer, and we leave the
+## player-body layer so enemies stop colliding with us.
+func _set_pass_through_enemies(on: bool) -> void:
+	passing_through_enemies = on
+	set_collision_mask_value(ENEMY_BODY_LAYER, not on)
+	set_collision_layer_value(PLAYER_BODY_LAYER, not on)
+
+
+## Are our feet currently inside an enemy's body? Asks the physics engine
+## directly: "does this shape, right here, touch anything on the enemy layer?"
+func _overlapping_enemy_body() -> bool:
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = feet_shape.shape
+	query.transform = feet_shape.global_transform
+	query.collision_mask = 1 << (ENEMY_BODY_LAYER - 1)  # layer 5 = bit value 16
+	return not get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 # ================= ATTACK state: swing the sword =================
