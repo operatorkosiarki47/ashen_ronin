@@ -18,6 +18,23 @@ collision_layer = 16
 collision_mask = 9
 motion_mode = 1
 script = ExtResource("1_script")
+idle_time = 0.8
+recover_time = 0.5
+enraged_speedup = 0.75
+move_speed = 170.0
+preferred_distance = 380.0
+distance_tolerance = 70.0
+strafe_speed = 110.0
+acceleration = 1100.0
+max_health = 250.0
+max_posture = 120.0
+hit_posture_factor = 1.0
+stagger_time = 0.8
+broken_time = 3.0
+posture_regen_delay = 2.5
+posture_regen_rate = 10.0
+critical_multiplier = 1.0
+enrage_time = 1.0
 
 [node name="Shadow" type="Polygon2D" parent="."]
 color = Color(0, 0, 0, 0.35)

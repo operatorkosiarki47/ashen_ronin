@@ -1,0 +1,403 @@
+class_name BossBase
+extends CharacterBody2D
+## The shared "skeleton" of every boss. A boss script starts with
+## `extends BossBase` and gets all of this for free:
+##
+##   - health and POSTURE (fills when you deflect, slowly drains back)
+##   - STANCE BREAK -> CRITICAL HIT, with the red mark over its head
+##   - ENRAGE (phase 2) at half health
+##   - dying, the "defeated" signal the arena listens for
+##   - COMBOS: picking one at random (never the same twice in a row),
+##     stepping through its hits, each with its own windup (the rhythm)
+##   - facing the player, walking around them, getting hit
+##
+## What a boss writes itself is only what makes it UNIQUE: its moves.
+## It does that by filling in the "HOOKS" at the bottom of this file:
+## empty functions that this script calls at the right moment, and that
+## the boss script replaces with its own version (that's called OVERRIDING).
+##
+## The numbers (health, speed...) are set per boss in its scene file,
+## so they still show up in the Inspector.
+
+## Every boss shares these states. Tests refer to them by number (IDLE = 0...).
+## LEAP is for bosses with an evasive move (the archer); others never use it.
+enum State { IDLE, WINDUP, ATTACK, RECOVER, STAGGER, BROKEN, EXECUTED, ENRAGE, DEAD, LEAP }
+
+## Sent once, when its health reaches zero. The arena shows the victory screen.
+signal defeated
+
+@export_group("Attacks")
+@export var idle_time: float = 1.0        # pause between combos
+@export var recover_time: float = 0.7     # catching its breath after a combo
+@export var enraged_speedup: float = 0.8  # phase 2: windups are this much shorter
+
+@export_group("Movement")
+@export var can_move: bool = true
+@export var move_speed: float = 100.0
+@export var preferred_distance: float = 150.0  # it tries to stay this far from you
+@export var distance_tolerance: float = 30.0
+@export var strafe_speed: float = 40.0         # circling you when the distance is right
+@export var acceleration: float = 700.0
+
+@export_group("Health and Posture")
+@export var max_health: float = 300.0
+@export var max_posture: float = 150.0
+@export var hit_posture_factor: float = 1.0      # how much posture your sword does to it
+@export var stagger_time: float = 0.7
+@export var broken_time: float = 3.0
+@export var posture_regen_delay: float = 3.0
+@export var posture_regen_rate: float = 8.0
+@export var critical_multiplier: float = 1.0     # critical hits deal this much more damage
+@export var critical_stand_distance: float = 0.0 # where the player stands for the finisher (0 = player's default)
+@export var enrage_time: float = 1.0
+
+# ---- Set by each boss in its _init() (not tuning numbers, so not in the Inspector) ----
+var display_name: String = "THE BOSS"   # the boss bar and victory screen
+var short_name: String = "BOSS"         # "BOSS DEFEATED", "THE BOSS IS ENRAGED!"
+var death_hint: String = ""             # tip on the defeat screen
+var color_normal: Color = Color.GRAY
+var color_enraged: Color = Color.DARK_RED
+var color_stagger: Color = Color(0.55, 0.55, 0.7)
+var color_broken: Color = Color(0.3, 0.3, 0.4)
+var enrage_text_color: Color = Color(1.0, 0.08, 0.08)
+var head_height: float = 150.0      # floating texts appear around this height
+var body_center: float = 64.0       # where sparks appear
+var spark_size: float = 64.0
+var broken_squash: float = 0.88     # squashed down while stance-broken
+var broken_wobble_speed: float = 7.0
+var broken_wobble: float = 0.06
+var enrage_tremble: float = 2.5
+var death_fall_time: float = 0.6
+var walk_bob_speed: float = 9.0
+var walk_bob_height: float = 4.0
+
+## The boss's moves are its own enum; the base only stores the number.
+var current_move: int = 0
+## Its hitboxes: every one is switched off whenever the state changes.
+var hitboxes: Array[Hitbox] = []
+
+## COMBOS: each combo is a list of hits: [move, windup seconds before it].
+var combos: Array = []
+var enraged_combos: Array = []   # added to the pool in phase 2
+
+@onready var visual: Node2D = $Visual
+@onready var body: ColorRect = $Visual/Body
+@onready var aim_pivot: Node2D = $AimPivot
+@onready var critical_mark: Node2D = $CriticalMark
+
+var state: State = State.IDLE
+var state_time: float = 0.0
+var health: float = 300.0
+var posture: float = 0.0
+var posture_regen_timer: float = 0.0
+var enraged: bool = false
+var enrage_pending: bool = false
+var player: Node2D
+var base_color: Color
+
+var combo: Array = []
+var last_combo: Array = []
+var combo_index: int = 0
+var current_windup: float = 0.5
+
+var strafe_direction: float = 1.0
+var walk_cycle: float = 0.0
+
+
+func _ready() -> void:
+	health = max_health
+	base_color = color_normal
+	critical_mark.visible = false
+	_setup()
+
+
+func _physics_process(delta: float) -> void:
+	state_time += delta
+	if player == null:
+		player = get_tree().get_first_node_in_group("player")
+	_tick(delta)
+
+	if state == State.DEAD:
+		velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
+		move_and_slide()
+		return
+
+	if state != State.BROKEN and state != State.EXECUTED:
+		posture_regen_timer -= delta
+		if posture_regen_timer <= 0.0:
+			posture = maxf(posture - posture_regen_rate * delta, 0.0)
+
+	_animate(delta)
+	match state:
+		State.IDLE:
+			_face_player()
+			if enrage_pending:
+				_start_enrage()
+			else:
+				_decide()
+		State.WINDUP:
+			_process_windup(delta)
+		State.ATTACK:
+			_process_attack(delta)
+		State.RECOVER:
+			if state_time >= recover_time:
+				_change_state(State.IDLE)
+		State.STAGGER:
+			if state_time >= stagger_time:
+				_change_state(State.IDLE)
+		State.BROKEN:
+			visual.rotation = sin(state_time * broken_wobble_speed) * broken_wobble
+			critical_mark.scale = Vector2.ONE * (1.0 + 0.2 * sin(state_time * 12.0))
+			if state_time >= broken_time:
+				posture = 0.0
+				_change_state(State.IDLE)
+		State.EXECUTED:
+			if state_time >= 2.0:  # safety net
+				_change_state(State.IDLE)
+		State.ENRAGE:
+			visual.position.x = sin(state_time * 60.0) * enrage_tremble
+			if state_time >= enrage_time:
+				visual.position.x = 0.0
+				_change_state(State.IDLE)
+		_:
+			_process_other_state(delta)
+
+	_move(delta)
+
+
+# ================= COMBOS =================
+func _pick_combo() -> Array:
+	var pool: Array = combos.duplicate()
+	if enraged:
+		pool.append_array(enraged_combos)
+	var choice: Array = pool.pick_random()
+	for i in 10:  # avoid the same combo twice in a row
+		if choice != last_combo:
+			break
+		choice = pool.pick_random()
+	return choice
+
+
+func _start_combo(chosen: Array) -> void:
+	combo = chosen
+	last_combo = chosen
+	combo_index = 0
+	_on_combo_start()
+	_start_windup()
+
+
+func _start_windup() -> void:
+	_change_state(State.WINDUP)
+	current_move = combo[combo_index][0]
+	current_windup = combo[combo_index][1] * (enraged_speedup if enraged else 1.0)
+	_on_windup_start()
+	_face_player()
+
+
+## Call when a hit of the combo is finished: next hit, or catch its breath.
+func _next_hit() -> void:
+	combo_index += 1
+	if combo_index < combo.size():
+		_start_windup()
+	else:
+		_change_state(State.RECOVER)
+
+
+func is_last_hit() -> bool:
+	return combo_index >= combo.size() - 1
+
+
+# ================= STATES =================
+func _change_state(new_state: State) -> void:
+	for hb in hitboxes:
+		hb.stop()
+	state = new_state
+	state_time = 0.0
+	visual.rotation = 0.0
+	visual.scale.y = 1.0
+	critical_mark.visible = false
+	match new_state:
+		State.STAGGER:
+			body.color = color_stagger
+		State.BROKEN, State.EXECUTED:
+			body.color = color_broken
+			visual.scale.y = broken_squash
+			critical_mark.visible = new_state == State.BROKEN
+		State.WINDUP, State.ATTACK, State.DEAD:
+			pass
+		State.IDLE:
+			body.color = base_color
+			strafe_direction = [-1.0, 1.0].pick_random()
+		_:
+			body.color = base_color
+	_on_state_changed(new_state)
+
+
+func _start_enrage() -> void:
+	enrage_pending = false
+	enraged = true
+	base_color = color_enraged
+	_change_state(State.ENRAGE)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 10), "THE %s IS ENRAGED!" % short_name, enrage_text_color, 28)
+	_on_enrage()
+
+
+# ================= MOVING AROUND =================
+func _face_player() -> void:
+	if player == null:
+		return
+	# Aim at the player's body (chest height), from our weapon's height.
+	var target: Vector2 = player.global_position + Vector2(0, -30)
+	aim_pivot.rotation = (target - aim_pivot.global_position).angle()
+	var dx: float = player.global_position.x - global_position.x
+	if absf(dx) > 1.0:
+		visual.scale.x = signf(dx)
+
+
+func _player_alive() -> bool:
+	return player != null and player.health > 0.0
+
+
+## The usual footwork between attacks: walk closer if too far, back off if
+## too close, circle around you if the distance is right.
+func _idle_footwork(speed: float, backpedal_speed: float, circle_speed: float) -> Vector2:
+	var to_player: Vector2 = player.global_position - global_position
+	var toward: Vector2 = to_player.normalized()
+	var d: float = to_player.length()
+	if d > preferred_distance + distance_tolerance:
+		return toward * speed
+	if d < preferred_distance - distance_tolerance:
+		return -toward * backpedal_speed
+	return toward.orthogonal() * strafe_direction * circle_speed
+
+
+## The little hop of a walk cycle. Call after move_and_slide().
+func _walk_bob(delta: float) -> void:
+	if state == State.IDLE and velocity.length() > 20.0:
+		walk_cycle += delta * walk_bob_speed
+		visual.position.y = -absf(sin(walk_cycle)) * walk_bob_height
+	else:
+		visual.position.y = 0.0
+
+
+# ================= GETTING HIT =================
+## The player's sword hits us. Super armor: it never interrupts our attacks.
+func receive_hit(attack: Hitbox) -> String:
+	if state == State.DEAD or _is_invulnerable():
+		return "dodged"
+	if state != State.BROKEN:
+		_add_posture(attack.posture_damage * hit_posture_factor)
+	_take_damage(attack.damage)
+	return "hit"
+
+
+func can_be_critically_hit() -> bool:
+	return state == State.BROKEN
+
+
+func begin_critical() -> void:
+	_change_state(State.EXECUTED)
+
+
+func receive_critical(damage: float) -> void:
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 50), "CRITICAL!", Color(1.0, 0.25, 0.2), 32)
+	GameFeel.spark(get_parent(), global_position + Vector2(0, -body_center), Color(1.0, 0.3, 0.25), spark_size)
+	posture = 0.0
+	_take_damage(damage * critical_multiplier)
+	if state == State.EXECUTED:
+		_change_state(State.STAGGER)
+
+
+func _take_damage(damage: float) -> void:
+	health -= damage
+	GameFeel.floating_text(get_parent(), global_position + Vector2(randf_range(-20, 20), -head_height), str(int(damage)), Color.WHITE)
+	visual.modulate = Color(2.5, 2.5, 2.5)
+	create_tween().tween_property(visual, "modulate", Color.WHITE, 0.15)
+	if health <= 0.0:
+		_die()
+	elif not enraged and health <= max_health * 0.5:
+		enrage_pending = true  # roars as soon as its current action finishes
+
+
+func _add_posture(amount: float) -> void:
+	posture_regen_timer = posture_regen_delay
+	if state == State.BROKEN or state == State.EXECUTED or state == State.DEAD:
+		return
+	posture += amount
+	if posture >= max_posture:
+		posture = max_posture
+		_change_state(State.BROKEN)
+		Sfx.play("stance_break")
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 30), "STANCE BROKEN!", Color(1.0, 0.6, 0.2), 26)
+		GameFeel.hitstop(self, 0.15)
+
+
+func _die() -> void:
+	health = 0.0
+	_change_state(State.DEAD)
+	body.color = color_broken
+	remove_from_group("enemy")
+	$CollisionShape2D.set_deferred("disabled", true)  # you can walk over it
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 50), "%s DEFEATED" % short_name, Color(1.0, 0.85, 0.3), 32)
+	GameFeel.hitstop(self, 0.35, 0.1)
+	Sfx.play("stance_break", 2.0, 0.0)
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(visual, "rotation", -1.45 * visual.scale.x, death_fall_time).set_ease(Tween.EASE_IN)
+	tween.tween_property(visual, "modulate", Color(0.6, 0.6, 0.6, 1.0), death_fall_time)
+	tween.tween_property(aim_pivot, "modulate:a", 0.0, 0.4)
+	defeated.emit()
+
+
+# ================= HOOKS: each boss fills these in =================
+## Once, when the boss enters the level (connect hitboxes, set damage...).
+func _setup() -> void:
+	pass
+
+## Every frame, before anything else (timers...).
+func _tick(_delta: float) -> void:
+	pass
+
+## Every frame, before the state logic: pose the weapon for the current state.
+func _animate(_delta: float) -> void:
+	pass
+
+## IDLE: decide whether (and which) combo to start.
+func _decide() -> void:
+	pass
+
+## WINDUP: the telegraph. Call _change_state(State.ATTACK) when it's over.
+func _process_windup(_delta: float) -> void:
+	pass
+
+## ATTACK: the strike. Call _next_hit() when it's over.
+func _process_attack(_delta: float) -> void:
+	pass
+
+## A state the base doesn't know (like the archer's LEAP).
+func _process_other_state(_delta: float) -> void:
+	pass
+
+## Walking, dashing, lunging. Must call move_and_slide().
+func _move(_delta: float) -> void:
+	move_and_slide()
+
+## Seconds until the current attack can hit (for tests, AI, sounds...).
+func time_until_impact() -> float:
+	return INF
+
+func _on_combo_start() -> void:
+	pass
+
+func _on_windup_start() -> void:
+	pass
+
+func _on_state_changed(_new_state: State) -> void:
+	pass
+
+## Extra roar effects (sound, screen shake).
+func _on_enrage() -> void:
+	pass
+
+## True while it can't be hit (mid-leap...).
+func _is_invulnerable() -> bool:
+	return false

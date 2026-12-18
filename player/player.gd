@@ -565,9 +565,9 @@ func _start_critical(target: Node2D) -> void:
 	var from_enemy: Vector2 = global_position - target.global_position
 	if from_enemy.length() < 1.0:
 		from_enemy = Vector2.DOWN
-	# Big enemies can ask us to stand further back ("critical_stand_distance").
+	# Big enemies can ask us to stand further back ("critical_stand_distance", 0 = our default).
 	var stand_distance: float = critical_distance
-	if "critical_stand_distance" in target:
+	if "critical_stand_distance" in target and target.critical_stand_distance > 0.0:
 		stand_distance = target.critical_stand_distance
 	critical_stand_position = target.global_position + from_enemy.normalized() * stand_distance
 	attack_direction = -from_enemy.normalized()
