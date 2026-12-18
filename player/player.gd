@@ -34,7 +34,6 @@ enum State { MOVE, DODGE, ATTACK, DEFLECT, HURT }
 @export var attack_windup: float = 0.07       # seconds raising the sword (no damage yet)
 @export var attack_active: float = 0.10       # seconds the swing can hit ("active frames")
 @export var attack_recovery: float = 0.20     # seconds recovering (you're open to hits!)
-@export var attack_lunge_speed: float = 260.0 # small step forward during the swing
 @export var attack_buffer_time: float = 0.15  # click a bit early to chain the next swing
 @export var swing_angle: float = 1.3          # half the swing arc, in radians (1.3 = ~75 degrees)
 
@@ -228,7 +227,7 @@ func _state_attack(delta: float) -> void:
 			hitbox.start()
 		var p: float = (t - attack_windup) / attack_active
 		sword_pivot.rotation = lerpf(start_angle, end_angle, p)
-		velocity = attack_direction * attack_lunge_speed
+		velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
 
 	elif t < attack_windup + attack_active + attack_recovery:
 		# RECOVERY

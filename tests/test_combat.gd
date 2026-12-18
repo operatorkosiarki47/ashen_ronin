@@ -81,9 +81,11 @@ func run() -> void:
 
 	# 1) ATTACK hits the dummy.
 	var hp: float = dummy.health
+	var start_pos: Vector2 = player.position
 	await tap("attack")
 	await frames(20)
 	check("attack hits dummy: health %d -> %d (expect -10)" % [hp, dummy.health], dummy.health == hp - 10)
+	check("attack does not move the player forward (moved %.1f px)" % player.position.distance_to(start_pos), player.position.distance_to(start_pos) < 1.0)
 	check("attack adds a little posture: %d (expect 8)" % dummy.posture, is_equal_approx(dummy.posture, 8.0))
 
 	# 2) PERFECT DEFLECT: click ~0.07 s before the swing lands.
