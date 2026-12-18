@@ -28,6 +28,7 @@ func _ready() -> void:
 	# Several players, so sounds can overlap (a swing AND a clang at once).
 	for i in 12:
 		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"  # the "Sound effects" volume slider controls this bus
 		add_child(p)
 		_players.append(p)
 	_build_sounds()

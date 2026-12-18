@@ -1,0 +1,77 @@
+extends Node
+## GAME SETTINGS (an autoload: use it anywhere as "Settings").
+## Remembers the audio settings and saves them to a file, so they're
+## still there next time you start the game.
+##
+## AUDIO BUSES work like a mixing desk: every sound goes into a "bus"
+## (a channel), each bus has a volume fader, and buses flow into "Master".
+##   sound effects -> [SFX bus] -> [Master bus] -> your speakers
+## Later, music gets its own "Music" bus and its own slider.
+## (See them in Godot: the "Audio" tab at the bottom of the editor.)
+
+const SFX_BUS: String = "SFX"
+
+## Where the settings are saved. "user://" is a folder Godot gives every game
+## (on Windows: %APPDATA%\Godot\app_userdata\parry the platypus).
+var save_path: String = "user://settings.cfg"
+
+var master_volume: float = 0.8   # 0.0 = silent, 1.0 = full
+var sfx_volume: float = 1.0
+var muted: bool = false
+
+
+func _ready() -> void:
+	# Create the SFX bus (if the project doesn't have one yet), flowing into Master.
+	if AudioServer.get_bus_index(SFX_BUS) == -1:
+		AudioServer.add_bus()
+		var index: int = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(index, SFX_BUS)
+		AudioServer.set_bus_send(index, "Master")
+	load_settings()
+	apply()
+
+
+func set_master_volume(value: float) -> void:
+	master_volume = clampf(value, 0.0, 1.0)
+	apply()
+
+
+func set_sfx_volume(value: float) -> void:
+	sfx_volume = clampf(value, 0.0, 1.0)
+	apply()
+
+
+func set_muted(value: bool) -> void:
+	muted = value
+	apply()
+
+
+## Push the numbers to the audio buses.
+func apply() -> void:
+	_set_bus("Master", master_volume, muted)
+	_set_bus(SFX_BUS, sfx_volume, false)
+
+
+func _set_bus(bus_name: String, volume: float, force_mute: bool) -> void:
+	var index: int = AudioServer.get_bus_index(bus_name)
+	# Our ears hear loudness in DECIBELS (a log scale), so a slider at 50%
+	# is converted with linear_to_db: 0.5 -> about -6 dB.
+	AudioServer.set_bus_volume_db(index, linear_to_db(maxf(volume, 0.0001)))
+	AudioServer.set_bus_mute(index, force_mute or volume <= 0.0)
+
+
+func save_settings() -> void:
+	var config := ConfigFile.new()
+	config.set_value("audio", "master_volume", master_volume)
+	config.set_value("audio", "sfx_volume", sfx_volume)
+	config.set_value("audio", "muted", muted)
+	config.save(save_path)
+
+
+func load_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load(save_path) != OK:
+		return  # first time playing: keep the defaults
+	master_volume = config.get_value("audio", "master_volume", master_volume)
+	sfx_volume = config.get_value("audio", "sfx_volume", sfx_volume)
+	muted = config.get_value("audio", "muted", muted)

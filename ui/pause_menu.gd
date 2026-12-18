@@ -11,6 +11,9 @@ extends CanvasLayer
 @onready var resume_button: Button = $Root/Center/Box/ResumeButton
 @onready var restart_button: Button = $Root/Center/Box/RestartButton
 @onready var quit_button: Button = $Root/Center/Box/QuitButton
+@onready var settings_button: Button = $Root/Center/Box/SettingsButton
+@onready var box: VBoxContainer = $Root/Center/Box
+@onready var settings_panel: VBoxContainer = $Root/Center/SettingsPanel
 
 
 func _ready() -> void:
@@ -18,6 +21,11 @@ func _ready() -> void:
 	resume_button.pressed.connect(resume)
 	restart_button.pressed.connect(_restart)
 	quit_button.pressed.connect(func(): get_tree().quit())
+	settings_button.pressed.connect(open_settings)
+	settings_panel.closed.connect(func():
+		box.visible = true
+		settings_button.grab_focus())
+	settings_panel.visible = false
 
 
 # _unhandled_input gets key presses that no button/UI used up first.
@@ -33,12 +41,21 @@ func _unhandled_input(event: InputEvent) -> void:
 func pause() -> void:
 	get_tree().paused = true
 	visible = true
+	box.visible = true
+	settings_panel.visible = false
 	resume_button.grab_focus()  # so Enter/Space and arrow keys work in the menu too
 
 
 func resume() -> void:
+	settings_panel.close()  # saves, if it was open
 	get_tree().paused = false
 	visible = false
+
+
+## Swap the menu buttons for the settings panel (Back swaps them back).
+func open_settings() -> void:
+	box.visible = false
+	settings_panel.open()
 
 
 func _restart() -> void:
