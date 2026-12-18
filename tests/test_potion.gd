@@ -52,7 +52,7 @@ func run() -> void:
 	check("R with NO potion does nothing", player.state == 0 and player.health == 90.0)
 	check("HUD: empty flask, 0/5 dots", hud.liquid.color == hud.LIQUID_EMPTY and hud.pips_box.visible)
 
-	# ---------- Hit while drinking = potion wasted ----------
+	# ---------- Hit while drinking = heal minus damage ----------
 	dummy.idle_time = 1.2
 	player.potions = 1
 	player.health = 50.0
@@ -61,7 +61,20 @@ func run() -> void:
 	await tap("heal")
 	await wait_for_swing_to_end()
 	await frames(40)
-	check("HIT while drinking: potion wasted, no heal (health %d, potions %d)" % [player.health, player.potions], player.health == 30.0 and player.potions == 0)
+	check("HIT (20) while drinking (heal 60): 50 + (60 - 20) = 90 (health %d, potions %d)" % [player.health, player.potions], player.health == 90.0 and player.potions == 0)
+	check("...the hit still ends the drink (flinch)", player.state != HEAL)
+
+	# A hit STRONGER than the potion: take only the difference.
+	player.potions = 1
+	player.health = 50.0
+	dummy.hitbox.damage = 80.0
+	await prepare_fight()
+	await wait_for_dummy_swing(0.3)
+	await tap("heal")
+	await wait_for_swing_to_end()
+	await frames(5)
+	check("HIT (80) while drinking (heal 60): 50 - (80 - 60) = 30 (health %d)" % player.health, player.health == 30.0)
+	dummy.hitbox.damage = dummy.attack_damage
 
 	# ---------- Refill with 5 deflects ----------
 	player.health = player.max_health
@@ -97,6 +110,18 @@ func run() -> void:
 	await wait_until(func(): return player.state == 5, 10)
 	await wait_until(func(): return player.state != 5)
 	check("CRITICAL hit adds 1 potion charge (charge %d)" % player.parry_charge, player.parry_charge == 1)
+
+	# ---------- ...and that difference CAN kill ----------
+	player.respawn_on_death = false  # real death for this last check
+	player.potions = 1
+	player.health = 15.0
+	dummy.hitbox.damage = 80.0
+	dummy.idle_time = 1.2
+	await prepare_fight()
+	await wait_for_dummy_swing(0.3)
+	await tap("heal")
+	await wait_for_swing_to_end()
+	check("HIT (80) while drinking at 15 health: 15 - 20 -> platypus dies (state %d)" % player.state, player.state == 6 and player.health == 0.0)
 
 	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])
 	quit(failures)

@@ -72,7 +72,7 @@ signal died
 @export var max_potions: int = 1
 @export var potion_heal: float = 60.0
 @export var potion_drink_time: float = 0.9    # the whole drinking animation
-@export var potion_heal_point: float = 0.6    # health arrives at this moment (get hit before = wasted!)
+@export var potion_heal_point: float = 0.6    # health arrives at this moment (hit before = heal minus damage)
 @export var potion_move_speed: float = 0.35   # you can only shuffle while drinking
 @export var parries_to_refill: int = 5        # successful deflects that refill an empty potion
 
@@ -471,7 +471,9 @@ func _late_deflect() -> void:
 # ================= HEAL state: drinking the potion =================
 # Press R. Drinking is a RISK: it takes almost a second, you can only
 # shuffle slowly, you can't dodge or deflect, and the health only arrives
-# at potion_heal_point. Get hit before that and the potion is wasted.
+# at potion_heal_point. Get hit before that and the hit eats into the
+# potion: you heal (heal - damage). If the hit is stronger than the potion,
+# you take the difference as damage instead.
 # Drink when the enemy isn't attacking (after staggering it, or from afar).
 func _try_start_heal() -> void:
 	if potions <= 0:
@@ -638,14 +640,42 @@ func receive_hit(attack: Hitbox) -> String:
 		_on_deflect_success(to_attacker)
 		return "deflected"
 
-	var survives: bool = health - attack.damage > 0.0
-	_take_damage(attack.damage, -to_attacker)
+	var damage: float = attack.damage
+
+	# Hit while DRINKING, before the potion kicked in? The potion and the hit
+	# cancel out: heal - damage. Positive = you still heal that much.
+	# Negative = the hit was stronger: you take only the difference.
+	if state == State.HEAL and not potion_healed:
+		potion_healed = true
+		var net: float = potion_heal - damage
+		if net >= 0.0:
+			_heal_through_hit(net, -to_attacker)
+			return "hit"
+		damage = -net
+
+	var survives: bool = health - damage > 0.0
+	_take_damage(damage, -to_attacker)
 	# Just missed the deflect? Pressing it RIGHT after still softens the blow.
 	# (Not for unblockable attacks, and not if the hit already took you down.)
 	if survives and not attack.unblockable:
 		late_deflect_timer = late_deflect_window
-		late_deflect_refund = attack.damage * (1.0 - late_deflect_damage)
+		late_deflect_refund = damage * (1.0 - late_deflect_damage)
 	return "hit"
+
+
+## Hit mid-drink, but the potion was stronger: no damage, a smaller heal,
+## and the hit still knocks you back and ends the drink.
+func _heal_through_hit(amount: float, knockback_direction: Vector2) -> void:
+	health = minf(health + amount, max_health)
+	health_bar.set_ratio(health / max_health)
+	Sfx.play("hurt")
+	Sfx.play("heal", -6.0)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "+%d" % int(amount), Color(0.4, 1.0, 0.5), 20)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "potion absorbed the hit", Color(0.75, 1.0, 0.8), 13)
+	GameFeel.hitstop(self, 0.06)
+	_change_state(State.HURT)
+	velocity = knockback_direction * hurt_knockback
+	visual.modulate = Color(1.0, 0.35, 0.35)
 
 
 func _take_damage(amount: float, knockback_direction: Vector2) -> void:
