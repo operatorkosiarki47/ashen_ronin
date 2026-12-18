@@ -1,8 +1,9 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1_player"]
 [ext_resource type="PackedScene" path="res://enemies/boss.tscn" id="2_boss"]
 [ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="3_pause"]
+[ext_resource type="PackedScene" path="res://ui/potion_hud.tscn" id="7_potion"]
 [ext_resource type="PackedScene" path="res://ui/boss_hud.tscn" id="4_hud"]
 [ext_resource type="PackedScene" path="res://ui/end_screen.tscn" id="5_end"]
 [ext_resource type="Script" path="res://levels/boss_arena.gd" id="6_level"]
@@ -185,3 +186,5 @@ position = Vector2(0, 300)
 boss_path = NodePath("../IronWarden")
 
 [node name="EndScreen" parent="." instance=ExtResource("5_end")]
+
+[node name="PotionHUD" parent="." instance=ExtResource("7_potion")]

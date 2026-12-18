@@ -1,8 +1,9 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1_player"]
 [ext_resource type="PackedScene" path="res://enemies/training_dummy.tscn" id="2_dummy"]
 [ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="3_pause"]
+[ext_resource type="PackedScene" path="res://ui/potion_hud.tscn" id="7_potion"]
 
 [sub_resource type="RectangleShape2D" id="Shape_wall_h"]
 size = Vector2(1660, 30)
@@ -177,3 +178,5 @@ position = Vector2(0, 300)
 respawn_on_death = true
 
 [node name="PauseMenu" parent="." instance=ExtResource("3_pause")]
+
+[node name="PotionHUD" parent="." instance=ExtResource("7_potion")]

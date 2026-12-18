@@ -1,0 +1,87 @@
+extends "res://tests/test_combat.gd"
+## Checks the healing potion: drinking, the risk of being hit while
+## drinking, and refilling it with 5 successful deflects.
+## Reuses the setup and helpers from test_combat.gd (training arena).
+## Run (from the project folder):
+##   Godot_console.exe --headless --path . -s res://tests/test_potion.gd
+
+const HEAL := 7
+
+
+func prepare_enemy() -> void:
+	super.prepare_enemy()
+	dummy.max_posture = 9999.0  # many deflects in a row: don't break its stance
+
+
+## Deflect one dummy swing.
+func deflect_one() -> void:
+	await prepare_fight()
+	await wait_for_dummy_swing(0.07)
+	await tap("deflect")
+	await wait_for_swing_to_end()
+
+
+func run() -> void:
+	var hud: CanvasLayer = dummy.get_parent().get_node("PotionHUD")
+	dummy.idle_time = 999.0  # calm dummy for the first checks
+	reset_position()
+	player.position += Vector2(0, 300)  # out of its reach
+	await frames(5)
+
+	# ---------- Drinking ----------
+	check("start with 1 potion", player.potions == 1)
+	await tap("heal")
+	await frames(2)
+	check("R at full health does nothing (potion kept)", player.potions == 1 and player.state == 0)
+
+	player.health = 30.0
+	await tap("heal")
+	await frames(2)
+	check("R when hurt -> drinking (state %d), potion used" % player.state, player.state == HEAL and player.potions == 0 and player.flask.visible)
+	var before_x: float = player.position.x
+	Input.action_press("move_right")
+	await frames(20)
+	Input.action_release("move_right")
+	var crawl: float = player.position.x - before_x
+	check("while drinking you only shuffle slowly (%d px in 1/3 s; walking = ~80)" % crawl, crawl > 5.0 and crawl < 40.0)
+	check("...health not restored yet mid-drink (%d)" % player.health, player.health == 30.0)
+	await wait_until(func(): return player.state == 0)
+	check("after drinking: health 30 -> %d (+60)" % player.health, player.health == 90.0 and not player.flask.visible)
+	await tap("heal")
+	await frames(2)
+	check("R with NO potion does nothing", player.state == 0 and player.health == 90.0)
+	check("HUD: empty flask, 0/5 dots", hud.liquid.color == hud.LIQUID_EMPTY and hud.pips_box.visible)
+
+	# ---------- Hit while drinking = potion wasted ----------
+	dummy.idle_time = 1.2
+	player.potions = 1
+	player.health = 50.0
+	await prepare_fight()
+	await wait_for_dummy_swing(0.3)  # the dummy's blade lands 0.3 s into our drink
+	await tap("heal")
+	await wait_for_swing_to_end()
+	await frames(40)
+	check("HIT while drinking: potion wasted, no heal (health %d, potions %d)" % [player.health, player.potions], player.health == 30.0 and player.potions == 0)
+
+	# ---------- Refill with 5 deflects ----------
+	player.health = player.max_health
+	player.parry_charge = 0
+	for i in 4:
+		await deflect_one()
+	check("4 deflects: 4/5 charged, still empty (charge %d, potions %d)" % [player.parry_charge, player.potions], player.parry_charge == 4 and player.potions == 0)
+	await frames(2)
+	var lit := 0
+	for pip in hud.pips:
+		if pip.color == hud.PIP_ON:
+			lit += 1
+	check("HUD shows 4 of 5 dots lit (%d)" % lit, lit == 4)
+	await deflect_one()
+	check("5th deflect: POTION REFILLED (potions %d, charge back to %d)" % [player.potions, player.parry_charge], player.potions == 1 and player.parry_charge == 0)
+	await frames(2)
+	check("HUD: full green flask, dots hidden", hud.liquid.color == hud.LIQUID_FULL and not hud.pips_box.visible)
+
+	await deflect_one()
+	check("deflects while the potion is full don't bank up (charge %d)" % player.parry_charge, player.parry_charge == 0 and player.potions == 1)
+
+	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])
+	quit(failures)

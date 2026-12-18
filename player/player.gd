@@ -11,7 +11,7 @@ extends CharacterBody2D
 ## STATES: the player is always in exactly ONE state. Each state has its own
 ## rules (while dodging you can't steer; while walking you can).
 ## This is called a "state machine", the backbone of every fighting game.
-enum State { MOVE, DODGE, ATTACK, DEFLECT, HURT, CRITICAL, DEAD }
+enum State { MOVE, DODGE, ATTACK, DEFLECT, HURT, CRITICAL, DEAD, HEAL }
 
 ## Sent when health runs out (not in training mode). The level shows "YOU DIED".
 signal died
@@ -64,6 +64,14 @@ signal died
 @export var hurt_knockback: float = 320.0
 @export var respawn_on_death: bool = false  # training mode: refill health instead of dying
 
+@export_group("Healing Potion")
+@export var max_potions: int = 1
+@export var potion_heal: float = 60.0
+@export var potion_drink_time: float = 0.9    # the whole drinking animation
+@export var potion_heal_point: float = 0.6    # health arrives at this moment (get hit before = wasted!)
+@export var potion_move_speed: float = 0.35   # you can only shuffle while drinking
+@export var parries_to_refill: int = 5        # successful deflects that refill an empty potion
+
 const SWORD_DEFLECT_POSE: float = -1.35  # sword held across the body (radians)
 
 # ---------- Nodes ----------
@@ -77,6 +85,7 @@ const SWORD_DEFLECT_POSE: float = -1.35  # sword held across the body (radians)
 @onready var health_bar: Bar = $HealthBar
 @onready var camera: Camera2D = $Camera2D
 @onready var feet_shape: CollisionShape2D = $CollisionShape2D
+@onready var flask: Node2D = $Visual/Flask
 
 # Collision layers (named in Project Settings > Layer Names > 2D Physics).
 const PLAYER_BODY_LAYER: int = 4
@@ -90,6 +99,9 @@ var facing: Vector2 = Vector2.DOWN   # always points at the mouse; ALL attacks g
 var last_move_direction: Vector2 = Vector2.DOWN  # last way we walked; used by the dodge
 var is_invincible: bool = false
 var health: float = 100.0
+var potions: int = 1          # potions you can drink right now
+var parry_charge: int = 0     # deflects collected toward refilling the potion
+var potion_healed: bool = false  # has the current drink healed yet?
 
 var dodge_direction: Vector2 = Vector2.ZERO
 var dodge_cooldown_timer: float = 0.0 # time left before we may dodge again
@@ -116,6 +128,7 @@ var shake_duration: float = 0.0
 
 func _ready() -> void:
 	health = max_health
+	potions = max_potions
 	health_bar.set_ratio(1.0)
 	hitbox.hit_landed.connect(_on_sword_hit_landed)
 
@@ -157,6 +170,8 @@ func _physics_process(delta: float) -> void:
 			_state_critical(delta)
 		State.DEAD:
 			velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
+		State.HEAL:
+			_state_heal(delta)
 
 	# Show the combo cooldown: dull sword = can't attack yet.
 	# (Deflect and critical control the sword's look themselves.)
@@ -214,6 +229,7 @@ func _change_state(new_state: State) -> void:
 	visual.modulate = Color.WHITE
 	visual.scale.y = 1.0
 	sword.modulate = Color.WHITE
+	flask.visible = false
 	state = new_state
 	state_time = 0.0
 
@@ -243,6 +259,8 @@ func _state_move(delta: float) -> void:
 		pass  # attack clicked next to a broken enemy -> critical hit instead
 	elif _wants_attack():
 		_start_attack()
+	elif Input.is_action_just_pressed("heal"):
+		_try_start_heal()
 
 
 func _wants_dodge() -> bool:
@@ -419,10 +437,59 @@ func _on_deflect_success(attacker_direction: Vector2) -> void:
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "DEFLECT!", Color(1.0, 0.9, 0.3), 22)
 	GameFeel.hitstop(self, 0.09)
 	deflect_flash_timer = deflect_flash_time  # sword glows bright red
+	_charge_potion()
 	# Reward: a successful deflect ends the recovery immediately, so you can
 	# deflect the NEXT hit of a combo, or counter-attack right away.
 	_change_state(State.MOVE)
 	sword_pivot.rotation = SWORD_DEFLECT_POSE
+
+
+# ================= HEAL state: drinking the potion =================
+# Press R. Drinking is a RISK: it takes almost a second, you can only
+# shuffle slowly, you can't dodge or deflect, and the health only arrives
+# at potion_heal_point. Get hit before that and the potion is wasted.
+# Drink when the enemy isn't attacking (after staggering it, or from afar).
+func _try_start_heal() -> void:
+	if potions <= 0:
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "no potion", Color(0.7, 0.7, 0.7), 14)
+		return
+	if health >= max_health:
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "health full", Color(0.7, 0.7, 0.7), 14)
+		return
+	potions -= 1            # used up the moment you start drinking
+	potion_healed = false
+	_change_state(State.HEAL)
+	flask.visible = true
+
+
+func _state_heal(delta: float) -> void:
+	var direction: Vector2 = _read_move_input()
+	velocity = velocity.move_toward(direction * speed * potion_move_speed, acceleration * delta)
+	# Placeholder animation: flask raised to the mouth, then tipped back.
+	flask.rotation = lerpf(0.0, -2.2, minf(state_time / potion_heal_point, 1.0))
+	if not potion_healed and state_time >= potion_heal_point:
+		potion_healed = true
+		var healed: float = minf(potion_heal, max_health - health)
+		health += healed
+		health_bar.set_ratio(health / max_health)
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "+" + str(int(healed)), Color(0.4, 1.0, 0.5), 22)
+		GameFeel.spark(get_parent(), global_position + Vector2(0, -30), Color(0.4, 1.0, 0.5), 34.0)
+		visual.modulate = Color(1.4, 2.0, 1.4)  # green flash, fades below
+	if potion_healed:
+		visual.modulate = visual.modulate.lerp(Color.WHITE, 8.0 * delta)
+	if state_time >= potion_drink_time:
+		_change_state(State.MOVE)
+
+
+## Each successful deflect charges an EMPTY potion. Enough of them: refilled!
+func _charge_potion() -> void:
+	if potions >= max_potions:
+		return  # already full: deflects don't bank up
+	parry_charge += 1
+	if parry_charge >= parries_to_refill:
+		parry_charge = 0
+		potions += 1
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "POTION REFILLED!", Color(0.4, 1.0, 0.5), 20)
 
 
 # ================= CRITICAL HIT: finish a broken enemy =================
