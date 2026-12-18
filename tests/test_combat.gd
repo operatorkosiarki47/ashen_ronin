@@ -19,23 +19,38 @@ var aim_at_dummy := true
 var failures := 0
 
 
-func _initialize() -> void:
-	GameFeel.hitstop_enabled = false  # slow-motion would distort test timing
-	var main = load("res://levels/main.tscn").instantiate()
-	player = main.get_node("Player")
-	dummy = main.get_node("TrainingDummy")
+# ---------- setup hooks (other test files override these) ----------
+func level_path() -> String:
+	return "res://levels/training_arena.tscn"
+
+func enemy_node_name() -> String:
+	return "TrainingDummy"
+
+func prepare_enemy() -> void:
 	# Most scenarios are about ONE swing; the combo section switches patterns itself.
 	var one_hit: Array[PackedFloat32Array] = [PackedFloat32Array([0.55])]
 	dummy.combo_patterns = one_hit
 	# These scenarios measure exact distances and timings: keep the dummy in place.
 	# (tests/test_dummy_movement.gd covers its footwork.)
 	dummy.can_move = false
+
+func prepare_player() -> void:
+	player.respawn_on_death = true  # training mode: falling refills health
+
+
+func _initialize() -> void:
+	GameFeel.hitstop_enabled = false  # slow-motion would distort test timing
+	var main = load(level_path()).instantiate()
+	player = main.get_node("Player")
+	dummy = main.get_node(enemy_node_name())
+	prepare_enemy()
 	var script := GDScript.new()
 	script.source_code = FAKE_MOUSE_PLAYER
 	script.reload()
-	player.set_script(script)
+	player.set_script(script)  # (resets the player's settings, so prepare_player comes after)
+	prepare_player()
 	player.fake_mouse = func() -> Vector2:
-		var dummy_chest: Vector2 = dummy.global_position + Vector2(0, -32)
+		var dummy_chest: Vector2 = dummy.get_node("AimPivot").global_position
 		if aim_at_dummy:
 			return dummy_chest
 		return player.global_position + Vector2(0, 300)  # look away (down)

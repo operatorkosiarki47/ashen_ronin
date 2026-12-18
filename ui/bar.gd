@@ -19,4 +19,5 @@ func _ready() -> void:
 
 ## 0.0 = empty, 1.0 = full.
 func set_ratio(ratio: float) -> void:
-	_fill.size.x = size.x * clampf(ratio, 0.0, 1.0)
+	# (Height too: bars inside screen layouts get their final size a bit later.)
+	_fill.size = Vector2(size.x * clampf(ratio, 0.0, 1.0), size.y)

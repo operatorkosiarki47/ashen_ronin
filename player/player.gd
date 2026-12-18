@@ -11,7 +11,10 @@ extends CharacterBody2D
 ## STATES: the player is always in exactly ONE state. Each state has its own
 ## rules (while dodging you can't steer; while walking you can).
 ## This is called a "state machine", the backbone of every fighting game.
-enum State { MOVE, DODGE, ATTACK, DEFLECT, HURT, CRITICAL }
+enum State { MOVE, DODGE, ATTACK, DEFLECT, HURT, CRITICAL, DEAD }
+
+## Sent when health runs out (not in training mode). The level shows "YOU DIED".
+signal died
 
 # ---------- Tuning (all of these show up in the Inspector) ----------
 @export_group("Movement")
@@ -59,6 +62,7 @@ enum State { MOVE, DODGE, ATTACK, DEFLECT, HURT, CRITICAL }
 @export var max_health: float = 100.0
 @export var hurt_duration: float = 0.3   # seconds stunned after getting hit
 @export var hurt_knockback: float = 320.0
+@export var respawn_on_death: bool = false  # training mode: refill health instead of dying
 
 const SWORD_DEFLECT_POSE: float = -1.35  # sword held across the body (radians)
 
@@ -151,6 +155,8 @@ func _physics_process(delta: float) -> void:
 			_state_hurt(delta)
 		State.CRITICAL:
 			_state_critical(delta)
+		State.DEAD:
+			velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
 
 	# Show the combo cooldown: dull sword = can't attack yet.
 	# (Deflect and critical control the sword's look themselves.)
@@ -463,7 +469,11 @@ func _start_critical(target: Node2D) -> void:
 	var from_enemy: Vector2 = global_position - target.global_position
 	if from_enemy.length() < 1.0:
 		from_enemy = Vector2.DOWN
-	critical_stand_position = target.global_position + from_enemy.normalized() * critical_distance
+	# Big enemies can ask us to stand further back ("critical_stand_distance").
+	var stand_distance: float = critical_distance
+	if "critical_stand_distance" in target:
+		stand_distance = target.critical_stand_distance
+	critical_stand_position = target.global_position + from_enemy.normalized() * stand_distance
 	attack_direction = -from_enemy.normalized()
 	facing = attack_direction
 	_update_facing_look()
@@ -517,8 +527,8 @@ func _state_critical(delta: float) -> void:
 # ================= Getting hit =================
 ## Hitboxes call this. We decide what happens and answer with a word.
 func receive_hit(attack: Hitbox) -> String:
-	if state == State.CRITICAL:
-		return "dodged"  # untouchable during the finishing animation
+	if state == State.CRITICAL or state == State.DEAD:
+		return "dodged"  # untouchable during the finishing animation (or already down)
 	if is_invincible:
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "dodged", Color(0.7, 0.9, 1.0), 14)
 		return "dodged"
@@ -527,7 +537,8 @@ func receive_hit(attack: Hitbox) -> String:
 	var angle_off: float = rad_to_deg(absf(facing.angle_to(to_attacker)))
 
 	# Deflect only works if you're AIMING at the attack. Facing away = hit.
-	if is_in_deflect_window() and angle_off <= deflect_max_angle:
+	# UNBLOCKABLE attacks (red "!!" warning) can't be deflected at all: dodge them!
+	if is_in_deflect_window() and angle_off <= deflect_max_angle and not attack.unblockable:
 		_on_deflect_success(to_attacker)
 		return "deflected"
 
@@ -541,14 +552,31 @@ func _take_damage(amount: float, knockback_direction: Vector2) -> void:
 	GameFeel.hitstop(self, 0.06)
 
 	if health <= 0.0:
-		# Training mode: no game over yet, just refill health.
-		health = max_health
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -115), "You fell! Health restored", Color.WHITE, 16)
+		if respawn_on_death:
+			# Training mode: no game over, just refill health.
+			health = max_health
+			GameFeel.floating_text(get_parent(), global_position + Vector2(0, -115), "You fell! Health restored", Color.WHITE, 16)
+		else:
+			_die(knockback_direction)
+			return
 	health_bar.set_ratio(health / max_health)
 
 	_change_state(State.HURT)
 	velocity = knockback_direction * hurt_knockback
 	visual.modulate = Color(1.0, 0.35, 0.35)
+
+
+func _die(knockback_direction: Vector2) -> void:
+	health = 0.0
+	health_bar.set_ratio(0.0)
+	_change_state(State.DEAD)
+	velocity = knockback_direction * hurt_knockback
+	# Placeholder death "animation": topple over and go grey.
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(visual, "rotation", 1.4 * signf(visual.scale.x), 0.4)
+	tween.tween_property(visual, "modulate", Color(0.5, 0.5, 0.5, 0.8), 0.4)
+	aim_pivot.visible = false
+	died.emit()
 
 
 # ================= HURT state: briefly stunned =================
@@ -562,6 +590,8 @@ func _state_hurt(delta: float) -> void:
 # ================= AIMING: face the mouse cursor =================
 func _update_aim() -> void:
 	# During a swing, the sword stays locked to the direction you clicked.
+	if state == State.DEAD:
+		return
 	if state == State.ATTACK or state == State.CRITICAL:
 		aim_pivot.rotation = attack_direction.angle()
 		return

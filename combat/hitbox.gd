@@ -16,6 +16,8 @@ signal hit_landed(target: Node, result: String)
 
 @export var damage: float = 10.0
 @export var posture_damage: float = 10.0
+## Unblockable attacks can't be deflected, only dodged (Sekiro's "perilous" attacks).
+var unblockable: bool = false
 
 var active: bool = false
 var attacker: Node  # who is swinging this (the scene's root node)
