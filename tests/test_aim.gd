@@ -22,6 +22,7 @@ func _get_aim_point() -> Vector2:
 
 func _initialize() -> void:
 	var main = load("res://levels/main.tscn").instantiate()
+	main.get_node("TrainingDummy").free()  # this test is about the player alone
 	player = main.get_node("Player")
 	var script := GDScript.new()
 	script.source_code = FAKE_MOUSE_PLAYER

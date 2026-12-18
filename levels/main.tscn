@@ -1,6 +1,7 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1_player"]
+[ext_resource type="PackedScene" path="res://enemies/training_dummy.tscn" id="2_dummy"]
 
 [sub_resource type="RectangleShape2D" id="Shape_wall_h"]
 size = Vector2(1660, 30)
@@ -166,6 +167,9 @@ color = Color(0.68, 0.63, 0.56, 1)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Pillar2"]
 position = Vector2(0, -10)
 shape = SubResource("Shape_pillar_b")
+
+[node name="TrainingDummy" parent="." instance=ExtResource("2_dummy")]
+position = Vector2(0, 60)
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
 position = Vector2(0, 300)

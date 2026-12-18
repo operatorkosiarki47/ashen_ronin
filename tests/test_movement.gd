@@ -7,6 +7,7 @@ var max_speed := 0.0
 
 func _initialize() -> void:
 	var main = load("res://levels/main.tscn").instantiate()
+	main.get_node("TrainingDummy").free()  # this test is about the player alone
 	root.add_child(main)
 	player = main.get_node("Player")
 

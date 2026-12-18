@@ -11,8 +11,7 @@ extends CharacterBody2D
 ## STATES: the player is always in exactly ONE state. Each state has its own
 ## rules (while dodging you can't steer; while walking you can).
 ## This is called a "state machine", the backbone of every fighting game.
-## Later we'll add ATTACK, PARRY, HURT and STUNNED here.
-enum State { MOVE, DODGE }
+enum State { MOVE, DODGE, ATTACK, DEFLECT, HURT }
 
 # ---------- Tuning (all of these show up in the Inspector) ----------
 @export_group("Movement")
@@ -29,37 +28,78 @@ enum State { MOVE, DODGE }
 @export_group("Aiming")
 @export var aim_height: float = 30.0 # we aim from the chest, not the feet (pixels above the feet)
 
+@export_group("Attack")
+@export var attack_damage: float = 10.0
+@export var attack_posture_damage: float = 8.0
+@export var attack_windup: float = 0.07       # seconds raising the sword (no damage yet)
+@export var attack_active: float = 0.10       # seconds the swing can hit ("active frames")
+@export var attack_recovery: float = 0.20     # seconds recovering (you're open to hits!)
+@export var attack_lunge_speed: float = 260.0 # small step forward during the swing
+@export var attack_buffer_time: float = 0.15  # click a bit early to chain the next swing
+@export var swing_angle: float = 1.3          # half the swing arc, in radians (1.3 = ~75 degrees)
+
+@export_group("Deflect")
+@export var deflect_window: float = 0.18        # seconds after clicking where a hit gets DEFLECTED
+@export var deflect_recovery: float = 0.25      # seconds after the window where you're exposed
+@export var deflect_move_speed: float = 0.35    # walking speed while deflecting (35% of normal)
+@export var deflect_max_angle: float = 100.0    # attacks must come from within this many degrees of where you aim
+
+@export_group("Health")
+@export var max_health: float = 100.0
+@export var hurt_duration: float = 0.3   # seconds stunned after getting hit
+@export var hurt_knockback: float = 320.0
+
+const SWORD_DEFLECT_POSE: float = -1.35  # sword held across the body (radians)
+
 # ---------- Nodes ----------
 @onready var visual: Node2D = $Visual
 @onready var eye: ColorRect = $Visual/Eye
 @onready var aim_pivot: Node2D = $AimPivot
+@onready var sword_pivot: Node2D = $AimPivot/SwordPivot
+@onready var sword: Node2D = $AimPivot/SwordPivot/Sword
+@onready var hitbox: Hitbox = $AimPivot/SwordHitbox
+@onready var health_bar: Bar = $HealthBar
 
 # ---------- Current situation ----------
 var state: State = State.MOVE
-var facing: Vector2 = Vector2.DOWN  # always points at the mouse; ALL attacks will go this way
+var state_time: float = 0.0          # seconds spent in the current state
+var facing: Vector2 = Vector2.DOWN   # always points at the mouse; ALL attacks go this way
 var last_move_direction: Vector2 = Vector2.DOWN  # last way we walked; used by the dodge
-var is_invincible: bool = false     # enemies' attacks will check this later
+var is_invincible: bool = false
+var health: float = 100.0
 
 var dodge_direction: Vector2 = Vector2.ZERO
-var dodge_timer: float = 0.0          # time left in the current dodge
 var dodge_cooldown_timer: float = 0.0 # time left before we may dodge again
 var dodge_buffer_timer: float = 0.0   # time left on a "remembered" dodge press
+
+var attack_direction: Vector2 = Vector2.RIGHT # locked when a swing starts
+var attack_buffer_timer: float = 0.0
+var swing_side: float = -1.0  # flips every swing, so combos swing back and forth
+
+
+func _ready() -> void:
+	health = max_health
+	health_bar.set_ratio(1.0)
+	hitbox.hit_landed.connect(_on_sword_hit_landed)
 
 
 # Godot calls this function 60 times per second, in sync with physics.
 # "delta" is the time since the last call (about 0.0167 seconds).
 func _physics_process(delta: float) -> void:
+	state_time += delta
+
 	# Count down our timers (never below zero).
 	dodge_cooldown_timer = maxf(dodge_cooldown_timer - delta, 0.0)
 	dodge_buffer_timer = maxf(dodge_buffer_timer - delta, 0.0)
+	attack_buffer_timer = maxf(attack_buffer_timer - delta, 0.0)
 
-	# Input buffering: remember a dodge press for a short moment. If you press
-	# a tiny bit before the cooldown ends, the dodge still happens as soon as
-	# it can, instead of your button press being "eaten". Feels much fairer.
+	# Input buffering: remember a press for a short moment, so a press that
+	# comes slightly too early still counts instead of being "eaten".
 	if Input.is_action_just_pressed("dodge"):
 		dodge_buffer_timer = dodge_buffer_time
+	if Input.is_action_just_pressed("attack"):
+		attack_buffer_timer = attack_buffer_time
 
-	# Always look at the mouse, whatever state we're in.
 	_update_aim()
 
 	# Run the rules of whichever state we're in.
@@ -68,38 +108,65 @@ func _physics_process(delta: float) -> void:
 			_state_move(delta)
 		State.DODGE:
 			_state_dodge(delta)
+		State.ATTACK:
+			_state_attack(delta)
+		State.DEFLECT:
+			_state_deflect(delta)
+		State.HURT:
+			_state_hurt(delta)
 
 	# Move! move_and_slide uses "velocity" and slides along walls and pillars.
 	move_and_slide()
 
 
-# ================= MOVE state: normal walking =================
-func _state_move(delta: float) -> void:
+## Switch to another state. Cleans up whatever the old state left behind.
+func _change_state(new_state: State) -> void:
+	hitbox.stop()
+	is_invincible = false
+	visual.modulate = Color.WHITE
+	visual.scale.y = 1.0
+	sword.modulate = Color.WHITE
+	state = new_state
+	state_time = 0.0
+
+
+func _read_move_input() -> Vector2:
 	# get_vector combines 4 actions into one arrow, e.g. (1, 0) = right.
 	# It's "normalized", so moving diagonally isn't faster.
-	var direction: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
 
-	# Smoothly change velocity toward the target speed.
+
+# ================= MOVE state: normal walking =================
+func _state_move(delta: float) -> void:
+	var direction: Vector2 = _read_move_input()
 	velocity = velocity.move_toward(direction * speed, acceleration * delta)
-
-	# Remember the last way we walked (the dodge uses it; facing does not).
 	if direction != Vector2.ZERO:
 		last_move_direction = direction
 
-	# Start a dodge if one was pressed (recently) and we're off cooldown.
-	if dodge_buffer_timer > 0.0 and dodge_cooldown_timer <= 0.0:
+	# Sword relaxes back to pointing at the cursor.
+	sword_pivot.rotation = move_toward(sword_pivot.rotation, 0.0, 12.0 * delta)
+
+	# Which action starts? Deflect first: it's the most timing-critical.
+	if Input.is_action_just_pressed("deflect"):
+		_start_deflect()
+	elif _wants_dodge():
 		_start_dodge(direction)
+	elif attack_buffer_timer > 0.0:
+		_start_attack()
+
+
+func _wants_dodge() -> bool:
+	return dodge_buffer_timer > 0.0 and dodge_cooldown_timer <= 0.0
 
 
 # ================= DODGE state: quick dash, can't steer =================
 func _start_dodge(input_direction: Vector2) -> void:
-	state = State.DODGE
+	_change_state(State.DODGE)
 	dodge_buffer_timer = 0.0
-	dodge_timer = dodge_duration
 
 	# Dodge where you're holding. Standing still? Dodge the way you last walked.
 	# The mouse does NOT affect the dodge: you can dodge backward while
-	# still looking at (and later attacking) your enemy.
+	# still looking at your enemy.
 	if input_direction != Vector2.ZERO:
 		dodge_direction = input_direction.normalized()
 	else:
@@ -113,33 +180,169 @@ func _start_dodge(input_direction: Vector2) -> void:
 	visual.modulate.a = 0.45
 
 
-func _state_dodge(delta: float) -> void:
-	dodge_timer -= delta
-	var progress: float = 1.0 - dodge_timer / dodge_duration  # goes 0 -> 1 during the dodge
+func _state_dodge(_delta: float) -> void:
+	var progress: float = state_time / dodge_duration  # goes 0 -> 1 during the dodge
 
 	# Start fast, ease down to walking speed (feels snappy, not robotic).
-	velocity = dodge_direction * lerpf(dodge_speed, speed, progress * progress)
+	velocity = dodge_direction * lerpf(dodge_speed, speed, minf(progress * progress, 1.0))
 
-	# Invincibility only covers the start of the dodge. Dodging too early or
-	# too late gets you hit: this is what makes dodging a skill.
-	if is_invincible and progress * dodge_duration >= dodge_invincible_time:
+	# Invincibility only covers the start. Dodging too early or too late
+	# gets you hit: this is what makes dodging a skill.
+	if is_invincible and state_time >= dodge_invincible_time:
 		is_invincible = false
 		visual.modulate.a = 1.0
 
-	if dodge_timer <= 0.0:
-		_end_dodge()
+	if state_time >= dodge_duration:
+		_change_state(State.MOVE)
+		dodge_cooldown_timer = dodge_cooldown
 
 
-func _end_dodge() -> void:
-	state = State.MOVE
-	is_invincible = false
-	dodge_cooldown_timer = dodge_cooldown
-	visual.scale.y = 1.0
-	visual.modulate.a = 1.0
+# ================= ATTACK state: swing the sword =================
+# A swing has 3 phases, like in every fighting game:
+#   WIND-UP  -> sword goes back. Can't hurt anyone yet.
+#   ACTIVE   -> sword sweeps across. The hitbox is ON.
+#   RECOVERY -> sword returns. You're vulnerable, but you can cancel
+#               into a deflect, a dodge, or the next swing (combo).
+func _start_attack() -> void:
+	_change_state(State.ATTACK)
+	attack_buffer_timer = 0.0
+	attack_direction = facing          # the swing is locked to where you aimed when you clicked
+	swing_side = -swing_side           # alternate: right-to-left, then left-to-right...
+	hitbox.damage = attack_damage
+	hitbox.posture_damage = attack_posture_damage
+
+
+func _state_attack(delta: float) -> void:
+	var t: float = state_time
+	var start_angle: float = -swing_angle * swing_side
+	var end_angle: float = swing_angle * swing_side
+
+	if t < attack_windup:
+		# WIND-UP
+		sword_pivot.rotation = lerpf(0.0, start_angle, t / attack_windup)
+		velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
+
+	elif t < attack_windup + attack_active:
+		# ACTIVE
+		if not hitbox.active:
+			hitbox.start()
+		var p: float = (t - attack_windup) / attack_active
+		sword_pivot.rotation = lerpf(start_angle, end_angle, p)
+		velocity = attack_direction * attack_lunge_speed
+
+	elif t < attack_windup + attack_active + attack_recovery:
+		# RECOVERY
+		hitbox.stop()
+		var p: float = (t - attack_windup - attack_active) / attack_recovery
+		sword_pivot.rotation = lerpf(end_angle, 0.0, p)
+		velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
+
+		# Cancels: recovery can be interrupted.
+		if Input.is_action_just_pressed("deflect"):
+			_start_deflect()
+		elif _wants_dodge():
+			_start_dodge(_read_move_input())
+		elif attack_buffer_timer > 0.0:
+			_start_attack()
+
+	else:
+		_change_state(State.MOVE)
+
+
+func _on_sword_hit_landed(_target: Node, result: String) -> void:
+	if result == "hit":
+		GameFeel.hitstop(self, 0.04)  # tiny freeze: makes hits feel solid
+
+
+# ================= DEFLECT state: the heart of the game =================
+# Click deflect JUST before an attack lands. The first "deflect_window"
+# seconds are the perfect-timing window. After that comes a recovery where
+# you are exposed: so mashing the button doesn't work, timing does.
+func _start_deflect() -> void:
+	_change_state(State.DEFLECT)
+	sword.modulate = Color(1.6, 1.6, 1.0)  # sword glows while the window is open
+
+
+func _state_deflect(delta: float) -> void:
+	var direction: Vector2 = _read_move_input()
+	velocity = velocity.move_toward(direction * speed * deflect_move_speed, acceleration * delta)
+	if direction != Vector2.ZERO:
+		last_move_direction = direction
+
+	sword_pivot.rotation = move_toward(sword_pivot.rotation, SWORD_DEFLECT_POSE, 30.0 * delta)
+
+	if not is_in_deflect_window():
+		sword.modulate = Color.WHITE  # window closed
+
+	if state_time >= deflect_window + deflect_recovery:
+		_change_state(State.MOVE)
+
+
+func is_in_deflect_window() -> bool:
+	return state == State.DEFLECT and state_time < deflect_window
+
+
+func _on_deflect_success(attacker_direction: Vector2) -> void:
+	var spark_pos: Vector2 = global_position + Vector2(0.0, -aim_height) + attacker_direction * 40.0
+	GameFeel.spark(get_parent(), spark_pos, Color(1.0, 0.95, 0.6))
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "DEFLECT!", Color(1.0, 0.9, 0.3), 22)
+	GameFeel.hitstop(self, 0.09)
+	# Reward: a successful deflect ends the recovery immediately, so you can
+	# deflect the NEXT hit of a combo, or counter-attack right away.
+	_change_state(State.MOVE)
+	sword_pivot.rotation = SWORD_DEFLECT_POSE
+
+
+# ================= Getting hit =================
+## Hitboxes call this. We decide what happens and answer with a word.
+func receive_hit(attack: Hitbox) -> String:
+	if is_invincible:
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "dodged", Color(0.7, 0.9, 1.0), 14)
+		return "dodged"
+
+	var to_attacker: Vector2 = (attack.attacker.global_position - global_position).normalized()
+	var angle_off: float = rad_to_deg(absf(facing.angle_to(to_attacker)))
+
+	# Deflect only works if you're AIMING at the attack. Facing away = hit.
+	if is_in_deflect_window() and angle_off <= deflect_max_angle:
+		_on_deflect_success(to_attacker)
+		return "deflected"
+
+	_take_damage(attack.damage, -to_attacker)
+	return "hit"
+
+
+func _take_damage(amount: float, knockback_direction: Vector2) -> void:
+	health -= amount
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "-" + str(int(amount)), Color(1.0, 0.35, 0.3))
+	GameFeel.hitstop(self, 0.06)
+
+	if health <= 0.0:
+		# Training mode: no game over yet, just refill health.
+		health = max_health
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -115), "You fell! Health restored", Color.WHITE, 16)
+	health_bar.set_ratio(health / max_health)
+
+	_change_state(State.HURT)
+	velocity = knockback_direction * hurt_knockback
+	visual.modulate = Color(1.0, 0.35, 0.35)
+
+
+# ================= HURT state: briefly stunned =================
+func _state_hurt(delta: float) -> void:
+	velocity = velocity.move_toward(Vector2.ZERO, acceleration * 0.6 * delta)
+	visual.modulate = Color(1.0, 0.35, 0.35).lerp(Color.WHITE, state_time / hurt_duration)
+	if state_time >= hurt_duration:
+		_change_state(State.MOVE)
 
 
 # ================= AIMING: face the mouse cursor =================
 func _update_aim() -> void:
+	# During a swing, the sword stays locked to the direction you clicked.
+	if state == State.ATTACK:
+		aim_pivot.rotation = attack_direction.angle()
+		return
+
 	# An arrow from our chest to the mouse, in world coordinates.
 	var chest: Vector2 = global_position + Vector2(0.0, -aim_height)
 	var to_mouse: Vector2 = _get_aim_point() - chest
@@ -149,7 +352,7 @@ func _update_aim() -> void:
 	if to_mouse.length() > 4.0:
 		facing = to_mouse.normalized()
 
-	# Rotate the pointer to show the aim. angle() turns an arrow into an angle.
+	# Rotate the sword holder to point at the mouse.
 	aim_pivot.rotation = facing.angle()
 	_update_facing_look()
 
@@ -175,3 +378,9 @@ func _update_facing_look() -> void:
 	else:
 		# Facing up (away from camera): we see the back, so no eye.
 		eye.visible = false
+
+	# Aiming up = the sword is "behind" us, so draw it before (under) the body.
+	var sword_behind: bool = facing.y < -0.35
+	var is_behind: bool = aim_pivot.get_index() < visual.get_index()
+	if sword_behind != is_behind:
+		move_child(aim_pivot, visual.get_index())
