@@ -137,6 +137,7 @@ func _physics_process(delta: float) -> void:
 			body.color = COLOR_NORMAL.lerp(COLOR_WINDUP, p)
 			if state_time >= current_windup:
 				_change_state(State.ATTACK)
+				Sfx.play("enemy_swing")
 				swing_hit_started = false
 				deflected_this_swing = false
 
@@ -376,6 +377,7 @@ func _add_posture(amount: float) -> void:
 	if posture >= max_posture:
 		posture = max_posture
 		_change_state(State.BROKEN)
+		Sfx.play("stance_break")
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -125), "STANCE BROKEN!", Color(1.0, 0.6, 0.2), 22)
 		GameFeel.hitstop(self, 0.15)
 

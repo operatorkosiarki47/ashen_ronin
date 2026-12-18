@@ -1,8 +1,10 @@
 extends CanvasLayer
-## Bottom-left corner: the healing potion and its refill progress.
+## The player's on-screen info, always visible whatever the camera does:
+##   Top-left: HEALTH bar with numbers.
+##   Bottom-left: the healing potion and its refill progress.
 ##   Full flask (green)  = ready, press R to drink.
 ##   Empty flask (grey)  = used. The 5 dots fill up with each successful
-##                         deflect; all 5 = potion refilled.
+##                         deflect or critical hit; all 5 = refilled.
 
 const PIP_ON := Color(1.0, 0.85, 0.3)
 const PIP_OFF := Color(0.2, 0.2, 0.2, 0.9)
@@ -13,6 +15,8 @@ const LIQUID_EMPTY := Color(0.3, 0.3, 0.3, 0.6)
 @onready var count_label: Label = $Root/Count
 @onready var key_label: Label = $Root/Key
 @onready var pips_box: HBoxContainer = $Root/Pips
+@onready var health_bar: Bar = $Health/Bar
+@onready var health_text: Label = $Health/Text
 
 var player: Node
 var pips: Array[ColorRect] = []
@@ -24,6 +28,9 @@ func _process(_delta: float) -> void:
 		if player == null:
 			return
 		_build_pips(player.parries_to_refill)
+
+	health_bar.set_ratio(player.health / player.max_health)
+	health_text.text = "%d / %d" % [ceili(player.health), int(player.max_health)]
 
 	var has_potion: bool = player.potions > 0
 	liquid.color = LIQUID_FULL if has_potion else LIQUID_EMPTY

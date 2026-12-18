@@ -48,6 +48,10 @@ signal died
 @export var deflect_move_speed: float = 0.35    # walking speed while deflecting (35% of normal)
 @export var deflect_max_angle: float = 100.0    # attacks must come from within this many degrees of where you aim
 @export var deflect_flash_time: float = 0.4     # how long the sword glows red after a successful deflect
+## LATE DEFLECT: press deflect just AFTER getting hit (within this many
+## seconds) and you get part of the damage back.
+@export var late_deflect_window: float = 0.12
+@export var late_deflect_damage: float = 0.5     # fraction of the damage you still take (0.5 = half)
 
 @export_group("Critical Hit")
 @export var critical_range: float = 130.0     # how close a broken enemy must be
@@ -102,6 +106,8 @@ var health: float = 100.0
 var potions: int = 1          # potions you can drink right now
 var parry_charge: int = 0     # deflects collected toward refilling the potion
 var potion_healed: bool = false  # has the current drink healed yet?
+var late_deflect_timer: float = 0.0   # >0: a late deflect can still soften the last hit
+var late_deflect_refund: float = 0.0  # health given back by a late deflect
 
 var dodge_direction: Vector2 = Vector2.ZERO
 var dodge_cooldown_timer: float = 0.0 # time left before we may dodge again
@@ -144,6 +150,9 @@ func _physics_process(delta: float) -> void:
 	attack_buffer_timer = maxf(attack_buffer_timer - delta, 0.0)
 	combo_cooldown_timer = maxf(combo_cooldown_timer - delta, 0.0)
 	deflect_flash_timer = maxf(deflect_flash_timer - delta, 0.0)
+	late_deflect_timer = maxf(late_deflect_timer - delta, 0.0)
+	if late_deflect_timer > 0.0 and Input.is_action_just_pressed("deflect"):
+		_late_deflect()
 
 	# Input buffering: remember a press for a short moment, so a press that
 	# comes slightly too early still counts instead of being "eaten".
@@ -354,6 +363,7 @@ func _start_attack() -> void:
 	swing_side = 1.0 if combo_count % 2 == 1 else -1.0
 	hitbox.damage = attack_damage
 	hitbox.posture_damage = attack_posture_damage
+	Sfx.play("swing")
 
 
 func _state_attack(delta: float) -> void:
@@ -400,6 +410,7 @@ func _state_attack(delta: float) -> void:
 
 func _on_sword_hit_landed(_target: Node, result: String) -> void:
 	if result == "hit":
+		Sfx.play("hit")
 		GameFeel.hitstop(self, 0.04)  # tiny freeze: makes hits feel solid
 
 
@@ -437,11 +448,24 @@ func _on_deflect_success(attacker_direction: Vector2) -> void:
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "DEFLECT!", Color(1.0, 0.9, 0.3), 22)
 	GameFeel.hitstop(self, 0.09)
 	deflect_flash_timer = deflect_flash_time  # sword glows bright red
+	Sfx.play("deflect")
 	_charge_potion()
 	# Reward: a successful deflect ends the recovery immediately, so you can
 	# deflect the NEXT hit of a combo, or counter-attack right away.
 	_change_state(State.MOVE)
 	sword_pivot.rotation = SWORD_DEFLECT_POSE
+
+
+## LATE DEFLECT: the hit already landed, but you pressed deflect a split
+## second later. Not a real deflect (the enemy isn't affected, no potion
+## charge), but your sword caught part of it: you get half the damage back.
+func _late_deflect() -> void:
+	late_deflect_timer = 0.0
+	health = minf(health + late_deflect_refund, max_health)
+	health_bar.set_ratio(health / max_health)
+	Sfx.play("late_deflect")
+	GameFeel.spark(get_parent(), global_position + Vector2(0, -aim_height) + facing * 30.0, Color(1.0, 0.65, 0.3), 18.0)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "LATE! +%d" % int(late_deflect_refund), Color(1.0, 0.65, 0.3), 18)
 
 
 # ================= HEAL state: drinking the potion =================
@@ -457,6 +481,7 @@ func _try_start_heal() -> void:
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "health full", Color(0.7, 0.7, 0.7), 14)
 		return
 	potions -= 1            # used up the moment you start drinking
+	Sfx.play("potion")
 	potion_healed = false
 	_change_state(State.HEAL)
 	flask.visible = true
@@ -475,6 +500,7 @@ func _state_heal(delta: float) -> void:
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "+" + str(int(healed)), Color(0.4, 1.0, 0.5), 22)
 		GameFeel.spark(get_parent(), global_position + Vector2(0, -30), Color(0.4, 1.0, 0.5), 34.0)
 		visual.modulate = Color(1.4, 2.0, 1.4)  # green flash, fades below
+		Sfx.play("heal")
 	if potion_healed:
 		visual.modulate = visual.modulate.lerp(Color.WHITE, 8.0 * delta)
 	if state_time >= potion_drink_time:
@@ -489,6 +515,7 @@ func _charge_potion() -> void:
 	if parry_charge >= parries_to_refill:
 		parry_charge = 0
 		potions += 1
+		Sfx.play("refill")
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "POTION REFILLED!", Color(0.4, 1.0, 0.5), 20)
 
 
@@ -576,6 +603,8 @@ func _state_critical(delta: float) -> void:
 			critical_landed = true
 			if is_instance_valid(critical_target):
 				critical_target.receive_critical(critical_damage)
+				Sfx.play("critical")
+				_charge_potion()  # a critical hit counts as 1 potion charge, like a deflect
 			GameFeel.hitstop(self, 0.2, 0.03)
 			shake(9.0, 0.35)
 
@@ -609,12 +638,19 @@ func receive_hit(attack: Hitbox) -> String:
 		_on_deflect_success(to_attacker)
 		return "deflected"
 
+	var survives: bool = health - attack.damage > 0.0
 	_take_damage(attack.damage, -to_attacker)
+	# Just missed the deflect? Pressing it RIGHT after still softens the blow.
+	# (Not for unblockable attacks, and not if the hit already took you down.)
+	if survives and not attack.unblockable:
+		late_deflect_timer = late_deflect_window
+		late_deflect_refund = attack.damage * (1.0 - late_deflect_damage)
 	return "hit"
 
 
 func _take_damage(amount: float, knockback_direction: Vector2) -> void:
 	health -= amount
+	Sfx.play("hurt")
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "-" + str(int(amount)), Color(1.0, 0.35, 0.3))
 	GameFeel.hitstop(self, 0.06)
 

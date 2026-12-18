@@ -233,6 +233,7 @@ func _process_windup(delta: float) -> void:
 			weapon.modulate = Color.WHITE.lerp(Color(2.5, 0.4, 0.3), p)
 	if state_time >= current_windup:
 		_change_state(State.ATTACK)
+		Sfx.play("thrust" if current_move == Move.THRUST else "heavy_swing")
 		swing_hit_started = false
 		deflected_this_swing = false
 
@@ -293,6 +294,7 @@ func _process_attack(delta: float) -> void:
 func _slam_impact_effects() -> void:
 	var aim: Vector2 = Vector2.from_angle(aim_pivot.rotation)
 	var floor_point: Vector2 = global_position + aim * SLAM_IMPACT_DISTANCE
+	Sfx.play("slam")
 	GameFeel.shockwave(get_parent(), floor_point, Color(1.0, 0.75, 0.4, 0.9), 110.0)
 	GameFeel.spark(get_parent(), floor_point + Vector2(0, -10), Color(1.0, 0.8, 0.5), 30.0)
 	if player != null and player.has_method("shake"):
@@ -372,6 +374,7 @@ func _start_windup() -> void:
 	if current_move == Move.THRUST:
 		# The PERIL warning: this one can't be deflected!
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -170), "!!", COLOR_PERIL, 40)
+		Sfx.play("peril")
 	elif combo_index == 0:
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -165), "!", COLOR_WINDUP, 30)
 
@@ -403,6 +406,7 @@ func _start_enrage() -> void:
 	enraged = true
 	base_color = COLOR_ENRAGED
 	_change_state(State.ENRAGE)
+	Sfx.play("slam", 3.0, 0.0)  # a deep roar-boom
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -160), "THE WARDEN IS ENRAGED!", COLOR_PERIL, 28)
 	if player != null and player.has_method("shake"):
 		player.shake(8.0, enrage_time * 0.7)
@@ -520,6 +524,7 @@ func _die() -> void:
 	$CollisionShape2D.set_deferred("disabled", true)  # you can walk over it
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -200), "WARDEN DEFEATED", Color(1.0, 0.85, 0.3), 32)
 	GameFeel.hitstop(self, 0.35, 0.1)
+	Sfx.play("stance_break", 2.0, 0.0)
 	var tween := create_tween().set_parallel(true)
 	tween.tween_property(visual, "rotation", -1.45 * visual.scale.x, 0.6).set_ease(Tween.EASE_IN)
 	tween.tween_property(visual, "modulate", Color(0.6, 0.6, 0.6, 1.0), 0.6)
@@ -535,5 +540,6 @@ func _add_posture(amount: float) -> void:
 	if posture >= max_posture:
 		posture = max_posture
 		_change_state(State.BROKEN)
+		Sfx.play("stance_break")
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -185), "STANCE BROKEN!", Color(1.0, 0.6, 0.2), 26)
 		GameFeel.hitstop(self, 0.15)

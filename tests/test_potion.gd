@@ -22,7 +22,7 @@ func deflect_one() -> void:
 
 
 func run() -> void:
-	var hud: CanvasLayer = dummy.get_parent().get_node("PotionHUD")
+	var hud: CanvasLayer = dummy.get_parent().get_node("PlayerHUD")
 	dummy.idle_time = 999.0  # calm dummy for the first checks
 	reset_position()
 	player.position += Vector2(0, 300)  # out of its reach
@@ -82,6 +82,21 @@ func run() -> void:
 
 	await deflect_one()
 	check("deflects while the potion is full don't bank up (charge %d)" % player.parry_charge, player.parry_charge == 0 and player.potions == 1)
+
+	# ---------- Critical hit = 1 charge ----------
+	player.potions = 0
+	player.parry_charge = 0
+	dummy.idle_time = 999.0
+	await prepare_fight()
+	dummy.posture = dummy.max_posture - 1.0
+	await tap("attack")  # this normal hit fills the posture -> stance broken
+	await wait_until(func(): return dummy.state == 5, 60)
+	await wait_until(func(): return player.state == 0)
+	check("normal hits don't charge the potion (charge %d)" % player.parry_charge, player.parry_charge == 0)
+	await tap("attack")  # -> critical hit
+	await wait_until(func(): return player.state == 5, 10)
+	await wait_until(func(): return player.state != 5)
+	check("CRITICAL hit adds 1 potion charge (charge %d)" % player.parry_charge, player.parry_charge == 1)
 
 	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])
 	quit(failures)
