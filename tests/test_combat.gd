@@ -75,6 +75,17 @@ func wait_for_dummy_swing(seconds_before: float) -> void:
 	await wait_until(func(): return dummy.state == 0)  # IDLE first, so we catch a fresh windup
 	await wait_until(func(): return dummy.state == 1 and dummy.state_time >= dummy.windup_time - seconds_before)
 
+## Deflect the dummy's attacks until its stance breaks.
+func break_stance() -> void:
+	var deflects := 0
+	while dummy.state != 5 and deflects < 8:
+		await frames(30)
+		await prepare_fight()
+		await wait_for_dummy_swing(0.07)
+		await tap("deflect")
+		await wait_for_swing_to_end()
+		deflects += 1
+
 func wait_for_swing_to_end() -> void:
 	await wait_until(func(): return dummy.state != 1 and dummy.state != 2)
 	await frames(2)
@@ -214,20 +225,46 @@ func run() -> void:
 	await wait_for_swing_to_end()
 	check("dodge with good timing: no damage (health %d)" % player.health, player.health == my_hp)
 
-	# 6) POSTURE BREAK: keep deflecting until it breaks, then hit for triple damage.
-	var deflects := 0
-	while dummy.state != 5 and deflects < 6:
-		await frames(30)
-		await prepare_fight()
-		await wait_for_dummy_swing(0.07)
-		await tap("deflect")
-		await wait_for_swing_to_end()
-		deflects += 1
-	check("posture broken after %d deflects" % deflects, dummy.state == 5)
+	# 6) STANCE BREAK -> stagger -> CRITICAL HIT.
+	dummy.health = dummy.max_health  # so the critical can't "defeat" it and reset its health
+	await break_stance()
+	check("stance broken after deflects -> dummy staggered (BROKEN)", dummy.state == 5)
+	check("critical marker shown", dummy.critical_mark.visible)
+
+	# Too far away: a click is just a normal swing, no critical.
+	player.position = dummy.position + Vector2(0, 250)
+	player.velocity = Vector2.ZERO
+	await frames(2)
+	await tap("attack")
+	await frames(3)
+	check("click while FAR from broken dummy -> normal swing (state %d)" % player.state, player.state == 2)
+	await wait_until(func(): return player.state == 0)
+
+	# In range: the critical-hit animation plays.
+	reset_position()
 	hp = dummy.health
 	await tap("attack")
-	await frames(20)
-	check("hit on broken dummy: %d damage (expect 30)" % [hp - dummy.health], hp - dummy.health == 30)
+	await wait_until(func(): return player.state == 5, 10)
+	check("click NEAR broken dummy -> critical animation starts", player.state == 5)
+	check("...dummy holds still for it (EXECUTED)", dummy.state == 6)
+	var was_invincible := true
+	var frames_taken := 0
+	while player.state == 5 and frames_taken < 120:
+		was_invincible = was_invincible and player.is_invincible
+		frames_taken += 1
+		await physics_frame
+	check("critical lasts %.2f s (short: under 1 s)" % (frames_taken / 60.0), frames_taken > 20 and frames_taken < 60)
+	check("player invincible during the whole animation", was_invincible)
+	check("critical damage: %d (expect 40)" % [hp - dummy.health], hp - dummy.health == 40)
+	check("dummy posture reset to 0 after critical", dummy.posture == 0.0)
+	check("dummy no longer broken, marker gone", dummy.state != 5 and not dummy.critical_mark.visible)
+	check("player stepped in close (distance %d, expect ~60)" % player.global_position.distance_to(dummy.global_position), absf(player.global_position.distance_to(dummy.global_position) - 60.0) < 8.0)
+
+	# Wait too long and the chance is gone.
+	await break_stance()
+	player.position = dummy.position + Vector2(0, 250)  # stand out of range and wait
+	await wait_until(func(): return dummy.state != 5, 300)
+	check("broken stance recovers if you don't strike in time (posture %d)" % dummy.posture, dummy.state == 0 and dummy.posture == 0.0)
 
 	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])
 	quit(failures)

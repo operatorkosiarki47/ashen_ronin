@@ -11,7 +11,7 @@ extends CharacterBody2D
 ## STATES: the player is always in exactly ONE state. Each state has its own
 ## rules (while dodging you can't steer; while walking you can).
 ## This is called a "state machine", the backbone of every fighting game.
-enum State { MOVE, DODGE, ATTACK, DEFLECT, HURT }
+enum State { MOVE, DODGE, ATTACK, DEFLECT, HURT, CRITICAL }
 
 # ---------- Tuning (all of these show up in the Inspector) ----------
 @export_group("Movement")
@@ -45,6 +45,15 @@ enum State { MOVE, DODGE, ATTACK, DEFLECT, HURT }
 @export var deflect_move_speed: float = 0.35    # walking speed while deflecting (35% of normal)
 @export var deflect_max_angle: float = 100.0    # attacks must come from within this many degrees of where you aim
 
+@export_group("Critical Hit")
+@export var critical_range: float = 130.0     # how close a broken enemy must be
+@export var critical_damage: float = 40.0
+@export var critical_distance: float = 60.0   # where we stand during the blow (from enemy)
+@export var critical_step_time: float = 0.12  # stepping in
+@export var critical_windup: float = 0.24     # raising the sword high
+@export var critical_strike: float = 0.06     # the blow itself (fast!)
+@export var critical_follow: float = 0.30     # follow-through, then back to normal
+
 @export_group("Health")
 @export var max_health: float = 100.0
 @export var hurt_duration: float = 0.3   # seconds stunned after getting hit
@@ -60,6 +69,7 @@ const SWORD_DEFLECT_POSE: float = -1.35  # sword held across the body (radians)
 @onready var sword: Node2D = $AimPivot/SwordPivot/Sword
 @onready var hitbox: Hitbox = $AimPivot/SwordHitbox
 @onready var health_bar: Bar = $HealthBar
+@onready var camera: Camera2D = $Camera2D
 
 # ---------- Current situation ----------
 var state: State = State.MOVE
@@ -80,6 +90,14 @@ var combo_count: int = 0                # which hit of the combo we're on (1, 2,
 var combo_cooldown_timer: float = 0.0   # time left before we may attack again after a full combo
 
 const SWORD_COOLDOWN_TINT := Color(0.5, 0.5, 0.55)  # sword looks dull while on cooldown
+
+var critical_target: Node2D             # the broken enemy we're finishing
+var critical_stand_position: Vector2    # where we step to for the blow
+var critical_landed: bool = false       # has the blow hit yet? (only once!)
+
+var shake_strength: float = 0.0         # screen shake (see shake())
+var shake_time_left: float = 0.0
+var shake_duration: float = 0.0
 
 
 func _ready() -> void:
@@ -120,14 +138,34 @@ func _physics_process(delta: float) -> void:
 			_state_deflect(delta)
 		State.HURT:
 			_state_hurt(delta)
+		State.CRITICAL:
+			_state_critical(delta)
 
 	# Show the combo cooldown: dull sword = can't attack yet.
-	# (The deflect state controls the sword's glow itself.)
-	if state != State.DEFLECT:
+	# (Deflect and critical control the sword's look themselves.)
+	if state != State.DEFLECT and state != State.CRITICAL:
 		sword.modulate = SWORD_COOLDOWN_TINT if combo_cooldown_timer > 0.0 else Color.WHITE
 
 	# Move! move_and_slide uses "velocity" and slides along walls and pillars.
 	move_and_slide()
+
+
+# _process runs every drawn frame (not tied to physics). Good for pure visuals.
+func _process(delta: float) -> void:
+	# SCREEN SHAKE: nudge the camera randomly, fading out over time.
+	if shake_time_left > 0.0:
+		shake_time_left = maxf(shake_time_left - delta, 0.0)
+		var fade: float = shake_time_left / shake_duration
+		camera.offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake_strength * fade
+	else:
+		camera.offset = Vector2.ZERO
+
+
+## Shake the screen. strength = pixels, duration = seconds.
+func shake(strength: float, duration: float) -> void:
+	shake_strength = strength
+	shake_duration = duration
+	shake_time_left = duration
 
 
 ## Switch to another state. Cleans up whatever the old state left behind.
@@ -169,6 +207,8 @@ func _state_move(delta: float) -> void:
 		_start_deflect()
 	elif _wants_dodge():
 		_start_dodge(direction)
+	elif _try_start_critical():
+		pass  # attack clicked next to a broken enemy -> critical hit instead
 	elif _wants_attack():
 		_start_attack()
 
@@ -279,6 +319,8 @@ func _state_attack(delta: float) -> void:
 		# Recovery can also be cancelled into a dodge or the next swing.
 		if _wants_dodge():
 			_start_dodge(_read_move_input())
+		elif _try_start_critical():
+			pass  # your swing broke its stance? click again to finish it
 		elif attack_buffer_timer > 0.0 and combo_count < combo_length:
 			_start_attack()  # next hit of the combo
 
@@ -330,9 +372,106 @@ func _on_deflect_success(attacker_direction: Vector2) -> void:
 	sword_pivot.rotation = SWORD_DEFLECT_POSE
 
 
+# ================= CRITICAL HIT: finish a broken enemy =================
+# When an enemy's stance breaks (posture bar full), it staggers and shows a
+# red marker. Click attack near it and, instead of a normal swing, a short
+# finishing animation plays:
+#   STEP IN      -> glide into position next to the enemy
+#   WIND-UP      -> raise the sword high
+#   STRIKE       -> one heavy blow: big damage, freeze, screen shake
+#   FOLLOW-THROUGH -> sword comes back down, then you're free again
+# You're invincible for the whole animation.
+func _try_start_critical() -> bool:
+	if attack_buffer_timer <= 0.0:
+		return false
+	var target: Node2D = _find_critical_target()
+	if target == null:
+		return false
+	_start_critical(target)
+	return true
+
+
+## The closest enemy in range whose stance is broken (or null).
+func _find_critical_target() -> Node2D:
+	var best: Node2D = null
+	var best_distance: float = critical_range
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if enemy.has_method("can_be_critically_hit") and enemy.can_be_critically_hit():
+			var d: float = global_position.distance_to(enemy.global_position)
+			if d <= best_distance:
+				best = enemy
+				best_distance = d
+	return best
+
+
+func _start_critical(target: Node2D) -> void:
+	_change_state(State.CRITICAL)
+	attack_buffer_timer = 0.0
+	is_invincible = true
+	critical_target = target
+	critical_landed = false
+	target.begin_critical()
+
+	# Stand on OUR side of the enemy, at a fixed distance, facing it.
+	var from_enemy: Vector2 = global_position - target.global_position
+	if from_enemy.length() < 1.0:
+		from_enemy = Vector2.DOWN
+	critical_stand_position = target.global_position + from_enemy.normalized() * critical_distance
+	attack_direction = -from_enemy.normalized()
+	facing = attack_direction
+	_update_facing_look()
+	swing_side = 1.0
+
+
+func _state_critical(delta: float) -> void:
+	var t: float = state_time
+	var t_windup: float = critical_step_time
+	var t_strike: float = t_windup + critical_windup
+	var t_follow: float = t_strike + critical_strike
+	var t_end: float = t_follow + critical_follow
+
+	if t < t_windup:
+		# STEP IN: cover the remaining distance in the remaining time.
+		velocity = (critical_stand_position - global_position) / maxf(t_windup - t, delta)
+		sword_pivot.rotation = move_toward(sword_pivot.rotation, 0.0, 20.0 * delta)
+
+	elif t < t_strike:
+		# WIND-UP: raise the sword way back and stretch up a little.
+		velocity = Vector2.ZERO
+		var p: float = (t - t_windup) / critical_windup
+		sword_pivot.rotation = lerpf(0.0, -2.5, p)
+		visual.scale.y = lerpf(1.0, 1.15, p)
+		sword.modulate = Color.WHITE.lerp(Color(2.0, 1.4, 1.2), p)  # sword heats up
+
+	elif t < t_follow:
+		# STRIKE: one fast, heavy blow.
+		var p: float = (t - t_strike) / critical_strike
+		sword_pivot.rotation = lerpf(-2.5, 1.9, p)
+		visual.scale.y = lerpf(1.15, 0.9, p)
+		if not critical_landed:
+			critical_landed = true
+			if is_instance_valid(critical_target):
+				critical_target.receive_critical(critical_damage)
+			GameFeel.hitstop(self, 0.2, 0.03)
+			shake(9.0, 0.35)
+
+	elif t < t_end:
+		# FOLLOW-THROUGH: hold the pose a moment, then relax.
+		var p: float = (t - t_follow) / critical_follow
+		sword_pivot.rotation = lerpf(1.9, 0.0, p * p)
+		visual.scale.y = lerpf(0.9, 1.0, p)
+		sword.modulate = Color(2.0, 1.4, 1.2).lerp(Color.WHITE, p)
+
+	else:
+		critical_target = null
+		_change_state(State.MOVE)
+
+
 # ================= Getting hit =================
 ## Hitboxes call this. We decide what happens and answer with a word.
 func receive_hit(attack: Hitbox) -> String:
+	if state == State.CRITICAL:
+		return "dodged"  # untouchable during the finishing animation
 	if is_invincible:
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "dodged", Color(0.7, 0.9, 1.0), 14)
 		return "dodged"
@@ -376,7 +515,7 @@ func _state_hurt(delta: float) -> void:
 # ================= AIMING: face the mouse cursor =================
 func _update_aim() -> void:
 	# During a swing, the sword stays locked to the direction you clicked.
-	if state == State.ATTACK:
+	if state == State.ATTACK or state == State.CRITICAL:
 		aim_pivot.rotation = attack_direction.angle()
 		return
 

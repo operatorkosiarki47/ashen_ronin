@@ -5,13 +5,15 @@ extends CharacterBody2D
 ##   IDLE -> WINDUP (turns orange: "get ready!") -> ATTACK -> RECOVER -> IDLE
 ##
 ## POSTURE (like Sekiro): deflecting its attacks fills its yellow posture bar.
-## Your hits fill it a little too. When it's full, the dummy is BROKEN:
-## defenseless for a moment, and your hits do triple damage.
+## Your hits fill it a little too. When it's full, its stance BREAKS:
+## it staggers, slumps and drops its guard, and a red CRITICAL MARKER appears.
+## While the marker is up, attack it to perform a CRITICAL HIT (a short
+## finishing animation that deals heavy damage).
 ## Posture slowly drains back if you stop pressuring it.
 ##
 ## Note: your hits do NOT interrupt its attacks ("super armor"). You can't
 ## just mash attack: you have to deflect.
-enum State { IDLE, WINDUP, ATTACK, RECOVER, STAGGER, BROKEN }
+enum State { IDLE, WINDUP, ATTACK, RECOVER, STAGGER, BROKEN, EXECUTED }
 
 @export_group("Attack")
 @export var attack_range: float = 160.0   # only attacks if you're this close
@@ -26,8 +28,7 @@ enum State { IDLE, WINDUP, ATTACK, RECOVER, STAGGER, BROKEN }
 @export var max_posture: float = 100.0
 @export var deflected_posture_damage: float = 30.0  # posture added when YOU deflect it
 @export var stagger_time: float = 0.6               # stunned after being deflected
-@export var broken_time: float = 2.5                # defenseless after posture breaks
-@export var broken_damage_multiplier: float = 3.0
+@export var broken_time: float = 2.5                # how long the critical-hit chance lasts
 @export var posture_regen_delay: float = 2.0        # seconds without pressure before posture drains
 @export var posture_regen_rate: float = 10.0        # posture drained per second
 
@@ -44,6 +45,7 @@ const SWING_ANGLE: float = 1.5
 @onready var hitbox: Hitbox = $AimPivot/Hitbox
 @onready var health_bar: Bar = $HealthBar
 @onready var posture_bar: Bar = $PostureBar
+@onready var critical_mark: Node2D = $CriticalMark
 
 var state: State = State.IDLE
 var state_time: float = 0.0
@@ -57,6 +59,7 @@ func _ready() -> void:
 	health = max_health
 	hitbox.damage = attack_damage
 	hitbox.hit_landed.connect(_on_hit_landed)
+	critical_mark.visible = false
 	_update_bars()
 
 
@@ -66,7 +69,7 @@ func _physics_process(delta: float) -> void:
 		player = get_tree().get_first_node_in_group("player")
 
 	# Posture slowly recovers when you stop pressuring the dummy.
-	if state != State.BROKEN:
+	if state != State.BROKEN and state != State.EXECUTED:
 		posture_regen_timer -= delta
 		if posture_regen_timer <= 0.0:
 			posture = maxf(posture - posture_regen_rate * delta, 0.0)
@@ -107,9 +110,19 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.IDLE)
 
 		State.BROKEN:
+			# Stance broken: slumped, guard down, wobbling. Critical-hit chance!
 			weapon_pivot.rotation = move_toward(weapon_pivot.rotation, 2.6, 10.0 * delta)
+			visual.rotation = sin(state_time * 9.0) * 0.08
+			# Pulse the marker so it catches your eye.
+			critical_mark.scale = Vector2.ONE * (1.0 + 0.2 * sin(state_time * 12.0))
 			if state_time >= broken_time:
 				posture = 0.0
+				_change_state(State.IDLE)  # too slow: the chance is gone
+
+		State.EXECUTED:
+			# Frozen while the player's critical-hit animation plays.
+			# (Safety net: never stay stuck here.)
+			if state_time >= 2.0:
 				_change_state(State.IDLE)
 
 
@@ -117,11 +130,17 @@ func _change_state(new_state: State) -> void:
 	hitbox.stop()
 	state = new_state
 	state_time = 0.0
+	# Reset the "broken" look; the BROKEN state turns it back on below.
+	visual.rotation = 0.0
+	visual.scale.y = 1.0
+	critical_mark.visible = false
 	match new_state:
 		State.STAGGER:
 			body.color = COLOR_STAGGER
-		State.BROKEN:
+		State.BROKEN, State.EXECUTED:
 			body.color = COLOR_BROKEN
+			visual.scale.y = 0.85  # slumped
+			critical_mark.visible = new_state == State.BROKEN
 		State.WINDUP:
 			_face_player()  # aim once, then commit
 		_:
@@ -149,15 +168,36 @@ func _on_hit_landed(_target: Node, result: String) -> void:
 			_change_state(State.STAGGER)
 
 
-## The player's sword calls this.
+## The player's sword calls this for normal hits.
 func receive_hit(attack: Hitbox) -> String:
-	var damage: float = attack.damage
-	if state == State.BROKEN:
-		damage *= broken_damage_multiplier
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -125), "CRITICAL!", Color(1.0, 0.5, 0.2), 20)
-	else:
+	if state != State.BROKEN:
 		_add_posture(attack.posture_damage)
+	_take_damage(attack.damage)
+	return "hit"
 
+
+# ================= CRITICAL HITS =================
+## The player asks this before starting a critical hit.
+func can_be_critically_hit() -> bool:
+	return state == State.BROKEN
+
+
+## The player's critical animation is starting: hold still for it.
+func begin_critical() -> void:
+	_change_state(State.EXECUTED)
+
+
+## The finishing blow lands.
+func receive_critical(damage: float) -> void:
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -130), "CRITICAL!", Color(1.0, 0.25, 0.2), 30)
+	GameFeel.spark(get_parent(), global_position + Vector2(0, -32), Color(1.0, 0.3, 0.25), 48.0)
+	posture = 0.0
+	_take_damage(damage)
+	if state == State.EXECUTED:
+		_change_state(State.STAGGER)  # reel back, then recover with a fresh stance
+
+
+func _take_damage(damage: float) -> void:
 	health -= damage
 	GameFeel.floating_text(get_parent(), global_position + Vector2(randf_range(-15, 15), -100), str(int(damage)), Color.WHITE)
 
@@ -166,24 +206,23 @@ func receive_hit(attack: Hitbox) -> String:
 	create_tween().tween_property(visual, "modulate", Color.WHITE, 0.15)
 
 	if health <= 0.0:
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -140), "DUMMY DEFEATED!", Color(0.5, 1.0, 0.5), 22)
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -150), "DUMMY DEFEATED!", Color(0.5, 1.0, 0.5), 22)
 		health = max_health
 		posture = 0.0
 		_change_state(State.IDLE)
 
 	_update_bars()
-	return "hit"
 
 
 func _add_posture(amount: float) -> void:
 	posture_regen_timer = posture_regen_delay
-	if state == State.BROKEN:
+	if state == State.BROKEN or state == State.EXECUTED:
 		return
 	posture += amount
 	if posture >= max_posture:
 		posture = max_posture
 		_change_state(State.BROKEN)
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -125), "POSTURE BROKEN!", Color(1.0, 0.6, 0.2), 22)
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -125), "STANCE BROKEN!", Color(1.0, 0.6, 0.2), 22)
 		GameFeel.hitstop(self, 0.15)
 
 

@@ -14,7 +14,7 @@ size = Vector2(80, 120)
 [sub_resource type="RectangleShape2D" id="Shape_hurt"]
 size = Vector2(40, 60)
 
-[node name="TrainingDummy" type="CharacterBody2D"]
+[node name="TrainingDummy" type="CharacterBody2D" groups=["enemy"]]
 motion_mode = 1
 script = ExtResource("1_script")
 
@@ -88,3 +88,14 @@ offset_bottom = -72.0
 color = Color(0.1, 0.1, 0.1, 0.8)
 script = ExtResource("4_bar")
 fill_color = Color(1, 0.8, 0.2, 1)
+
+[node name="CriticalMark" type="Node2D" parent="."]
+position = Vector2(0, -100)
+
+[node name="Glow" type="Polygon2D" parent="CriticalMark"]
+color = Color(1, 0.15, 0.1, 0.35)
+polygon = PackedVector2Array(0, -14, 14, 0, 0, 14, -14, 0)
+
+[node name="Core" type="Polygon2D" parent="CriticalMark"]
+color = Color(1, 0.2, 0.15, 1)
+polygon = PackedVector2Array(0, -8, 8, 0, 0, 8, -8, 0)
