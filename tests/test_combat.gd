@@ -27,6 +27,9 @@ func _initialize() -> void:
 	# Most scenarios are about ONE swing; the combo section switches patterns itself.
 	var one_hit: Array[PackedFloat32Array] = [PackedFloat32Array([0.55])]
 	dummy.combo_patterns = one_hit
+	# These scenarios measure exact distances and timings: keep the dummy in place.
+	# (tests/test_dummy_movement.gd covers its footwork.)
+	dummy.can_move = false
 	var script := GDScript.new()
 	script.source_code = FAKE_MOUSE_PLAYER
 	script.reload()

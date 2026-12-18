@@ -18,6 +18,11 @@ extends CharacterBody2D
 ## Posture slowly drains back if you stop pressuring it.
 ##
 ## Note: your hits do NOT interrupt its attacks ("super armor").
+##
+## FOOTWORK: between combos it closes in if you're far, backs off if you
+## crowd it, and otherwise circles you at its favorite distance. It creeps
+## forward while winding up and lunges with each swing. A deflect knocks it
+## back a little. Staggered or broken, it stands still.
 enum State { IDLE, WINDUP, ATTACK, RECOVER, STAGGER, BROKEN, EXECUTED }
 
 @export_group("Attack")
@@ -38,6 +43,17 @@ enum State { IDLE, WINDUP, ATTACK, RECOVER, STAGGER, BROKEN, EXECUTED }
 @export var hit_arc: float = 0.35
 @export var recover_time: float = 0.5
 @export var attack_damage: float = 20.0
+
+@export_group("Movement")
+@export var can_move: bool = true             # turn off for a stationary training post
+@export var move_speed: float = 120.0         # walking speed (the player walks at 260)
+@export var preferred_distance: float = 110.0 # likes to fight at this range
+@export var distance_tolerance: float = 25.0  # "close enough" band around that range
+@export var strafe_speed: float = 55.0        # circling speed while waiting to attack
+@export var windup_creep_speed: float = 30.0  # slow advance while winding up
+@export var lunge_speed: float = 160.0        # step forward during each swing
+@export var deflect_pushback: float = 140.0   # knocked back when you deflect it
+@export var acceleration: float = 900.0
 
 @export_group("Health and Posture")
 @export var max_health: float = 100.0
@@ -80,6 +96,9 @@ var windup_from: float = 0.0           # weapon angle when this windup began
 var recover_from: float = 0.0          # weapon angle when recovery began
 var swing_hit_started: bool = false    # has this swing's hitbox switched on yet?
 var deflected_this_swing: bool = false # did the player deflect this swing?
+
+var strafe_direction: float = 1.0      # +1 / -1: which way it circles
+var walk_cycle: float = 0.0            # drives the little walking bob
 
 
 func _ready() -> void:
@@ -177,6 +196,43 @@ func _physics_process(delta: float) -> void:
 			if state_time >= 2.0:
 				_change_state(State.IDLE)
 
+	_move(delta)
+
+
+# ================= FOOTWORK =================
+func _move(delta: float) -> void:
+	var desired: Vector2 = Vector2.ZERO
+	if can_move and player != null:
+		var to_player: Vector2 = player.global_position - global_position
+		var toward: Vector2 = to_player.normalized()
+		var aim: Vector2 = Vector2.from_angle(aim_pivot.rotation)  # where the weapon points
+		match state:
+			State.IDLE:
+				var d: float = to_player.length()
+				if d > preferred_distance + distance_tolerance:
+					desired = toward * move_speed           # too far: close in
+				elif d < preferred_distance - distance_tolerance:
+					desired = -toward * move_speed * 0.7    # too close: back off
+				else:
+					# Good range: circle around the player. orthogonal() gives
+					# the arrow at 90 degrees: sideways relative to the player.
+					desired = toward.orthogonal() * strafe_direction * strafe_speed
+			State.WINDUP:
+				desired = aim * windup_creep_speed
+			State.ATTACK:
+				desired = -aim * deflect_pushback if deflected_this_swing else aim * lunge_speed
+			# RECOVER, STAGGER, BROKEN, EXECUTED: stand still
+
+	velocity = velocity.move_toward(desired, acceleration * delta)
+	move_and_slide()  # walls, pillars and the player all block it
+
+	# Walking bob: hop slightly while moving at walking pace.
+	if state == State.IDLE and velocity.length() > 20.0:
+		walk_cycle += delta * 12.0
+		visual.position.y = -absf(sin(walk_cycle)) * 3.0
+	else:
+		visual.position.y = 0.0
+
 
 # ================= COMBOS =================
 func _start_combo() -> void:
@@ -228,6 +284,9 @@ func _change_state(new_state: State) -> void:
 			critical_mark.visible = new_state == State.BROKEN
 		State.WINDUP, State.ATTACK:
 			pass  # the windup animates the color itself
+		State.IDLE:
+			body.color = COLOR_NORMAL
+			strafe_direction = [-1.0, 1.0].pick_random()  # circle a random way each time
 		_:
 			body.color = COLOR_NORMAL
 
@@ -251,6 +310,10 @@ func _on_hit_landed(_target: Node, result: String) -> void:
 		return
 	deflected_this_swing = true
 	hitbox.stop()
+	# Knocked back INSTANTLY (it was lunging at you; easing out of that
+	# would take too long to even be visible).
+	if can_move:
+		velocity = -Vector2.from_angle(aim_pivot.rotation) * deflect_pushback
 	var was_last_hit: bool = is_last_hit()
 	_add_posture(deflected_posture_damage)  # may break our stance!
 	# Deflecting the final hit of the string staggers us.
