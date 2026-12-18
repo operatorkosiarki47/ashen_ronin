@@ -26,13 +26,18 @@ enum State { MOVE, DODGE }
 @export var dodge_cooldown: float = 0.3         # seconds after a dodge before you can dodge again
 @export var dodge_buffer_time: float = 0.12     # pressing dodge slightly too early still counts
 
+@export_group("Aiming")
+@export var aim_height: float = 30.0 # we aim from the chest, not the feet (pixels above the feet)
+
 # ---------- Nodes ----------
 @onready var visual: Node2D = $Visual
 @onready var eye: ColorRect = $Visual/Eye
+@onready var aim_pivot: Node2D = $AimPivot
 
 # ---------- Current situation ----------
 var state: State = State.MOVE
-var facing: Vector2 = Vector2.DOWN  # which way we're looking; attacks will aim this way
+var facing: Vector2 = Vector2.DOWN  # always points at the mouse; ALL attacks will go this way
+var last_move_direction: Vector2 = Vector2.DOWN  # last way we walked; used by the dodge
 var is_invincible: bool = false     # enemies' attacks will check this later
 
 var dodge_direction: Vector2 = Vector2.ZERO
@@ -54,6 +59,9 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("dodge"):
 		dodge_buffer_timer = dodge_buffer_time
 
+	# Always look at the mouse, whatever state we're in.
+	_update_aim()
+
 	# Run the rules of whichever state we're in.
 	match state:
 		State.MOVE:
@@ -74,9 +82,9 @@ func _state_move(delta: float) -> void:
 	# Smoothly change velocity toward the target speed.
 	velocity = velocity.move_toward(direction * speed, acceleration * delta)
 
+	# Remember the last way we walked (the dodge uses it; facing does not).
 	if direction != Vector2.ZERO:
-		facing = direction
-		_update_facing_look()
+		last_move_direction = direction
 
 	# Start a dodge if one was pressed (recently) and we're off cooldown.
 	if dodge_buffer_timer > 0.0 and dodge_cooldown_timer <= 0.0:
@@ -89,13 +97,13 @@ func _start_dodge(input_direction: Vector2) -> void:
 	dodge_buffer_timer = 0.0
 	dodge_timer = dodge_duration
 
-	# Dodge where you're holding. Standing still? Dodge where you're facing.
+	# Dodge where you're holding. Standing still? Dodge the way you last walked.
+	# The mouse does NOT affect the dodge: you can dodge backward while
+	# still looking at (and later attacking) your enemy.
 	if input_direction != Vector2.ZERO:
 		dodge_direction = input_direction.normalized()
 	else:
-		dodge_direction = facing.normalized()
-	facing = dodge_direction
-	_update_facing_look()
+		dodge_direction = last_move_direction.normalized()
 
 	velocity = dodge_direction * dodge_speed
 	is_invincible = true
@@ -128,6 +136,29 @@ func _end_dodge() -> void:
 	dodge_cooldown_timer = dodge_cooldown
 	visual.scale.y = 1.0
 	visual.modulate.a = 1.0
+
+
+# ================= AIMING: face the mouse cursor =================
+func _update_aim() -> void:
+	# An arrow from our chest to the mouse, in world coordinates.
+	var chest: Vector2 = global_position + Vector2(0.0, -aim_height)
+	var to_mouse: Vector2 = _get_aim_point() - chest
+
+	# If the mouse is right on top of us, keep the old direction
+	# (otherwise the direction would jitter wildly).
+	if to_mouse.length() > 4.0:
+		facing = to_mouse.normalized()
+
+	# Rotate the pointer to show the aim. angle() turns an arrow into an angle.
+	aim_pivot.rotation = facing.angle()
+	_update_facing_look()
+
+
+# WHERE are we aiming? Kept in its own small function on purpose:
+# - tests can replace it with a fake mouse,
+# - later we can add gamepad-stick aiming in just this one place.
+func _get_aim_point() -> Vector2:
+	return get_global_mouse_position()
 
 
 # Placeholder "animation": move the eye so you can see where we're looking.

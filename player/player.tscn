@@ -31,6 +31,14 @@ offset_bottom = -42.0
 mouse_filter = 2
 color = Color(1, 1, 1, 1)
 
+[node name="AimPivot" type="Node2D" parent="."]
+position = Vector2(0, -30)
+rotation = 1.5708
+
+[node name="Pointer" type="Polygon2D" parent="AimPivot"]
+color = Color(1, 1, 1, 0.8)
+polygon = PackedVector2Array(36, -7, 50, 0, 36, 7)
+
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 position = Vector2(0, -6)
 shape = SubResource("RectangleShape2D_feet")
