@@ -23,6 +23,9 @@ enum Move { SLASH, SLAM, THRUST }
 ## Sent once, when its health reaches zero. The level shows the victory screen.
 signal defeated
 
+var display_name: String = "THE IRON WARDEN"
+var death_hint: String = "Deflect the slashes and slams. Dodge the red thrust."
+
 @export_group("Attacks")
 @export var attack_range: float = 190.0   # starts a melee combo if you're this close
 @export var thrust_range: float = 460.0   # ...or a lunging thrust if you're this far

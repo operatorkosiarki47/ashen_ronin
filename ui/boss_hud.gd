@@ -11,6 +11,10 @@ extends CanvasLayer
 @onready var phase_label: Label = $Root/Phase
 
 
+func _ready() -> void:
+	name_label.text = boss.display_name
+
+
 func _process(_delta: float) -> void:
 	health_bar.set_ratio(boss.health / boss.max_health)
 	posture_bar.set_ratio(boss.posture / boss.max_posture)

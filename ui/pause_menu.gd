@@ -11,6 +11,7 @@ extends CanvasLayer
 @onready var resume_button: Button = $Root/Center/Box/ResumeButton
 @onready var restart_button: Button = $Root/Center/Box/RestartButton
 @onready var quit_button: Button = $Root/Center/Box/QuitButton
+@onready var menu_button: Button = $Root/Center/Box/MenuButton
 @onready var settings_button: Button = $Root/Center/Box/SettingsButton
 @onready var box: VBoxContainer = $Root/Center/Box
 @onready var settings_panel: VBoxContainer = $Root/Center/SettingsPanel
@@ -22,6 +23,9 @@ func _ready() -> void:
 	restart_button.pressed.connect(_restart)
 	quit_button.pressed.connect(func(): get_tree().quit())
 	settings_button.pressed.connect(open_settings)
+	menu_button.pressed.connect(func():
+		settings_panel.close()
+		preload("res://ui/main_menu.gd").go_to_menu(get_tree()))
 	settings_panel.closed.connect(func():
 		box.visible = true
 		settings_button.grab_focus())

@@ -6,12 +6,14 @@ extends CanvasLayer
 @onready var subtitle: Label = $Root/Center/Box/Subtitle
 @onready var restart_button: Button = $Root/Center/Box/RestartButton
 @onready var quit_button: Button = $Root/Center/Box/QuitButton
+@onready var menu_button: Button = $Root/Center/Box/MenuButton
 
 
 func _ready() -> void:
 	visible = false
 	restart_button.pressed.connect(_restart)
 	quit_button.pressed.connect(func(): get_tree().quit())
+	menu_button.pressed.connect(func(): preload("res://ui/main_menu.gd").go_to_menu(get_tree()))
 
 
 ## Show the screen after a short delay, so the final blow can play out.

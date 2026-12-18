@@ -130,6 +130,30 @@ func _build_sounds() -> void:
 	_noise(b, 0.0, 0.08, 1.2, 0.001, 6000.0, 1500.0, 300.0, 300.0)
 	sounds["critical"] = _to_wav(b, 0.95)
 
+	# Bow being drawn: a creaky rising squeak.
+	b = _buffer(0.35)
+	_noise(b, 0.0, 0.35, 0.6, 0.15, 900.0, 1800.0, 600.0, 1300.0)
+	_tone(b, 0.0, 0.35, 180.0, 260.0, 0.25, 2.0)
+	sounds["bow_draw"] = _to_wav(b, 0.35)
+
+	# Bow release: a plucked string TWANG + the arrow's hiss.
+	b = _buffer(0.35)
+	_tone(b, 0.0, 0.35, 196.0, 190.0, 1.0, 14.0)
+	_tone(b, 0.0, 0.35, 392.0, 380.0, 0.5, 18.0)
+	_noise(b, 0.0, 0.2, 0.6, 0.01, 6000.0, 3000.0, 1500.0, 1500.0)
+	sounds["bow_release"] = _to_wav(b, 0.6)
+
+	# Arrow thunks into a wall or pillar.
+	b = _buffer(0.15)
+	_tone(b, 0.0, 0.15, 300.0, 120.0, 1.0, 30.0)
+	_noise(b, 0.0, 0.03, 0.8, 0.001, 3000.0, 2000.0, 300.0, 300.0)
+	sounds["arrow_thunk"] = _to_wav(b, 0.5)
+
+	# The archer's leap: a quick airy swoosh.
+	b = _buffer(0.3)
+	_noise(b, 0.0, 0.3, 1.0, 0.03, 2500.0, 900.0, 500.0, 200.0)
+	sounds["leap"] = _to_wav(b, 0.5)
+
 	# Potion: three little gulps...
 	b = _buffer(0.4)
 	for i in 3:

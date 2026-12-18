@@ -19,7 +19,7 @@ size = Vector2(240, 70)
 [sub_resource type="RectangleShape2D" id="Shape_hurt"]
 size = Vector2(76, 124)
 
-[node name="IronWarden" type="CharacterBody2D" groups=["enemy"]]
+[node name="IronWarden" type="CharacterBody2D" groups=["enemy", "boss"]]
 collision_layer = 16
 collision_mask = 9
 motion_mode = 1

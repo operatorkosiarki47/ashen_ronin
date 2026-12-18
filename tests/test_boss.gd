@@ -11,7 +11,7 @@ var boss_home: Vector2
 
 
 func level_path() -> String:
-	return "res://levels/main.tscn"
+	return "res://levels/warden_arena.tscn"
 
 func enemy_node_name() -> String:
 	return "IronWarden"
