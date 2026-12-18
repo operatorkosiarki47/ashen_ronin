@@ -1,25 +1,38 @@
 extends CharacterBody2D
 ## A training dummy that fights back, so you can practice deflecting.
 ##
-## It stands still and, when you're close, attacks on a steady rhythm:
-##   IDLE -> WINDUP (turns orange: "get ready!") -> ATTACK -> RECOVER -> IDLE
+## It stands still and, when you're close, attacks with COMBO STRINGS:
+## a series of 2-4 swings with a recognizable RHYTHM, like a drum pattern.
+##   IDLE -> [WINDUP -> ATTACK] x number of hits -> RECOVER -> IDLE
+## Each WINDUP pulls the weapon back and glows orange (the warning); its
+## length sets the rhythm. One pattern has a DELAYED last hit: deflect on
+## reflex and you'll be too early. Listen to the rhythm, don't mash.
 ##
-## POSTURE (like Sekiro): deflecting its attacks fills its yellow posture bar.
-## Your hits fill it a little too. When it's full, its stance BREAKS:
-## it staggers, slumps and drops its guard, and a red CRITICAL MARKER appears.
-## While the marker is up, attack it to perform a CRITICAL HIT (a short
-## finishing animation that deals heavy damage).
+## DEFLECTING doesn't stop the string (like Sekiro): the weapon bounces off
+## and the next hit still comes, on beat. Deflect the LAST hit and the dummy
+## staggers.
+##
+## POSTURE: every deflect fills its yellow posture bar (your hits a little
+## too). Full bar = stance BROKEN: it staggers, drops its guard and a red
+## CRITICAL MARKER appears. Attack it then for a CRITICAL HIT.
 ## Posture slowly drains back if you stop pressuring it.
 ##
-## Note: your hits do NOT interrupt its attacks ("super armor"). You can't
-## just mash attack: you have to deflect.
+## Note: your hits do NOT interrupt its attacks ("super armor").
 enum State { IDLE, WINDUP, ATTACK, RECOVER, STAGGER, BROKEN, EXECUTED }
 
 @export_group("Attack")
-@export var attack_range: float = 160.0   # only attacks if you're this close
-@export var idle_time: float = 1.2        # pause between attacks
-@export var windup_time: float = 0.55     # warning time: weapon pulled back, glowing orange
-@export var swing_time: float = 0.2       # the full sweep, from one side to the other
+@export var attack_range: float = 160.0   # only starts a combo if you're this close
+@export var idle_time: float = 1.2        # pause between combos
+## Each pattern is one combo string. Each number = the WINDUP time (seconds)
+## before that hit. Short numbers = fast hits; a long one = a delayed hit.
+## Edit these in the Inspector to invent your own rhythms!
+@export var combo_patterns: Array[PackedFloat32Array] = [
+	PackedFloat32Array([0.55, 0.30]),              # "one - two"
+	PackedFloat32Array([0.55, 0.25, 0.25]),        # "one - two - three" (steady)
+	PackedFloat32Array([0.55, 0.25, 0.70]),        # "one - two ... THREE" (delayed: don't deflect early!)
+	PackedFloat32Array([0.50, 0.22, 0.45, 0.22]),  # "one-two ... three-four" (syncopated)
+]
+@export var swing_time: float = 0.2       # each sweep, from one side to the other
 # The hit lands when the blade is within this angle (radians) of pointing
 # at you, i.e. at the moment it actually REACHES you.
 @export var hit_arc: float = 0.35
@@ -29,8 +42,8 @@ enum State { IDLE, WINDUP, ATTACK, RECOVER, STAGGER, BROKEN, EXECUTED }
 @export_group("Health and Posture")
 @export var max_health: float = 100.0
 @export var max_posture: float = 100.0
-@export var deflected_posture_damage: float = 30.0  # posture added when YOU deflect it
-@export var stagger_time: float = 0.6               # stunned after being deflected
+@export var deflected_posture_damage: float = 20.0  # posture added each time YOU deflect a hit
+@export var stagger_time: float = 0.6               # stunned after you deflect the LAST hit
 @export var broken_time: float = 2.5                # how long the critical-hit chance lasts
 @export var posture_regen_delay: float = 2.0        # seconds without pressure before posture drains
 @export var posture_regen_rate: float = 10.0        # posture drained per second
@@ -39,7 +52,8 @@ const COLOR_NORMAL := Color(0.75, 0.6, 0.4)
 const COLOR_WINDUP := Color(1.0, 0.4, 0.15)
 const COLOR_STAGGER := Color(0.6, 0.6, 0.75)
 const COLOR_BROKEN := Color(0.4, 0.4, 0.55)
-const SWING_ANGLE: float = 1.5
+const PULL_ANGLE: float = 1.8   # how far back the weapon is pulled before a swing
+const END_ANGLE: float = 1.5    # where a sweep ends, on the other side
 
 @onready var visual: Node2D = $Visual
 @onready var body: ColorRect = $Visual/Body
@@ -56,7 +70,16 @@ var health: float = 100.0
 var posture: float = 0.0
 var posture_regen_timer: float = 0.0
 var player: Node2D
-var swing_hit_started: bool = false  # has this swing's hitbox switched on yet?
+
+# The combo in progress
+var pattern: PackedFloat32Array        # windup times of the current string
+var combo_index: int = 0               # which hit of the string (0 = first)
+var current_windup: float = 0.5        # windup time of THIS hit
+var swing_side: float = 1.0            # +1 / -1: swings alternate direction
+var windup_from: float = 0.0           # weapon angle when this windup began
+var recover_from: float = 0.0          # weapon angle when recovery began
+var swing_hit_started: bool = false    # has this swing's hitbox switched on yet?
+var deflected_this_swing: bool = false # did the player deflect this swing?
 
 
 func _ready() -> void:
@@ -84,37 +107,52 @@ func _physics_process(delta: float) -> void:
 			_face_player()
 			weapon_pivot.rotation = move_toward(weapon_pivot.rotation, 0.0, 6.0 * delta)
 			if state_time >= idle_time and _player_in_range():
-				_change_state(State.WINDUP)
-				GameFeel.floating_text(get_parent(), global_position + Vector2(0, -100), "!", COLOR_WINDUP, 26)
+				_start_combo()
 
 		State.WINDUP:
-			# Raise the weapon and glow orange: this is the TELEGRAPH, the
-			# warning that lets a skilled player time the deflect.
-			# The attack direction is locked: it was set when the windup started.
-			var p: float = state_time / windup_time
-			weapon_pivot.rotation = lerpf(0.0, -SWING_ANGLE, p)
+			# Pull the weapon back and glow orange: the TELEGRAPH.
+			# How long this takes is what creates the combo's rhythm.
+			var p: float = minf(state_time / current_windup, 1.0)
+			var eased: float = 1.0 - (1.0 - p) * (1.0 - p)  # fast at first, then holds still: "coiled"
+			weapon_pivot.rotation = lerpf(windup_from, -swing_side * PULL_ANGLE, eased)
 			body.color = COLOR_NORMAL.lerp(COLOR_WINDUP, p)
-			if state_time >= windup_time:
+			if state_time >= current_windup:
 				_change_state(State.ATTACK)
 				swing_hit_started = false
+				deflected_this_swing = false
 
 		State.ATTACK:
-			# The sweep: from pulled-back, THROUGH the player, to the other side.
-			weapon_pivot.rotation = lerpf(-SWING_ANGLE, SWING_ANGLE, state_time / swing_time)
-			# The blade is dangerous only while it's actually crossing the
-			# player (pointing within "hit_arc" of them). That's the moment of
-			# IMPACT, and the moment your deflect has to cover.
-			var crossing: bool = absf(weapon_pivot.rotation) <= hit_arc
-			if crossing and not swing_hit_started:
-				swing_hit_started = true
-				hitbox.start()
-			elif not crossing and swing_hit_started:
-				hitbox.stop()
+			if deflected_this_swing:
+				# Deflected: the weapon BOUNCES back instead of finishing the sweep.
+				weapon_pivot.rotation = move_toward(weapon_pivot.rotation, -swing_side * PULL_ANGLE * 0.8, 18.0 * delta)
+			else:
+				# The sweep: from pulled-back, THROUGH the player, to the other side.
+				var p: float = state_time / swing_time
+				weapon_pivot.rotation = lerpf(-swing_side * PULL_ANGLE, swing_side * END_ANGLE, p)
+				# The blade is dangerous only while actually crossing the player.
+				var crossing: bool = absf(weapon_pivot.rotation) <= hit_arc
+				if crossing and not swing_hit_started:
+					swing_hit_started = true
+					hitbox.start()
+				elif not crossing and swing_hit_started:
+					hitbox.stop()
+
+			# The rhythm never changes, deflected or not: each swing takes swing_time.
 			if state_time >= swing_time:
-				_change_state(State.RECOVER)
+				combo_index += 1
+				if combo_index < pattern.size():
+					# Next hit of the string. A normal swing ends on the other side,
+					# so the next one swings back. A deflected swing bounced back,
+					# so the next one comes from the same side again.
+					if not deflected_this_swing:
+						swing_side = -swing_side
+					_start_windup()
+				else:
+					recover_from = weapon_pivot.rotation
+					_change_state(State.RECOVER)
 
 		State.RECOVER:
-			weapon_pivot.rotation = lerpf(SWING_ANGLE, 0.0, state_time / recover_time)
+			weapon_pivot.rotation = lerpf(recover_from, 0.0, minf(state_time / recover_time, 1.0))
 			if state_time >= recover_time:
 				_change_state(State.IDLE)
 
@@ -140,6 +178,39 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.IDLE)
 
 
+# ================= COMBOS =================
+func _start_combo() -> void:
+	pattern = combo_patterns.pick_random()
+	combo_index = 0
+	swing_side = 1.0
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -100), "!", COLOR_WINDUP, 26)
+	_start_windup()
+
+
+func _start_windup() -> void:
+	_change_state(State.WINDUP)
+	current_windup = pattern[combo_index]
+	windup_from = weapon_pivot.rotation
+	_face_player()  # re-aim at the player before every hit, then commit
+
+
+func is_last_hit() -> bool:
+	return combo_index >= pattern.size() - 1
+
+
+## Seconds until the blade reaches the player (only meaningful while
+## winding up or swinging). Handy for tests, and later for AI or sound cues.
+func time_until_impact() -> float:
+	# The blade reaches the hit arc this far into the sweep:
+	var impact_in_swing: float = swing_time * (PULL_ANGLE - hit_arc) / (PULL_ANGLE + END_ANGLE)
+	match state:
+		State.WINDUP:
+			return current_windup - state_time + impact_in_swing
+		State.ATTACK:
+			return impact_in_swing - state_time
+	return INF
+
+
 func _change_state(new_state: State) -> void:
 	hitbox.stop()
 	state = new_state
@@ -155,23 +226,10 @@ func _change_state(new_state: State) -> void:
 			body.color = COLOR_BROKEN
 			visual.scale.y = 0.85  # slumped
 			critical_mark.visible = new_state == State.BROKEN
-		State.WINDUP:
-			_face_player()  # aim once, then commit
+		State.WINDUP, State.ATTACK:
+			pass  # the windup animates the color itself
 		_:
 			body.color = COLOR_NORMAL
-
-
-## Seconds until the blade reaches the player (only meaningful while
-## winding up or swinging). Handy for tests, and later for AI or sound cues.
-func time_until_impact() -> float:
-	# The blade reaches the hit arc this far into the sweep:
-	var impact_in_swing: float = swing_time * (SWING_ANGLE - hit_arc) / (2.0 * SWING_ANGLE)
-	match state:
-		State.WINDUP:
-			return windup_time - state_time + impact_in_swing
-		State.ATTACK:
-			return impact_in_swing - state_time
-	return INF
 
 
 func _face_player() -> void:
@@ -189,10 +247,16 @@ func _player_in_range() -> bool:
 
 ## Our hitbox reports what happened when it hit the player.
 func _on_hit_landed(_target: Node, result: String) -> void:
-	if result == "deflected":
-		_add_posture(deflected_posture_damage)
-		if state != State.BROKEN:
-			_change_state(State.STAGGER)
+	if result != "deflected":
+		return
+	deflected_this_swing = true
+	hitbox.stop()
+	var was_last_hit: bool = is_last_hit()
+	_add_posture(deflected_posture_damage)  # may break our stance!
+	# Deflecting the final hit of the string staggers us.
+	# Earlier hits: the weapon bounces, but the combo goes on.
+	if state == State.ATTACK and was_last_hit:
+		_change_state(State.STAGGER)
 
 
 ## The player's sword calls this for normal hits.

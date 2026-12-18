@@ -44,6 +44,7 @@ enum State { MOVE, DODGE, ATTACK, DEFLECT, HURT, CRITICAL }
 @export var deflect_recovery: float = 0.25      # seconds after the window where you're exposed
 @export var deflect_move_speed: float = 0.35    # walking speed while deflecting (35% of normal)
 @export var deflect_max_angle: float = 100.0    # attacks must come from within this many degrees of where you aim
+@export var deflect_flash_time: float = 0.4     # how long the sword glows red after a successful deflect
 
 @export_group("Critical Hit")
 @export var critical_range: float = 130.0     # how close a broken enemy must be
@@ -67,6 +68,7 @@ const SWORD_DEFLECT_POSE: float = -1.35  # sword held across the body (radians)
 @onready var aim_pivot: Node2D = $AimPivot
 @onready var sword_pivot: Node2D = $AimPivot/SwordPivot
 @onready var sword: Node2D = $AimPivot/SwordPivot/Sword
+@onready var sword_glow: Polygon2D = $AimPivot/SwordPivot/Sword/DeflectGlow
 @onready var hitbox: Hitbox = $AimPivot/SwordHitbox
 @onready var health_bar: Bar = $HealthBar
 @onready var camera: Camera2D = $Camera2D
@@ -90,6 +92,8 @@ var combo_count: int = 0                # which hit of the combo we're on (1, 2,
 var combo_cooldown_timer: float = 0.0   # time left before we may attack again after a full combo
 
 const SWORD_COOLDOWN_TINT := Color(0.5, 0.5, 0.55)  # sword looks dull while on cooldown
+const SWORD_DEFLECT_FLASH := Color(3.0, 0.3, 0.25)  # bright red (values above 1 = extra bright)
+var deflect_flash_timer: float = 0.0    # time left on the red "you deflected!" glow
 
 var critical_target: Node2D             # the broken enemy we're finishing
 var critical_stand_position: Vector2    # where we step to for the blow
@@ -116,6 +120,7 @@ func _physics_process(delta: float) -> void:
 	dodge_buffer_timer = maxf(dodge_buffer_timer - delta, 0.0)
 	attack_buffer_timer = maxf(attack_buffer_timer - delta, 0.0)
 	combo_cooldown_timer = maxf(combo_cooldown_timer - delta, 0.0)
+	deflect_flash_timer = maxf(deflect_flash_timer - delta, 0.0)
 
 	# Input buffering: remember a press for a short moment, so a press that
 	# comes slightly too early still counts instead of being "eaten".
@@ -145,6 +150,16 @@ func _physics_process(delta: float) -> void:
 	# (Deflect and critical control the sword's look themselves.)
 	if state != State.DEFLECT and state != State.CRITICAL:
 		sword.modulate = SWORD_COOLDOWN_TINT if combo_cooldown_timer > 0.0 else Color.WHITE
+
+	# PARRY INDICATOR: after a successful deflect the sword flashes bright
+	# red with a glow, fading out. This wins over every other sword look.
+	if deflect_flash_timer > 0.0:
+		var strength: float = deflect_flash_timer / deflect_flash_time  # 1 -> 0
+		sword.modulate = Color.WHITE.lerp(SWORD_DEFLECT_FLASH, strength)
+		sword_glow.visible = true
+		sword_glow.modulate.a = strength
+	else:
+		sword_glow.visible = false
 
 	# Move! move_and_slide uses "velocity" and slides along walls and pillars.
 	move_and_slide()
@@ -366,6 +381,7 @@ func _on_deflect_success(attacker_direction: Vector2) -> void:
 	GameFeel.spark(get_parent(), spark_pos, Color(1.0, 0.95, 0.6))
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "DEFLECT!", Color(1.0, 0.9, 0.3), 22)
 	GameFeel.hitstop(self, 0.09)
+	deflect_flash_timer = deflect_flash_time  # sword glows bright red
 	# Reward: a successful deflect ends the recovery immediately, so you can
 	# deflect the NEXT hit of a combo, or counter-attack right away.
 	_change_state(State.MOVE)

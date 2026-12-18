@@ -24,6 +24,9 @@ func _initialize() -> void:
 	var main = load("res://levels/main.tscn").instantiate()
 	player = main.get_node("Player")
 	dummy = main.get_node("TrainingDummy")
+	# Most scenarios are about ONE swing; the combo section switches patterns itself.
+	var one_hit: Array[PackedFloat32Array] = [PackedFloat32Array([0.55])]
+	dummy.combo_patterns = one_hit
 	var script := GDScript.new()
 	script.source_code = FAKE_MOUSE_PLAYER
 	script.reload()
@@ -34,6 +37,10 @@ func _initialize() -> void:
 			return dummy_chest
 		return player.global_position + Vector2(0, 300)  # look away (down)
 	root.add_child(main)
+	# WATCHDOG: if something goes wrong and the test gets stuck, fail instead of hanging forever.
+	create_timer(180.0, true, false, true).timeout.connect(func():
+		print("FAIL  test timed out (stuck?)")
+		quit(99))
 	run.call_deferred()
 
 
@@ -78,7 +85,7 @@ func wait_for_dummy_swing(seconds_before: float) -> void:
 ## Deflect the dummy's attacks until its stance breaks.
 func break_stance() -> void:
 	var deflects := 0
-	while dummy.state != 5 and deflects < 8:
+	while dummy.state != 5 and deflects < 12:
 		await frames(30)
 		await prepare_fight()
 		await wait_for_dummy_swing(0.07)
@@ -86,6 +93,108 @@ func break_stance() -> void:
 		await wait_for_swing_to_end()
 		deflects += 1
 
+## Deflect hit number k (0 = first) of the current combo, `before` seconds before it lands.
+func deflect_hit(k: int, before: float = 0.07) -> void:
+	await wait_until(func(): return dummy.combo_index == k and (dummy.state == 1 or dummy.state == 2) and dummy.time_until_impact() <= before)
+	await tap("deflect")
+
+## Physics-frame numbers at which each swing of one combo became dangerous.
+func record_combo_rhythm() -> Array:
+	var starts := []
+	var was_active := false
+	await wait_until(func(): return dummy.state == 0)
+	await wait_until(func(): return dummy.state == 1)
+	while dummy.state == 1 or dummy.state == 2:
+		if dummy.hitbox.active and not was_active:
+			starts.append(Engine.get_physics_frames())
+		was_active = dummy.hitbox.active
+		await physics_frame
+	return starts
+
+func gaps(frames_list: Array) -> Array:
+	var result := []
+	for i in range(1, frames_list.size()):
+		result.append(frames_list[i] - frames_list[i - 1])
+	return result
+
+
+func run_combo_tests() -> void:
+	# A fixed pattern so the test is predictable: "one - two ... THREE" (delayed last hit).
+	var delayed: Array[PackedFloat32Array] = [PackedFloat32Array([0.55, 0.25, 0.70])]
+	dummy.combo_patterns = delayed
+	dummy.posture = 0.0
+	player.health = player.max_health
+	var results := []
+	dummy.hitbox.hit_landed.connect(func(_t, r): results.append(r))
+
+	# a) The rhythm: gaps between hits = swing (0.2 s) + next windup.
+	#    0.2 + 0.25 = 0.45 s = 27 frames, then 0.2 + 0.70 = 0.9 s = 54 frames.
+	await wait_until(func(): return player.state == 0)
+	player.position = dummy.position + Vector2(0, 150)  # in range to provoke it, out of the blade's reach
+	var rhythm_whiffs: Array = await record_combo_rhythm()
+	var g1: Array = gaps(rhythm_whiffs)
+	check("combo has 3 hits (%d)" % rhythm_whiffs.size(), rhythm_whiffs.size() == 3)
+	check("rhythm: gaps %s frames (expect ~[27, 54])" % str(g1), g1.size() == 2 and absi(g1[0] - 27) <= 2 and absi(g1[1] - 54) <= 2)
+
+	# b) Deflect EVERY hit: no damage, the string continues after each deflect,
+	#    and the LAST deflect staggers the dummy.
+	await prepare_fight()
+	results.clear()
+	var my_hp: float = player.health
+	await deflect_hit(0)
+	await frames(4)
+	check("after deflecting hit 1, the combo continues (not staggered)", dummy.state == 1 or dummy.state == 2)
+	check("PARRY INDICATOR: sword flashes bright red after a deflect", player.sword.modulate.r > 1.0 and player.sword.modulate.g < 0.6 and player.sword_glow.visible)
+	await deflect_hit(1)
+	await deflect_hit(2)
+	await wait_for_swing_to_end()
+	check("deflected all 3 hits: %s" % str(results), results == ["deflected", "deflected", "deflected"])
+	check("no damage taken through the whole combo (health %d)" % player.health, player.health == my_hp)
+	check("deflecting the LAST hit staggers the dummy", dummy.state == 4)
+	await frames(40)
+	check("red glow fades out afterwards", not player.sword_glow.visible and player.sword.modulate.g > 0.9)
+
+	# c) Deflecting doesn't change the rhythm (the bounce takes the same time as a sweep).
+	#    (Compared with the whiffed combo in (a).)
+	await prepare_fight()
+	dummy.posture = 0.0
+	var deflect_starts := []
+	var on_deflect := func(_t, r):
+		if r == "deflected": deflect_starts.append(Engine.get_physics_frames())
+	dummy.hitbox.hit_landed.connect(on_deflect)
+	await deflect_hit(0)
+	await deflect_hit(1)
+	await deflect_hit(2)
+	await wait_for_swing_to_end()
+	dummy.hitbox.hit_landed.disconnect(on_deflect)
+	var g2: Array = gaps(deflect_starts)
+	check("rhythm while deflecting: gaps %s (same as %s)" % [str(g2), str(g1)], g2.size() == 2 and absi(g2[0] - g1[0]) <= 2 and absi(g2[1] - g1[1]) <= 2)
+
+	# d) The DELAYED-HIT TRAP: deflect the 3rd hit on the "steady" beat
+	#    (0.45 s after hit 2, like hit 2 came after hit 1) -> too early, you get hit.
+	await prepare_fight()
+	dummy.posture = 0.0
+	player.health = player.max_health
+	results.clear()
+	await deflect_hit(0)
+	await deflect_hit(1)
+	await wait_until(func(): return dummy.combo_index == 2)
+	await frames(27 - 7)   # hit 2 landed ~7 frames before the windup of hit 3 started
+	await tap("deflect")   # "on the beat"... but this hit is delayed!
+	await wait_for_swing_to_end()
+	check("delayed 3rd hit: deflecting on the steady beat is too early -> hit (%s)" % str(results), results.size() == 3 and results[2] == "hit")
+	check("...and the dummy is NOT staggered", dummy.state != 4)
+
+	# e) The default dummy really has varied strings (2, 3 and 4 hits; different rhythms).
+	var fresh: Node = load("res://enemies/training_dummy.tscn").instantiate()
+	var lengths := {}
+	for p in fresh.combo_patterns:
+		lengths[p.size()] = true
+	check("default patterns: %d strings with %s hits" % [fresh.combo_patterns.size(), str(lengths.keys())], fresh.combo_patterns.size() >= 4 and lengths.has(2) and lengths.has(3) and lengths.has(4))
+	fresh.free()
+
+
+## Wait until the dummy's whole attack string is over.
 func wait_for_swing_to_end() -> void:
 	await wait_until(func(): return dummy.state != 1 and dummy.state != 2)
 	await frames(2)
@@ -192,12 +301,12 @@ func run() -> void:
 	await wait_for_swing_to_end()
 	check("perfect deflect: no damage taken (health %d)" % player.health, player.health == my_hp)
 	check("perfect deflect: dummy staggered", dummy.state == 4)
-	check("perfect deflect: dummy posture +30 (now %d)" % dummy.posture, dummy.posture >= 29.0)
+	check("perfect deflect: dummy posture +%d (now %d)" % [dummy.deflected_posture_damage, dummy.posture], dummy.posture >= dummy.deflected_posture_damage - 1.0)
 
 	# 3) TOO EARLY: click at the very start of the windup (0.55 s early).
 	await prepare_fight()
 	my_hp = player.health
-	await wait_for_dummy_swing(dummy.windup_time)
+	await wait_for_dummy_swing(0.5)  # right at the start of the windup
 	await tap("deflect")
 	await wait_for_swing_to_end()
 	check("deflect too early: got hit (health %d -> %d)" % [my_hp, player.health], player.health == my_hp - 20)
@@ -309,6 +418,9 @@ func run() -> void:
 	player.position = dummy.position + Vector2(0, 250)  # stand out of range and wait
 	await wait_until(func(): return dummy.state != 5, 300)
 	check("broken stance recovers if you don't strike in time (posture %d)" % dummy.posture, dummy.state == 0 and dummy.posture == 0.0)
+
+	# 8) COMBO STRINGS: rhythm, deflecting every hit, the delayed-hit trap.
+	await run_combo_tests()
 
 	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])
 	quit(failures)
