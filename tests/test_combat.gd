@@ -380,6 +380,17 @@ func run() -> void:
 	await wait_for_swing_to_end()
 	check("deflect while sword swings TOWARD you -> deflected", swinging_toward and player.health == my_hp and dummy.state == 4)
 
+	# d) The window's longer END: clicking 0.21 s before impact now deflects
+	#    (it was too early with the old 0.18 s window).
+	dummy.posture = 0.0
+	await frames(30)
+	await prepare_fight()
+	my_hp = player.health
+	await wait_for_dummy_swing(0.21)
+	await tap("deflect")
+	await wait_for_swing_to_end()
+	check("deflect 0.21 s before impact -> deflected (window %.2f s)" % player.deflect_window, player.health == my_hp and dummy.state == 4)
+
 	# 6) STANCE BREAK -> stagger -> CRITICAL HIT.
 	dummy.posture = 0.0
 	dummy.health = dummy.max_health  # so the critical can't "defeat" it and reset its health

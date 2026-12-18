@@ -40,7 +40,7 @@ enum State { MOVE, DODGE, ATTACK, DEFLECT, HURT, CRITICAL }
 @export var swing_angle: float = 1.3          # half the swing arc, in radians (1.3 = ~75 degrees)
 
 @export_group("Deflect")
-@export var deflect_window: float = 0.18        # seconds after clicking where a hit gets DEFLECTED
+@export var deflect_window: float = 0.23        # seconds after clicking where a hit gets DEFLECTED
 @export var deflect_recovery: float = 0.25      # seconds after the window where you're exposed
 @export var deflect_move_speed: float = 0.35    # walking speed while deflecting (35% of normal)
 @export var deflect_max_angle: float = 100.0    # attacks must come from within this many degrees of where you aim
