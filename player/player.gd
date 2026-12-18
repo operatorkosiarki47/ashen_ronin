@@ -35,6 +35,8 @@ enum State { MOVE, DODGE, ATTACK, DEFLECT, HURT }
 @export var attack_active: float = 0.10       # seconds the swing can hit ("active frames")
 @export var attack_recovery: float = 0.20     # seconds recovering (you're open to hits!)
 @export var attack_buffer_time: float = 0.15  # click a bit early to chain the next swing
+@export var combo_length: int = 3             # swings in a full combo
+@export var combo_cooldown: float = 0.6       # seconds you can't attack after the LAST hit of a full combo
 @export var swing_angle: float = 1.3          # half the swing arc, in radians (1.3 = ~75 degrees)
 
 @export_group("Deflect")
@@ -73,7 +75,11 @@ var dodge_buffer_timer: float = 0.0   # time left on a "remembered" dodge press
 
 var attack_direction: Vector2 = Vector2.RIGHT # locked when a swing starts
 var attack_buffer_timer: float = 0.0
-var swing_side: float = -1.0  # flips every swing, so combos swing back and forth
+var swing_side: float = 1.0  # flips every swing, so combos swing back and forth
+var combo_count: int = 0                # which hit of the combo we're on (1, 2, 3); 0 = not attacking
+var combo_cooldown_timer: float = 0.0   # time left before we may attack again after a full combo
+
+const SWORD_COOLDOWN_TINT := Color(0.5, 0.5, 0.55)  # sword looks dull while on cooldown
 
 
 func _ready() -> void:
@@ -91,6 +97,7 @@ func _physics_process(delta: float) -> void:
 	dodge_cooldown_timer = maxf(dodge_cooldown_timer - delta, 0.0)
 	dodge_buffer_timer = maxf(dodge_buffer_timer - delta, 0.0)
 	attack_buffer_timer = maxf(attack_buffer_timer - delta, 0.0)
+	combo_cooldown_timer = maxf(combo_cooldown_timer - delta, 0.0)
 
 	# Input buffering: remember a press for a short moment, so a press that
 	# comes slightly too early still counts instead of being "eaten".
@@ -114,12 +121,24 @@ func _physics_process(delta: float) -> void:
 		State.HURT:
 			_state_hurt(delta)
 
+	# Show the combo cooldown: dull sword = can't attack yet.
+	# (The deflect state controls the sword's glow itself.)
+	if state != State.DEFLECT:
+		sword.modulate = SWORD_COOLDOWN_TINT if combo_cooldown_timer > 0.0 else Color.WHITE
+
 	# Move! move_and_slide uses "velocity" and slides along walls and pillars.
 	move_and_slide()
 
 
 ## Switch to another state. Cleans up whatever the old state left behind.
 func _change_state(new_state: State) -> void:
+	# Leaving the attack state (not just chaining into the next swing)?
+	# Then the combo is over. Finished all 3 hits? Start the cooldown.
+	if state == State.ATTACK and new_state != State.ATTACK:
+		if combo_count >= combo_length:
+			combo_cooldown_timer = combo_cooldown
+		combo_count = 0
+
 	hitbox.stop()
 	is_invincible = false
 	visual.modulate = Color.WHITE
@@ -150,12 +169,16 @@ func _state_move(delta: float) -> void:
 		_start_deflect()
 	elif _wants_dodge():
 		_start_dodge(direction)
-	elif attack_buffer_timer > 0.0:
+	elif _wants_attack():
 		_start_attack()
 
 
 func _wants_dodge() -> bool:
 	return dodge_buffer_timer > 0.0 and dodge_cooldown_timer <= 0.0
+
+
+func _wants_attack() -> bool:
+	return attack_buffer_timer > 0.0 and combo_cooldown_timer <= 0.0
 
 
 # ================= DODGE state: quick dash, can't steer =================
@@ -202,11 +225,19 @@ func _state_dodge(_delta: float) -> void:
 #   ACTIVE   -> sword sweeps across. The hitbox is ON.
 #   RECOVERY -> sword returns. You're vulnerable, but you can cancel
 #               into a deflect, a dodge, or the next swing (combo).
+#
+# COMBO: click again during recovery to chain up to 3 swings. After the 3rd
+# swing you can't attack for "combo_cooldown" seconds (the sword turns dull).
+# Stop early (don't click, or deflect/dodge instead) and the combo simply
+# resets, with no cooldown.
 func _start_attack() -> void:
+	var chaining: bool = state == State.ATTACK
 	_change_state(State.ATTACK)
 	attack_buffer_timer = 0.0
+	combo_count = combo_count + 1 if chaining else 1
 	attack_direction = facing          # the swing is locked to where you aimed when you clicked
-	swing_side = -swing_side           # alternate: right-to-left, then left-to-right...
+	# Alternate: hit 1 and 3 swing one way, hit 2 swings back the other way.
+	swing_side = 1.0 if combo_count % 2 == 1 else -1.0
 	hitbox.damage = attack_damage
 	hitbox.posture_damage = attack_posture_damage
 
@@ -241,8 +272,8 @@ func _state_attack(delta: float) -> void:
 			_start_deflect()
 		elif _wants_dodge():
 			_start_dodge(_read_move_input())
-		elif attack_buffer_timer > 0.0:
-			_start_attack()
+		elif attack_buffer_timer > 0.0 and combo_count < combo_length:
+			_start_attack()  # next hit of the combo
 
 	else:
 		_change_state(State.MOVE)

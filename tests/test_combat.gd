@@ -83,10 +83,41 @@ func run() -> void:
 	var hp: float = dummy.health
 	var start_pos: Vector2 = player.position
 	await tap("attack")
-	await frames(20)
+	await wait_until(func(): return player.state == 0)  # swing fully finished (else the next click would chain)
+	await frames(2)
 	check("attack hits dummy: health %d -> %d (expect -10)" % [hp, dummy.health], dummy.health == hp - 10)
 	check("attack does not move the player forward (moved %.1f px)" % player.position.distance_to(start_pos), player.position.distance_to(start_pos) < 1.0)
 	check("attack adds a little posture: %d (expect 8)" % dummy.posture, is_equal_approx(dummy.posture, 8.0))
+	check("single swing: no combo cooldown after it", player.combo_cooldown_timer == 0.0)
+
+	# 1b) 3-HIT COMBO, then cooldown. (Dummy told to hold its attacks meanwhile.)
+	dummy.idle_time = 999.0
+	reset_position()
+	hp = dummy.health
+	var in_recovery := func(): return player.state == 2 and player.state_time >= player.attack_windup + player.attack_active
+	await tap("attack")                       # hit 1
+	await wait_until(in_recovery)
+	await tap("attack")                       # hit 2
+	await wait_until(func(): return player.combo_count == 2)
+	await wait_until(in_recovery)
+	await tap("attack")                       # hit 3
+	await wait_until(func(): return player.combo_count == 3)
+	await wait_until(in_recovery)
+	await tap("attack")                       # 4th click: should do nothing
+	await wait_until(func(): return player.state == 0)
+	await frames(10)
+	check("3-hit combo: dummy took %d damage (expect 30)" % [hp - dummy.health], hp - dummy.health == 30)
+	check("4th click did not start a 4th swing", player.state == 0 and player.combo_count == 0)
+	check("cooldown running after full combo (%.2f s left)" % player.combo_cooldown_timer, player.combo_cooldown_timer > 0.0)
+	hp = dummy.health
+	await tap("attack")                       # during cooldown: ignored
+	await frames(20)
+	check("attack during cooldown does nothing", dummy.health == hp)
+	await wait_until(func(): return player.combo_cooldown_timer == 0.0)
+	await tap("attack")                       # cooldown over: works again
+	await frames(20)
+	check("attack works again after cooldown (damage %d)" % [hp - dummy.health], hp - dummy.health == 10)
+	dummy.idle_time = 1.2
 
 	# 2) PERFECT DEFLECT: click ~0.07 s before the swing lands.
 	await frames(130)  # let the 8 posture from the attack drain away first
