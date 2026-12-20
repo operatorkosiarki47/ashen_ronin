@@ -867,6 +867,11 @@ func _animate_style(delta: float) -> void:
 		wink_timer = randf_range(3.0, 6.0)
 		wink_left = 0.22
 	wink_left = maxf(wink_left - delta, 0.0)
-	var lid: Node2D = eye.get_node_or_null("Lid")
-	if lid != null:
-		lid.scale.y = 2.0 if wink_left > 0.0 else 1.0
+	var winking: bool = wink_left > 0.0
+	for part in ["EyeWhite", "EyeIris", "EyePupil", "EyeShine", "Lid", "Lashes"]:
+		var n: CanvasItem = eye.get_node_or_null(part)
+		if n != null:
+			n.visible = not winking
+	var wink_line: CanvasItem = eye.get_node_or_null("WinkLine")
+	if wink_line != null:
+		wink_line.visible = winking
