@@ -1,0 +1,178 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://enemies/grave_reaper.gd" id="1_script"]
+[ext_resource type="Script" path="res://combat/hitbox.gd" id="2_hitbox"]
+[ext_resource type="Script" path="res://combat/hurtbox.gd" id="3_hurtbox"]
+
+[sub_resource type="RectangleShape2D" id="Shape_feet"]
+size = Vector2(34, 12)
+
+[sub_resource type="RectangleShape2D" id="Shape_hurt"]
+size = Vector2(42, 104)
+
+[node name="GraveReaper" type="CharacterBody2D" groups=["enemy", "boss"]]
+collision_layer = 16
+collision_mask = 9
+motion_mode = 1
+script = ExtResource("1_script")
+idle_time = 1.0
+recover_time = 1.0
+enraged_speedup = 0.82
+move_speed = 110.0
+preferred_distance = 170.0
+distance_tolerance = 35.0
+strafe_speed = 60.0
+acceleration = 900.0
+max_health = 340.0
+max_posture = 170.0
+hit_posture_factor = 0.9
+stagger_time = 0.8
+broken_time = 3.0
+posture_regen_delay = 2.5
+posture_regen_rate = 9.0
+critical_multiplier = 1.4
+enrage_time = 1.2
+
+[node name="Shadow" type="Polygon2D" parent="."]
+color = Color(0, 0, 0, 0.4)
+polygon = PackedVector2Array(24, 0, 20.8, 4, 12, 7, 0, 8, -12, 7, -20.8, 4, -24, 0, -20.8, -4, -12, -7, 0, -8, 12, -7, 20.8, -4)
+
+[node name="Visual" type="Node2D" parent="."]
+
+[node name="Tatters" type="Polygon2D" parent="Visual"]
+color = Color(0.05, 0.06, 0.07, 1)
+polygon = PackedVector2Array(-16, -60, -6, -50, -10, -20, -14, -6, -18, -14, -22, -2, -26, -16, -24, -40)
+
+[node name="Body" type="Polygon2D" parent="Visual"]
+color = Color(0.1, 0.11, 0.12, 1)
+polygon = PackedVector2Array(-10, -104, 0, -112, 10, -108, 16, -96, 16, -80, 18, -60, 22, -36, 24, -14, 20, -2, 14, -10, 9, 0, 3, -12, -3, -2, -8, -12, -14, -2, -20, -10, -18, -36, -16, -64, -15, -88)
+
+[node name="Folds" type="Line2D" parent="Visual"]
+points = PackedVector2Array(2, -84, 5, -56, 4, -30, 7, -8)
+width = 1.5
+default_color = Color(0.04, 0.05, 0.05, 1)
+
+[node name="Folds2" type="Line2D" parent="Visual"]
+points = PackedVector2Array(-8, -78, -7, -50, -10, -20)
+width = 1.5
+default_color = Color(0.04, 0.05, 0.05, 1)
+
+[node name="Rope" type="Line2D" parent="Visual"]
+points = PackedVector2Array(-16, -62, -2, -60, 17, -63)
+width = 2.0
+default_color = Color(0.36, 0.32, 0.24, 1)
+
+[node name="Lantern" type="Polygon2D" parent="Visual"]
+color = Color(0.2, 0.18, 0.14, 1)
+polygon = PackedVector2Array(-15, -58, -9, -58, -8, -46, -16, -46)
+
+[node name="GlowLantern" type="Polygon2D" parent="Visual"]
+color = Color(0.5, 1, 0.8, 1)
+polygon = PackedVector2Array(-14, -56, -10, -56, -10, -48, -14, -48)
+
+[node name="Head" type="Polygon2D" parent="Visual"]
+color = Color(0.07, 0.08, 0.09, 1)
+polygon = PackedVector2Array(-12, -108, -6, -124, 4, -130, 14, -126, 18, -114, 18, -100, 12, -94, -2, -94, -10, -98)
+
+[node name="Hood" type="Polygon2D" parent="Visual"]
+color = Color(0.01, 0.01, 0.02, 1)
+polygon = PackedVector2Array(4, -122, 13, -120, 16, -110, 15, -99, 8, -97, 5, -106)
+
+[node name="Skull" type="Polygon2D" parent="Visual"]
+color = Color(0.78, 0.76, 0.68, 1)
+polygon = PackedVector2Array(7, -118, 13, -117, 15, -110, 13, -102, 9, -101, 7, -108)
+
+[node name="EyeLeft" type="Polygon2D" parent="Visual"]
+color = Color(0.5, 1, 0.8, 1)
+polygon = PackedVector2Array(10, -114, 13, -113.5, 13, -111, 10, -111.5)
+
+[node name="Jaw" type="Line2D" parent="Visual"]
+points = PackedVector2Array(9, -105, 11, -104, 13, -105)
+width = 1.0
+default_color = Color(0.2, 0.18, 0.15, 1)
+
+[node name="AimPivot" type="Node2D" parent="."]
+position = Vector2(0, -60)
+
+[node name="ScythePivot" type="Node2D" parent="AimPivot"]
+
+[node name="Shaft" type="Line2D" parent="AimPivot/ScythePivot"]
+points = PackedVector2Array(-24, 0, 150, 0)
+width = 4.0
+default_color = Color(0.24, 0.18, 0.13, 1)
+
+[node name="Hands" type="Polygon2D" parent="AimPivot/ScythePivot"]
+color = Color(0.72, 0.7, 0.62, 1)
+polygon = PackedVector2Array(10, -4, 18, -4, 18, 4, 10, 4)
+
+[node name="Blade" type="Polygon2D" parent="AimPivot/ScythePivot"]
+color = Color(0.72, 0.76, 0.74, 1)
+polygon = PackedVector2Array(146, -3, 158, 4, 164, 22, 162, 44, 154, 62, 156, 38, 150, 16, 140, 4)
+
+[node name="BladeEdge" type="Line2D" parent="AimPivot/ScythePivot"]
+points = PackedVector2Array(158, 4, 164, 22, 162, 44, 154, 62)
+width = 1.5
+default_color = Color(0.6, 1, 0.85, 1)
+
+[node name="ReapHitbox" type="Area2D" parent="AimPivot"]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("2_hitbox")
+arc_half_angle = 65.0
+arc_radius = 164.0
+area_kind = "arc"
+
+[node name="EchoPivot" type="Node2D" parent="."]
+top_level = true
+position = Vector2(0, -60)
+
+[node name="Ghost" type="Node2D" parent="EchoPivot"]
+modulate = Color(1, 1, 1, 0)
+
+[node name="GlowShaft" type="Line2D" parent="EchoPivot/Ghost"]
+points = PackedVector2Array(-24, 0, 150, 0)
+width = 3.0
+default_color = Color(0.5, 1, 0.8, 0.5)
+
+[node name="GlowBlade" type="Polygon2D" parent="EchoPivot/Ghost"]
+color = Color(0.5, 1, 0.8, 0.55)
+polygon = PackedVector2Array(146, -3, 158, 4, 164, 22, 162, 44, 154, 62, 156, 38, 150, 16, 140, 4)
+
+[node name="EchoHitbox" type="Area2D" parent="EchoPivot"]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("2_hitbox")
+arc_half_angle = 65.0
+arc_radius = 164.0
+area_kind = "arc"
+
+[node name="HarvestHitbox" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("2_hitbox")
+ground_radii = Vector2(175, 95)
+area_kind = "ground"
+
+[node name="Hurtbox" type="Area2D" parent="."]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("3_hurtbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+position = Vector2(0, -58)
+shape = SubResource("Shape_hurt")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -6)
+shape = SubResource("Shape_feet")
+
+[node name="CriticalMark" type="Node2D" parent="."]
+position = Vector2(0, -145)
+
+[node name="Glow" type="Polygon2D" parent="CriticalMark"]
+color = Color(1, 0.15, 0.1, 0.35)
+polygon = PackedVector2Array(0, -14, 14, 0, 0, 14, -14, 0)
+
+[node name="Core" type="Polygon2D" parent="CriticalMark"]
+color = Color(1, 0.2, 0.15, 1)
+polygon = PackedVector2Array(0, -8, 8, 0, 0, 8, -8, 0)

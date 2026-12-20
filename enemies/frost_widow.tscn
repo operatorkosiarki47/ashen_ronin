@@ -1,0 +1,157 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://enemies/frost_widow.gd" id="1_script"]
+[ext_resource type="Script" path="res://combat/hitbox.gd" id="2_hitbox"]
+[ext_resource type="Script" path="res://combat/hurtbox.gd" id="3_hurtbox"]
+
+[sub_resource type="RectangleShape2D" id="Shape_feet"]
+size = Vector2(30, 12)
+
+[sub_resource type="RectangleShape2D" id="Shape_thrust"]
+size = Vector2(120, 18)
+
+[sub_resource type="RectangleShape2D" id="Shape_hurt"]
+size = Vector2(36, 76)
+
+[node name="FrostWidow" type="CharacterBody2D" groups=["enemy", "boss"]]
+collision_layer = 16
+collision_mask = 9
+motion_mode = 1
+script = ExtResource("1_script")
+idle_time = 0.9
+recover_time = 0.9
+enraged_speedup = 0.82
+move_speed = 120.0
+preferred_distance = 170.0
+distance_tolerance = 40.0
+strafe_speed = 80.0
+acceleration = 1000.0
+max_health = 300.0
+max_posture = 150.0
+hit_posture_factor = 1.0
+stagger_time = 0.8
+broken_time = 3.0
+posture_regen_delay = 2.5
+posture_regen_rate = 9.0
+critical_multiplier = 1.5
+enrage_time = 1.0
+
+[node name="Shadow" type="Polygon2D" parent="."]
+color = Color(0, 0, 0, 0.3)
+polygon = PackedVector2Array(22, 0, 19, 3.8, 11, 6.5, 0, 7.5, -11, 6.5, -19, 3.8, -22, 0, -19, -3.8, -11, -6.5, 0, -7.5, 11, -6.5, 19, -3.8)
+
+[node name="Visual" type="Node2D" parent="."]
+
+[node name="Train" type="Polygon2D" parent="Visual"]
+color = Color(0.35, 0.42, 0.55, 1)
+polygon = PackedVector2Array(-10, -40, -2, -36, -6, -4, -24, -2, -34, 2, -26, -8, -18, -20)
+
+[node name="Body" type="Polygon2D" parent="Visual"]
+color = Color(0.62, 0.7, 0.8, 1)
+polygon = PackedVector2Array(-8, -84, 0, -88, 8, -86, 11, -76, 9, -60, 8, -46, 14, -26, 20, -2, 6, -1, 0, -4, -8, -1, -20, -2, -14, -26, -9, -46, -10, -62, -11, -76)
+
+[node name="Bodice" type="Polygon2D" parent="Visual"]
+color = Color(0.2, 0.25, 0.36, 1)
+polygon = PackedVector2Array(-9, -74, 9, -74, 8, -58, 6, -46, -6, -46, -9, -58)
+
+[node name="Lace" type="Line2D" parent="Visual"]
+points = PackedVector2Array(0, -74, 0, -46)
+width = 1.5
+default_color = Color(0.8, 0.9, 1, 1)
+
+[node name="SkirtLines" type="Line2D" parent="Visual"]
+points = PackedVector2Array(-4, -44, -9, -4)
+width = 1.2
+default_color = Color(0.45, 0.52, 0.64, 1)
+
+[node name="SkirtLines2" type="Line2D" parent="Visual"]
+points = PackedVector2Array(4, -44, 10, -4)
+width = 1.2
+default_color = Color(0.45, 0.52, 0.64, 1)
+
+[node name="Head" type="Polygon2D" parent="Visual"]
+color = Color(0.85, 0.88, 0.92, 1)
+polygon = PackedVector2Array(-6, -90, -5, -98, 0, -102, 6, -101, 9, -96, 9, -90, 5, -86, -2, -86)
+
+[node name="Veil" type="Polygon2D" parent="Visual"]
+color = Color(0.15, 0.18, 0.28, 0.85)
+polygon = PackedVector2Array(-8, -100, -2, -106, 7, -105, 11, -98, 12, -84, 8, -76, 2, -86, -4, -80, -12, -72, -10, -88)
+
+[node name="EyeGlow" type="Polygon2D" parent="Visual"]
+color = Color(0.6, 0.9, 1, 1)
+polygon = PackedVector2Array(4, -96, 8, -95.5, 8, -94, 4, -94.5)
+
+[node name="Crown" type="Polygon2D" parent="Visual"]
+color = Color(0.8, 0.92, 1, 1)
+polygon = PackedVector2Array(-6, -104, -5, -112, -2, -106, 1, -116, 4, -106, 7, -113, 8, -104)
+
+[node name="IceShell" type="Polygon2D" parent="Visual"]
+color = Color(0.7, 0.9, 1, 0.45)
+polygon = PackedVector2Array(-16, -88, -8, -108, 8, -110, 18, -92, 16, -60, 24, -30, 24, 2, -26, 2, -22, -30, -16, -60)
+
+[node name="AimPivot" type="Node2D" parent="."]
+position = Vector2(0, -54)
+
+[node name="SpearPivot" type="Node2D" parent="AimPivot"]
+
+[node name="Shaft" type="Line2D" parent="AimPivot/SpearPivot"]
+points = PackedVector2Array(-34, 0, 112, 0)
+width = 3.0
+default_color = Color(0.55, 0.65, 0.78, 1)
+
+[node name="Hand" type="Polygon2D" parent="AimPivot/SpearPivot"]
+color = Color(0.85, 0.88, 0.92, 1)
+polygon = PackedVector2Array(6, -3.5, 13, -3.5, 13, 3.5, 6, 3.5)
+
+[node name="Blade" type="Polygon2D" parent="AimPivot/SpearPivot"]
+color = Color(0.75, 0.92, 1, 1)
+polygon = PackedVector2Array(108, -6, 120, -3, 150, 0, 120, 3, 108, 6, 112, 0)
+
+[node name="ThrustHitbox" type="Area2D" parent="AimPivot"]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("2_hitbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AimPivot/ThrustHitbox"]
+position = Vector2(96, 0)
+shape = SubResource("Shape_thrust")
+
+[node name="SweepHitbox" type="Area2D" parent="AimPivot"]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("2_hitbox")
+arc_half_angle = 55.0
+arc_radius = 150.0
+area_kind = "arc"
+
+[node name="NovaHitbox" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("2_hitbox")
+ground_radii = Vector2(160, 88)
+area_kind = "ground"
+trail_color = Color(0.7, 0.9, 1, 1)
+
+[node name="Hurtbox" type="Area2D" parent="."]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("3_hurtbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+position = Vector2(0, -44)
+shape = SubResource("Shape_hurt")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -6)
+shape = SubResource("Shape_feet")
+
+[node name="CriticalMark" type="Node2D" parent="."]
+position = Vector2(0, -126)
+
+[node name="Glow" type="Polygon2D" parent="CriticalMark"]
+color = Color(1, 0.15, 0.1, 0.35)
+polygon = PackedVector2Array(0, -14, 14, 0, 0, 14, -14, 0)
+
+[node name="Core" type="Polygon2D" parent="CriticalMark"]
+color = Color(1, 0.2, 0.15, 1)
+polygon = PackedVector2Array(0, -8, 8, 0, 0, 8, -8, 0)

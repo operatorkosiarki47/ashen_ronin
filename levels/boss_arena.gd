@@ -6,6 +6,7 @@ extends Node2D
 @onready var player: Node = $Player
 @onready var end_screen: CanvasLayer = $EndScreen
 var boss: Node
+var fight_over: bool = false   # the FIRST ending counts (no YOU DIED after a VICTORY)
 
 
 func _ready() -> void:
@@ -15,6 +16,21 @@ func _ready() -> void:
 		player.max_potions = boss.player_potions
 		player.potions = boss.player_potions
 	boss.defeated.connect(func():
+		if fight_over:
+			return
+		fight_over = true
+		_clear_attacks()
 		end_screen.show_result("VICTORY", Color(1.0, 0.85, 0.3), "%s has fallen." % boss.display_name.capitalize(), 2.0))
 	player.died.connect(func():
+		if fight_over:
+			return
+		fight_over = true
 		end_screen.show_result("YOU DIED", Color(0.85, 0.15, 0.15), boss.death_hint, 1.5))
+
+
+## The boss fell: its attacks still on their way (red circles, rings of
+## sound, arrows, orbs) vanish with it. A dead boss can't kill you.
+func _clear_attacks() -> void:
+	for group in ["ground_strike", "shock_ring", "arrow", "orb", "fox_shade"]:
+		for attack in get_tree().get_nodes_in_group(group):
+			attack.queue_free()

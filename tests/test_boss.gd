@@ -198,6 +198,9 @@ func run() -> void:
 	end_screen.visible = false
 
 	# ---------- 10) Death ----------
+	# (Same arena, so first tell it a NEW fight starts: after a victory,
+	# dying no longer shows YOU DIED - the first ending counts.)
+	dummy.get_parent().fight_over = false
 	player._take_damage(500.0, Vector2.DOWN)
 	check("player health 0 -> DEAD (no more respawning)", player.state == 6 and player.health == 0.0)
 	await wait_until(func(): return end_screen.visible, 240)

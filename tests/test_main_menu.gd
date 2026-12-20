@@ -45,7 +45,7 @@ func run() -> void:
 	var menu = current_scene
 	check("title: '%s'" % menu.get_node("Center/Box/Title").text, menu.get_node("Center/Box/Title").text == "PARRY THE PLATYPUS")
 	check("first fight button has keyboard focus", menu.warden_button.has_focus())
-	check("%d fights to choose from (7 bosses + training)" % menu.fights.get_child_count(), menu.fights.get_child_count() == 8)
+	check("%d fights to choose from (11 bosses + training)" % menu.fights.get_child_count(), menu.fights.get_child_count() == 12)
 
 	# Settings
 	menu.settings_button.pressed.emit()

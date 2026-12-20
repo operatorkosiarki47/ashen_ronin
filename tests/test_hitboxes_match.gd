@@ -68,6 +68,10 @@ func run() -> void:
 		["res://enemies/rhino.tscn", [["AimPivot/GoreHitbox", "AimPivot/Horn/Spike"]]],
 		["res://enemies/fox.tscn", [["AimPivot/SlashHitbox", "AimPivot/WeaponPivot/Dagger"]]],
 		["res://enemies/jailer.tscn", []],
+		["res://enemies/blood_monk.tscn", []],
+		["res://enemies/grave_reaper.tscn", [["AimPivot/ReapHitbox", "AimPivot/ScythePivot/Blade"], ["EchoPivot/EchoHitbox", "EchoPivot/Ghost/GlowBlade"]]],
+		["res://enemies/frost_widow.tscn", [["AimPivot/SweepHitbox", "AimPivot/SpearPivot/Blade"]]],
+		["res://enemies/bell_toller.tscn", [["AimPivot/SwingHitbox", "AimPivot/ClubPivot/Clapper"]]],
 	]
 	for c in cases:
 		var fighter: Node2D = load(c[0]).instantiate()
@@ -156,7 +160,7 @@ func run() -> void:
 	arrow.queue_free()
 
 	# Arena obstacles: what blocks you is exactly the drawn footprint.
-	for path in ["res://levels/warden_arena.tscn", "res://levels/archer_arena.tscn", "res://levels/duelist_arena.tscn", "res://levels/shaman_arena.tscn", "res://levels/rhino_arena.tscn", "res://levels/fox_arena.tscn", "res://levels/jailer_arena.tscn", "res://levels/training_arena.tscn"]:
+	for path in ["res://levels/warden_arena.tscn", "res://levels/archer_arena.tscn", "res://levels/duelist_arena.tscn", "res://levels/shaman_arena.tscn", "res://levels/rhino_arena.tscn", "res://levels/fox_arena.tscn", "res://levels/jailer_arena.tscn", "res://levels/monk_arena.tscn", "res://levels/reaper_arena.tscn", "res://levels/widow_arena.tscn", "res://levels/toller_arena.tscn", "res://levels/training_arena.tscn"]:
 		var arena = load(path).instantiate()
 		root.add_child(arena)
 		await process_frame

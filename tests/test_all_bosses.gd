@@ -12,7 +12,7 @@ var failures := 0
 
 func _initialize() -> void:
 	GameFeel.hitstop_enabled = false
-	create_timer(170.0, true, false, true).timeout.connect(func():
+	create_timer(400.0, true, false, true).timeout.connect(func():
 		print("FAIL  test timed out (stuck?)")
 		quit(99))
 	run.call_deferred()

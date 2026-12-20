@@ -98,6 +98,21 @@ func _strike() -> void:
 				_debris(PackedVector2Array([Vector2(-9, 0), Vector2(0, -38), Vector2(9, 0)]), Color(0.85, 0.5, 0.25))
 			Sfx.play("slam", -3.0)
 			GameFeel.shockwave(get_parent(), global_position, Color(1.0, 0.6, 0.3, 0.9), radius * 1.3)
+		"blood":
+			for i in 5:   # spikes of blood bursting up
+				_debris(PackedVector2Array([Vector2(-6, 0), Vector2(0, -30), Vector2(6, 0)]), Color(0.75, 0.05, 0.08))
+			Sfx.play("slam", -6.0, 0.2)
+			GameFeel.shockwave(get_parent(), global_position, Color(1.0, 0.15, 0.15, 0.8), radius * 1.2)
+		"souls":
+			for i in 4:   # pale hands clawing up
+				_debris(PackedVector2Array([Vector2(-4, 0), Vector2(-6, -18), Vector2(-2, -26), Vector2(3, -24), Vector2(5, 0)]), Color(0.6, 0.95, 0.85))
+			Sfx.play("thunder", -10.0, 0.2)
+			GameFeel.shockwave(get_parent(), global_position, Color(0.5, 1.0, 0.85, 0.8), radius * 1.2)
+		"ice":
+			for i in 5:   # ice spikes
+				_debris(PackedVector2Array([Vector2(-7, 0), Vector2(-2, -40), Vector2(2, -34), Vector2(7, 0)]), Color(0.7, 0.9, 1.0))
+			Sfx.play("deflect", -6.0, 0.2)
+			GameFeel.shockwave(get_parent(), global_position, Color(0.7, 0.9, 1.0, 0.85), radius * 1.2)
 		"chain":
 			for i in 3:
 				_debris(PackedVector2Array([Vector2(-16, -3), Vector2(16, -3), Vector2(16, 3), Vector2(-16, 3)]), Color(0.6, 0.6, 0.65))
