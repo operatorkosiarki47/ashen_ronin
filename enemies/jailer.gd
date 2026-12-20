@@ -9,9 +9,12 @@ extends BossBase
 ## SWEEP: he whirls the chain overhead, then sweeps it all around him.
 ##   Hits everywhere in a big circle: deflect it (face him!) or get away.
 ## SLAM: a heavy two-handed blow up close.               Deflect it!
+## CHAIN SLAM: he raises the chain high and smashes it down in a LINE
+##   toward you: red circles, one after another. UNBLOCKABLE: sidestep!
+## Phase 2: RE-HOOK, if you dodge the hook, he throws it AGAIN at once.
 ##
 ## Phase 2: "Chain gang", hook, slam, sweep, hook, slam.
-enum Move { HOOK, LASH, SWEEP, SLAM }
+enum Move { HOOK, LASH, SWEEP, SLAM, CHAIN_SLAM }
 
 @export_group("Jailer attacks")
 @export var attack_range: float = 320.0      # lash reach: close enough for chain combos
@@ -32,6 +35,11 @@ enum Move { HOOK, LASH, SWEEP, SLAM }
 @export var lash_deflect_posture: float = 16.0
 @export var sweep_deflect_posture: float = 20.0
 @export var slam_deflect_posture: float = 24.0
+@export var chain_slam_count: int = 4        # circles in the line
+@export var chain_slam_spacing: float = 140.0   # the most space between circles
+@export var chain_slam_delay: float = 0.35    # until the first circle strikes
+@export var chain_slam_damage: float = 24.0
+@export var rehook_windup: float = 0.35       # phase 2: the second hook comes this fast
 
 const COLOR_WINDUP := Color(1.0, 0.5, 0.2)
 const COLOR_PERIL := Color(1.0, 0.1, 0.08)
@@ -46,7 +54,12 @@ const CHAIN_BASE: float = 24.0   # where the chain leaves his hand
 @onready var sweep_hitbox: Hitbox = $SweepHitbox
 @onready var fist: Node2D = $AimPivot/Fist
 
-var ranged_combos: Array = [[[Move.HOOK, 0.75], [Move.SLAM, 0.3]]]
+var ranged_combos: Array = [
+	[[Move.HOOK, 0.75], [Move.SLAM, 0.3]],
+	[[Move.CHAIN_SLAM, 0.7]],
+]
+var rehooked: bool = false         # this combo already got its second hook
+var chain_slams: int = 0
 var tip: float = CHAIN_BASE        # how far out the chain currently reaches
 var hook_reach: float = 0.0        # this throw's max distance (stops at walls)
 var caught: bool = false           # did the hook catch the player?
@@ -73,10 +86,12 @@ func _init() -> void:
 		[[Move.HOOK, 0.75], [Move.SLAM, 0.3]],                      # "Drag"
 		[[Move.SWEEP, 0.85], [Move.LASH, 0.4]],                     # "Whirl and whip"
 		[[Move.LASH, 0.55], [Move.HOOK, 0.6], [Move.SLAM, 0.3]],    # "Crack and drag"
+		[[Move.CHAIN_SLAM, 0.7], [Move.LASH, 0.4]],                 # "Smash and crack"
 	]
 	enraged_combos = [
 		[[Move.HOOK, 0.6], [Move.SLAM, 0.25], [Move.SWEEP, 0.5], [Move.HOOK, 0.5], [Move.SLAM, 0.25]],  # "Chain gang"
 	]
+	counter_combo = [[Move.SLAM, 0.3]]   # breaking free: a quick slam
 
 
 func _setup() -> void:
@@ -139,6 +154,15 @@ func _process_windup(delta: float) -> void:
 			fist.scale = fist.scale.lerp(Vector2(1.3, 1.3), t)
 			visual.scale.y = lerpf(1.0, 1.08, p)
 			body.color = base_color.lerp(COLOR_WINDUP, p)
+		Move.CHAIN_SLAM:
+			# The chain hauled up high (pointing at the sky), rearing back.
+			if current_windup - state_time > 0.15:
+				_face_player()
+			_set_tip(lerpf(tip, 90.0, t))
+			chain.rotation = lerpf(chain.rotation, -1.3, t)
+			hook_tip.rotation += 10.0 * delta
+			visual.scale.y = lerpf(1.0, 1.1, p)
+			body.color = base_color.lerp(COLOR_PERIL, p)
 	if state_time >= current_windup:
 		_change_state(State.ATTACK)
 		swing_hit_started = false
@@ -153,6 +177,8 @@ func _process_windup(delta: float) -> void:
 				Sfx.play("heavy_swing")
 			Move.SLAM:
 				Sfx.play("heavy_swing")
+			Move.CHAIN_SLAM:
+				_chain_slam()
 
 
 func _throw_hook() -> void:
@@ -183,6 +209,14 @@ func _process_attack(delta: float) -> void:
 				var back: float = (state_time - hook_out_time) / hook_back_time
 				_set_tip(lerpf(hook_reach, CHAIN_BASE, minf(back, 1.0)))
 				if back >= 1.0:
+					if enraged and not rehooked and _player_alive():
+						# PHASE 2: RE-HOOK. Throw it again, right away.
+						rehooked = true
+						combo = combo.duplicate()   # (a copy: don't change the combo list itself)
+						combo.insert(combo_index + 1, [Move.HOOK, rehook_windup])
+						GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 10), "AGAIN!", COLOR_PERIL, 20)
+						_next_hit()
+						return
 					# MISSED: the rest of the combo is off. He's open!
 					GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 10), "missed!", Color(0.8, 0.9, 1.0), 18)
 					combo_index = combo.size() - 1
@@ -228,13 +262,19 @@ func _process_attack(delta: float) -> void:
 				slam_hitbox.stop()
 			if state_time >= slam_time:
 				_next_hit()
+		Move.CHAIN_SLAM:
+			# Chain whips down to the floor, then he hauls it back.
+			chain.rotation = lerpf(chain.rotation, 0.0, 1.0 - exp(-25.0 * delta))
+			_set_tip(lerpf(tip, 150.0 if state_time < 0.2 else CHAIN_BASE, 1.0 - exp(-12.0 * delta)))
+			if state_time >= 0.5:
+				_next_hit()
 
 
 ## Place the end of the chain (and the hook's hitbox) `distance` px out.
 func _set_tip(distance: float) -> void:
 	tip = distance
 	chain.points = PackedVector2Array([Vector2(CHAIN_BASE - 14.0, 0), Vector2(distance, 0)])
-	hook_tip.position.x = distance
+	hook_tip.position = Vector2(distance, 0).rotated(chain.rotation)   # (the chain is raised for a chain slam)
 	hook_hitbox.position.x = distance
 
 
@@ -264,10 +304,16 @@ func _on_hook_landed(target: Node, result: String) -> void:
 
 func _on_state_changed(_new_state: State) -> void:
 	spin.visible = false
+	if _new_state != State.WINDUP:
+		chain.rotation = 0.0
 
 
 func _on_windup_start() -> void:
 	caught = false   # a fresh attack: forget the last hook
+
+
+func _on_combo_start() -> void:
+	rehooked = false
 
 
 func _on_enrage() -> void:
@@ -291,6 +337,8 @@ func time_until_impact() -> float:
 			offset = 0.0
 		Move.SLAM:
 			offset = slam_drop
+		Move.CHAIN_SLAM:
+			offset = chain_slam_delay
 	match state:
 		State.WINDUP:
 			return current_windup - state_time + offset
@@ -315,3 +363,23 @@ func _on_hit_landed(_target: Node, result: String) -> void:
 		_: _add_posture(slam_deflect_posture)
 	if state == State.ATTACK and was_last_hit:
 		_change_state(State.STAGGER)
+
+
+## CHAIN SLAM: a line of red circles from him toward you, striking one after
+## another like a chain crashing down link by link.
+func _chain_slam() -> void:
+	chain_slams += 1
+	Sfx.play("chain", 2.0)
+	Sfx.play("heavy_swing")
+	var dir: Vector2 = Vector2.from_angle(aim_pivot.rotation)
+	var space := get_world_2d().direct_space_state
+	# Spaced so the LAST link lands right where you stand (no safe gaps).
+	var spacing: float = chain_slam_spacing
+	if player != null:
+		spacing = clampf(global_position.distance_to(player.global_position) / chain_slam_count, 70.0, chain_slam_spacing)
+	for k in chain_slam_count:
+		var spot: Vector2 = global_position + dir * spacing * (k + 1)
+		var ray := PhysicsRayQueryParameters2D.create(global_position, spot, 1)
+		if not space.intersect_ray(ray).is_empty():
+			break   # the line stops at walls and pillars
+		ground_strike(spot, chain_slam_delay + 0.12 * k, chain_slam_damage, "chain", 62.0)

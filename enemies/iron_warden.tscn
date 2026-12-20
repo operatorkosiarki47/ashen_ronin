@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://enemies/iron_warden.gd" id="1_script"]
 [ext_resource type="Script" path="res://combat/hitbox.gd" id="2_hitbox"]
@@ -15,6 +15,9 @@ size = Vector2(200, 150)
 
 [sub_resource type="RectangleShape2D" id="Shape_thrust"]
 size = Vector2(240, 70)
+
+[sub_resource type="RectangleShape2D" id="Shape_grab"]
+size = Vector2(120, 120)
 
 [sub_resource type="RectangleShape2D" id="Shape_hurt"]
 size = Vector2(76, 124)
@@ -150,6 +153,15 @@ script = ExtResource("2_hitbox")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AimPivot/ThrustHitbox"]
 position = Vector2(125, 0)
 shape = SubResource("Shape_thrust")
+
+[node name="GrabHitbox" type="Area2D" parent="AimPivot"]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("2_hitbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AimPivot/GrabHitbox"]
+position = Vector2(75, 0)
+shape = SubResource("Shape_grab")
 
 [node name="Hurtbox" type="Area2D" parent="."]
 collision_layer = 4

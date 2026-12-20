@@ -10,13 +10,18 @@ extends BossBase
 ##            down with a shockwave. Heavy hit.                  Deflect it!
 ##   THRUST - a red "!!" warning, then it DASHES across the arena
 ##            behind its blade. UNBLOCKABLE: deflecting fails.   DODGE it!
+##   GRAB   - a red "!!", arms wide, then it lunges to SEIZE you and
+##            hurl you away. UNBLOCKABLE and very painful.         DODGE it!
+##
+## Phase 2: its slams make the ground ERUPT in a line toward you
+## (red circles: step aside or dodge).
 ##
 ## If you keep your distance, it closes the gap with a thrust.
 ## At half health it becomes ENRAGED (phase 2): it turns red, attacks
 ## faster, moves faster and unlocks a 5-hit combo.
 ##
 ## Its numbers (health 400, posture 200...) are set in iron_warden.tscn.
-enum Move { SLASH, SLAM, THRUST }
+enum Move { SLASH, SLAM, THRUST, GRAB }
 
 @export_group("Warden attacks")
 @export var attack_range: float = 190.0   # starts a melee combo if you're this close
@@ -31,6 +36,11 @@ enum Move { SLASH, SLAM, THRUST }
 @export var thrust_speed: float = 950.0
 @export var thrust_skid: float = 0.25     # sliding to a stop afterwards
 @export var thrust_damage: float = 40.0
+@export var grab_time: float = 0.28        # the lunge to seize you
+@export var grab_speed: float = 420.0
+@export var grab_damage: float = 45.0
+@export var eruption_damage: float = 22.0  # phase 2: the ground bursting after a slam
+@export var eruption_delay: float = 0.45
 @export var hit_arc: float = 0.35         # a slash hits when the blade crosses this angle
 @export var slash_deflect_posture: float = 14.0  # posture it loses when you deflect a slash
 @export var slam_deflect_posture: float = 22.0   # ...a slam (heavier hit = bigger deflect)
@@ -57,6 +67,7 @@ const SLAM_IMPACT_DISTANCE: float = 130.0
 @onready var slash_hitbox: Hitbox = $AimPivot/SlashHitbox
 @onready var slam_hitbox: Hitbox = $AimPivot/SlamHitbox
 @onready var thrust_hitbox: Hitbox = $AimPivot/ThrustHitbox
+@onready var grab_hitbox: Hitbox = $AimPivot/GrabHitbox
 
 var swing_side: float = 1.0
 var windup_from: float = 0.0
@@ -81,10 +92,14 @@ func _init() -> void:
 		[[Move.SLAM, 0.85], [Move.SLAM, 0.55]],                                           # "Hammer": two heavy slams
 		[[Move.SLASH, 0.60], [Move.SLASH, 0.28], [Move.THRUST, 0.75]],                    # "Feint": slash, slash, then THRUST (dodge!)
 		[[Move.SLASH, 0.65], [Move.SLAM, 0.40], [Move.SLASH, 0.30], [Move.SLASH, 0.30]],  # "Avalanche"
+		[[Move.SLASH, 0.60], [Move.GRAB, 0.70]],                                          # "Seize": a slash... then it GRABS
+		[[Move.SLAM, 0.80], [Move.SLASH, 0.45], [Move.SLASH, 0.25], [Move.SLAM, 0.90]],  # "Patience": the last slam is DELAYED
 	]
 	enraged_combos = [
 		[[Move.SLASH, 0.50], [Move.SLASH, 0.22], [Move.SLASH, 0.22], [Move.SLAM, 0.50], [Move.THRUST, 0.45]],  # "Fury"
+		[[Move.SLAM, 0.50], [Move.GRAB, 0.55], [Move.SLAM, 0.40]],  # "Crusher"
 	]
+	counter_combo = [[Move.SLASH, 0.3]]   # breaking free: a quick slash
 
 
 func _setup() -> void:
@@ -92,8 +107,11 @@ func _setup() -> void:
 	slam_hitbox.damage = slam_damage
 	thrust_hitbox.damage = thrust_damage
 	thrust_hitbox.unblockable = true
-	hitboxes = [slash_hitbox, slam_hitbox, thrust_hitbox]
-	for hb in hitboxes:
+	grab_hitbox.damage = grab_damage
+	grab_hitbox.unblockable = true
+	grab_hitbox.hit_landed.connect(_on_grab_landed)
+	hitboxes = [slash_hitbox, slam_hitbox, thrust_hitbox, grab_hitbox]
+	for hb in [slash_hitbox, slam_hitbox, thrust_hitbox]:
 		hb.hit_landed.connect(_on_hit_landed)
 
 
@@ -145,9 +163,16 @@ func _process_windup(delta: float) -> void:
 			_ease_weapon(0.0, 1.0, -45.0, delta, 8.0)
 			body.color = base_color.lerp(COLOR_PERIL, p)
 			weapon.modulate = Color.WHITE.lerp(Color(2.5, 0.4, 0.3), p)
+		Move.GRAB:
+			# Weapon swung aside, arms wide, crouching: it's going to SEIZE you.
+			if current_windup - state_time > 0.2:
+				_face_player()
+			_ease_weapon(2.0, 0.8, 0.0, delta, 8.0)
+			visual.scale.y = lerpf(1.0, 0.9, eased)
+			body.color = base_color.lerp(COLOR_PERIL, p)
 	if state_time >= current_windup:
 		_change_state(State.ATTACK)
-		Sfx.play("thrust" if current_move == Move.THRUST else "heavy_swing")
+		Sfx.play("thrust" if current_move in [Move.THRUST, Move.GRAB] else "heavy_swing")
 		swing_hit_started = false
 		deflected_this_swing = false
 
@@ -195,6 +220,14 @@ func _process_attack(delta: float) -> void:
 			elif state_time >= thrust_time:
 				thrust_hitbox.stop()
 
+		Move.GRAB:
+			duration = grab_time + 0.35   # lunging... then straightening up
+			if not swing_hit_started:
+				swing_hit_started = true
+				grab_hitbox.start()
+			elif state_time >= grab_time:
+				grab_hitbox.stop()
+
 	if state_time >= duration:
 		if current_move == Move.SLASH and not deflected_this_swing:
 			swing_side = -swing_side  # next slash sweeps back the other way
@@ -209,6 +242,12 @@ func _slam_impact_effects() -> void:
 	GameFeel.spark(get_parent(), floor_point + Vector2(0, -10), Color(1.0, 0.8, 0.5), 30.0)
 	if player != null and player.has_method("shake"):
 		player.shake(10.0, 0.3)
+	# PHASE 2: the ground ERUPTS in a line toward you, one burst after another.
+	# Spaced so the LAST burst lands right where you stand (no safe gaps).
+	if enraged and player != null:
+		var step: float = clampf(floor_point.distance_to(player.global_position) / 3.0, 70.0, 150.0)
+		for k in 3:
+			ground_strike(floor_point + aim * (step * (k + 1)), eruption_delay + 0.15 * k, eruption_damage, "eruption", 60.0)
 
 
 # ================= FOOTWORK =================
@@ -222,7 +261,7 @@ func _move(delta: float) -> void:
 			State.IDLE:
 				desired = _idle_footwork(speed, speed * 0.6, strafe_speed)
 			State.WINDUP:
-				if current_move != Move.THRUST:
+				if current_move != Move.THRUST and current_move != Move.GRAB:
 					desired = aim * windup_creep_speed
 			State.ATTACK:
 				match current_move:
@@ -232,6 +271,10 @@ func _move(delta: float) -> void:
 						if state_time < thrust_time:
 							desired = aim * thrust_speed
 							instant = true  # a dash starts at full speed
+					Move.GRAB:
+						if state_time < grab_time:
+							desired = aim * grab_speed
+							instant = true
 	if instant:
 		velocity = desired
 	else:
@@ -248,7 +291,7 @@ func _on_combo_start() -> void:
 
 func _on_windup_start() -> void:
 	windup_from = weapon_pivot.rotation
-	if current_move == Move.THRUST:
+	if current_move == Move.THRUST or current_move == Move.GRAB:
 		# The PERIL warning: this one can't be deflected!
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -170), "!!", COLOR_PERIL, 40)
 		Sfx.play("peril")
@@ -274,7 +317,7 @@ func time_until_impact() -> float:
 			offset = slash_time * (PULL_ANGLE - hit_arc) / (PULL_ANGLE + END_ANGLE)
 		Move.SLAM:
 			offset = slam_drop
-		Move.THRUST:
+		Move.THRUST, Move.GRAB:
 			offset = 0.0
 	match state:
 		State.WINDUP:
@@ -282,6 +325,18 @@ func time_until_impact() -> float:
 		State.ATTACK:
 			return offset - state_time
 	return INF
+
+
+## The GRAB caught you: you're hurled away (the hit's knockback, much stronger).
+func _on_grab_landed(target: Node, result: String) -> void:
+	if result != "hit":
+		return
+	grab_hitbox.stop()
+	var away: Vector2 = (target.global_position - global_position).normalized()
+	target.velocity = away * 900.0
+	GameFeel.floating_text(get_parent(), target.global_position + Vector2(0, -110), "SEIZED!", COLOR_PERIL, 24)
+	if target.has_method("shake"):
+		target.shake(12.0, 0.35)
 
 
 ## One of our hitboxes reports what happened.

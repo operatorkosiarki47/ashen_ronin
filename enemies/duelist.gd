@@ -13,9 +13,12 @@ extends BossBase
 ##   LUNGE  - a short dash behind the point of his blade.  Deflect it!
 ##   FEINT  - looks exactly like a cut... then stops.     DON'T deflect early!
 ##   RIPOSTE- his answer when he parries you.             Deflect it!
+##   PIERCE - looks like a lunge, but his blade glows RED with a "!!".
+##            UNBLOCKABLE: dodge it! (Read the color: white = deflect, red = dodge.)
+##   STEP   - (phase 2) a quick sidestep around you between hits: re-aim!
 ##
 ## Phase 2: faster, and a long "Flurry" full of feints.
-enum Move { CUT, LUNGE, FEINT, RIPOSTE }
+enum Move { CUT, LUNGE, FEINT, RIPOSTE, PIERCE, STEP }
 
 @export_group("Duelist attacks")
 @export var attack_range: float = 190.0
@@ -26,12 +29,16 @@ enum Move { CUT, LUNGE, FEINT, RIPOSTE }
 @export var lunge_damage: float = 22.0
 @export var riposte_damage: float = 26.0
 @export var riposte_windup: float = 0.45   # time to react after he parries you
+@export var pierce_damage: float = 30.0
+@export var step_time: float = 0.18
+@export var step_speed: float = 650.0
 @export var feint_time: float = 0.22
 @export var cut_deflect_posture: float = 14.0
 @export var lunge_deflect_posture: float = 18.0
 
 const COLOR_GUARD := Color(0.55, 0.75, 1.0)
 const COLOR_WINDUP := Color(1.0, 0.5, 0.2)
+const COLOR_PERIL := Color(1.0, 0.1, 0.08)
 const PULL_ANGLE: float = 1.6
 const END_ANGLE: float = 1.3
 const HIT_ARC: float = 0.5
@@ -46,6 +53,7 @@ var swing_side: float = 1.0
 var swing_hit_started: bool = false
 var deflected_this_swing: bool = false
 var parries: int = 0   # how many times he parried you (for tests and stats)
+var step_direction: Vector2 = Vector2.ZERO
 
 
 func _init() -> void:
@@ -66,10 +74,14 @@ func _init() -> void:
 		[[Move.FEINT, 0.5], [Move.CUT, 0.3]],                        # "Feint": fake... then the real cut
 		[[Move.CUT, 0.5], [Move.CUT, 0.22], [Move.CUT, 0.22]],       # "Triple cut"
 		[[Move.FEINT, 0.45], [Move.FEINT, 0.3], [Move.LUNGE, 0.35]], # "Double feint"
+		[[Move.LUNGE, 0.55], [Move.PIERCE, 0.5]],                    # "True or false": white lunge, then a RED one
+		[[Move.CUT, 0.45], [Move.CUT, 0.22], [Move.PIERCE, 0.6]],    # "Cut, cut, pierce"
 	]
 	enraged_combos = [
-		[[Move.CUT, 0.4], [Move.FEINT, 0.25], [Move.CUT, 0.2], [Move.CUT, 0.2], [Move.LUNGE, 0.3]],  # "Flurry"
+		[[Move.CUT, 0.4], [Move.FEINT, 0.25], [Move.CUT, 0.2], [Move.STEP, 0.1], [Move.CUT, 0.25], [Move.LUNGE, 0.3]],  # "Flurry"
+		[[Move.STEP, 0.15], [Move.CUT, 0.3], [Move.STEP, 0.1], [Move.PIERCE, 0.45]],  # "Shadow fencing"
 	]
+	counter_combo = [[Move.RIPOSTE, 0.35]]   # hit too often while recovering: instant riposte
 
 
 func _setup() -> void:
@@ -132,17 +144,26 @@ func _process_windup(delta: float) -> void:
 		Move.CUT, Move.FEINT:
 			# A feint looks EXACTLY like a cut. That's the point.
 			_ease_weapon(lerpf(0.0, -swing_side * PULL_ANGLE, eased), 0.0, delta, 20.0)
-		Move.LUNGE, Move.RIPOSTE:
+		Move.LUNGE, Move.RIPOSTE, Move.PIERCE:
 			if current_windup - state_time > 0.2:
 				_face_player()
 			_ease_weapon(0.0, -26.0 * eased, delta, 20.0)
-	body.color = base_color.lerp(COLOR_WINDUP, p)
+		Move.STEP:
+			visual.scale.y = lerpf(1.0, 0.9, p)   # crouch to spring sideways
+	if current_move == Move.PIERCE:
+		# The ONLY difference from a lunge: the RED glow. Learn to read it!
+		body.color = base_color.lerp(COLOR_PERIL, p)
+		blade.modulate = Color.WHITE.lerp(Color(2.8, 0.4, 0.3), p)
+	elif current_move != Move.STEP:
+		body.color = base_color.lerp(COLOR_WINDUP, p)
 	if state_time >= current_windup:
 		_change_state(State.ATTACK)
 		swing_hit_started = false
 		deflected_this_swing = false
-		if current_move != Move.FEINT:
-			Sfx.play("thrust" if current_move in [Move.LUNGE, Move.RIPOSTE] else "enemy_swing")
+		if current_move == Move.STEP:
+			_start_step()
+		elif current_move != Move.FEINT:
+			Sfx.play("thrust" if current_move in [Move.LUNGE, Move.RIPOSTE, Move.PIERCE] else "enemy_swing")
 
 
 # ================= ATTACK =================
@@ -166,15 +187,21 @@ func _process_attack(delta: float) -> void:
 			duration = feint_time
 			var p: float = state_time / feint_time
 			weapon_pivot.rotation = -swing_side * PULL_ANGLE * (1.0 - 0.25 * sin(p * PI))
-		Move.LUNGE, Move.RIPOSTE:
+		Move.LUNGE, Move.RIPOSTE, Move.PIERCE:
 			duration = lunge_time + 0.12
 			_ease_weapon(0.0, 22.0, delta, 30.0)
 			if not swing_hit_started:
 				swing_hit_started = true
-				lunge_hitbox.damage = riposte_damage if current_move == Move.RIPOSTE else lunge_damage
+				match current_move:
+					Move.RIPOSTE: lunge_hitbox.damage = riposte_damage
+					Move.PIERCE: lunge_hitbox.damage = pierce_damage
+					_: lunge_hitbox.damage = lunge_damage
+				lunge_hitbox.unblockable = current_move == Move.PIERCE
 				lunge_hitbox.start()
 			elif state_time >= lunge_time:
 				lunge_hitbox.stop()
+		Move.STEP:
+			duration = step_time
 	if state_time >= duration:
 		if current_move == Move.CUT and not deflected_this_swing:
 			swing_side = -swing_side
@@ -191,11 +218,14 @@ func _move(delta: float) -> void:
 			State.IDLE:
 				desired = _idle_footwork(speed, speed * 0.8, strafe_speed)  # circles you like a fencer
 			State.ATTACK:
-				if current_move in [Move.LUNGE, Move.RIPOSTE] and state_time < lunge_time and not deflected_this_swing:
+				if current_move in [Move.LUNGE, Move.RIPOSTE, Move.PIERCE] and state_time < lunge_time and not deflected_this_swing:
 					desired = aim * lunge_speed
 					instant = true
 				elif current_move == Move.CUT and not deflected_this_swing:
 					desired = aim * 120.0
+	if state == State.ATTACK and current_move == Move.STEP:
+		desired = step_direction * step_speed   # (even if he's told not to walk: it's a move)
+		instant = true
 	if instant:
 		velocity = desired
 	else:
@@ -207,6 +237,12 @@ func _move(delta: float) -> void:
 # ================= HOOKS =================
 func _on_combo_start() -> void:
 	swing_side = 1.0
+
+
+func _on_windup_start() -> void:
+	if current_move == Move.PIERCE:
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -125), "!!", COLOR_PERIL, 36)
+		Sfx.play("peril")
 
 
 func _on_state_changed(_new_state: State) -> void:
@@ -222,7 +258,7 @@ func time_until_impact() -> float:
 	match current_move:
 		Move.CUT:
 			offset = cut_time * (PULL_ANGLE - HIT_ARC) / (PULL_ANGLE + END_ANGLE)
-		Move.FEINT:
+		Move.FEINT, Move.STEP:
 			return INF  # never lands!
 	match state:
 		State.WINDUP:
@@ -250,3 +286,18 @@ func _ease_weapon(rot: float, offset: float, delta: float, speed: float = 12.0) 
 	var t: float = 1.0 - exp(-speed * delta)
 	weapon_pivot.rotation = lerpf(weapon_pivot.rotation, rot, t)
 	weapon_pivot.position.x = lerpf(weapon_pivot.position.x, offset, t)
+
+
+## STEP: dash sideways AROUND the player (a quarter circle), so the next
+## hit comes from a new angle.
+func _start_step() -> void:
+	Sfx.play("leap", -4.0)
+	if player == null:
+		step_direction = Vector2.RIGHT
+		return
+	var to_player: Vector2 = (player.global_position - global_position).normalized()
+	step_direction = to_player.orthogonal() * (1.0 if randf() < 0.5 else -1.0)
+	# Don't step into a wall: if that side is blocked, step the other way.
+	var query := PhysicsRayQueryParameters2D.create(global_position, global_position + step_direction * step_speed * step_time, 1)
+	if not get_world_2d().direct_space_state.intersect_ray(query).is_empty():
+		step_direction = -step_direction

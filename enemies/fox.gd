@@ -7,6 +7,9 @@ extends BossBase
 ##   or dodge away. Deflecting only works toward where you aim!
 ## SLASH: quick dagger cuts, often several in a fast flurry. Deflect them.
 ## KNIVES: three throwing knives in a fan. Deflect or dodge them.
+## DECOY: sometimes TWO foxes appear (behind you and at your side), both
+##   winding up. One is smoke. ONLY THE REAL ONE CASTS A SHADOW: look at
+##   their feet, turn to the real one, deflect. The decoy puffs away.
 ##
 ## Fragile, but slippery: he circles you quickly.
 ## Phase 2: "Shadow dance", vanish, stab, vanish, stab, vanish, stab.
@@ -21,6 +24,8 @@ const KNIFE_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
 @export var slash_damage: float = 14.0
 @export var vanish_time: float = 0.55        # invisible this long
 @export var appear_distance: float = 115.0   # reappears this far behind you
+@export var decoy_chance: float = 0.4        # reappearing: chance of a smoke decoy too
+@export var enraged_decoy_chance: float = 0.8
 @export var knife_speed: float = 700.0
 @export var knife_damage: float = 10.0
 @export var throw_time: float = 0.25
@@ -45,6 +50,8 @@ var deflected_this_swing: bool = false
 var vanished: bool = false   # invisible and untouchable
 var vanishes: int = 0
 var live_knives: Array = []
+var decoy: Node2D = null     # the smoke double, while it's out
+var decoys: int = 0
 
 
 func _init() -> void:
@@ -73,6 +80,7 @@ func _init() -> void:
 	enraged_combos = [
 		[[Move.VANISH, 0.3], [Move.SLASH, 0.36], [Move.VANISH, 0.25], [Move.SLASH, 0.34], [Move.VANISH, 0.25], [Move.SLASH, 0.32]],  # "Shadow dance"
 	]
+	counter_combo = [[Move.VANISH, 0.15], [Move.SLASH, 0.35]]   # breaking free: gone in a puff... then behind you
 
 
 func _setup() -> void:
@@ -82,6 +90,9 @@ func _setup() -> void:
 
 
 func _tick(_delta: float) -> void:
+	# The decoy glows exactly like him while winding up: only the SHADOW tells them apart.
+	if decoy != null and is_instance_valid(decoy):
+		decoy.get_child(0).get_node("Body").color = body.color
 	live_knives = live_knives.filter(func(k): return is_instance_valid(k))
 
 
@@ -175,7 +186,17 @@ func _vanish() -> void:
 
 func _reappear() -> void:
 	vanished = false
-	global_position = _spot_behind_player()
+	var spot: Vector2 = _spot_behind_player()
+	var chance: float = enraged_decoy_chance if enraged else decoy_chance
+	if player != null and randf() < chance:
+		# Two spots: behind you and at your side. The real fox takes one, at random.
+		var other: Vector2 = _spot_beside_player()
+		if randf() < 0.5:
+			var swap: Vector2 = spot
+			spot = other
+			other = swap
+		_make_decoy(other)
+	global_position = spot
 	velocity = Vector2.ZERO
 	visual.modulate.a = 1.0
 	visual.scale.y = 1.0
@@ -242,6 +263,8 @@ func _on_combo_start() -> void:
 
 
 func _on_state_changed(new_state: State) -> void:
+	if new_state != State.WINDUP:
+		_dismiss_decoy()   # the real one struck (or was interrupted): the smoke clears
 	if vanished and new_state != State.ATTACK:
 		_reappear()   # interrupted while gone (shouldn't happen, but never stay invisible)
 	elif not vanished:
@@ -289,3 +312,48 @@ func _on_hit_landed(_target: Node, result: String) -> void:
 	_add_posture(slash_deflect_posture)
 	if state == State.ATTACK and was_last_hit:
 		_change_state(State.STAGGER)
+
+
+# ================= THE DECOY =================
+## A spot at the player's side (90 degrees from where they look), clear of walls.
+func _spot_beside_player() -> Vector2:
+	var look: Vector2 = player.facing if "facing" in player else Vector2.RIGHT
+	var space := get_world_2d().direct_space_state
+	for side in [look.orthogonal(), -look.orthogonal(), look]:
+		var spot: Vector2 = player.global_position + side * appear_distance
+		var ray := PhysicsRayQueryParameters2D.create(player.global_position, spot + side * 25.0, 1)
+		if space.intersect_ray(ray).is_empty():
+			return spot
+	return player.global_position + look * appear_distance
+
+
+## A smoke double: looks just like him (body and dagger)... but NO SHADOW,
+## no hitbox, and it can't be hurt.
+func _make_decoy(where: Vector2) -> void:
+	_dismiss_decoy()
+	decoys += 1
+	decoy = Node2D.new()
+	decoy.add_to_group("fox_decoy")
+	get_parent().add_child(decoy)
+	decoy.global_position = where
+	var look := visual.duplicate()
+	look.modulate.a = 1.0
+	look.scale = Vector2.ONE
+	decoy.add_child(look)
+	var arm := Node2D.new()
+	arm.position = aim_pivot.position
+	arm.rotation = (player.global_position + Vector2(0, -30) - (where + aim_pivot.position)).angle()
+	var blade := weapon_pivot.duplicate()
+	arm.add_child(blade)
+	decoy.add_child(arm)
+	# It "winds up" too, pulling its dagger back just like the real one.
+	create_tween().tween_property(blade, "rotation", -PULL_ANGLE, 0.35)
+	GameFeel.spark(get_parent(), where + Vector2(0, -40), Color(0.35, 0.35, 0.4), 50.0)
+
+
+func _dismiss_decoy() -> void:
+	if decoy != null and is_instance_valid(decoy):
+		GameFeel.spark(get_parent(), decoy.global_position + Vector2(0, -40), Color(0.5, 0.5, 0.55), 55.0)
+		Sfx.play("vanish", -4.0)
+		decoy.queue_free()
+	decoy = null

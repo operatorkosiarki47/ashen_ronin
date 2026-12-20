@@ -15,6 +15,8 @@ const ENEMY_HURTBOX_MASK: int = 4   # layer 3 = bit value 4 (layers count 1, 2, 
 @export var reflect_posture: float = 40.0
 
 var reflected: bool = false
+var homing_target: Node2D = null   # a SEEKER orb slowly turns toward this (the player)
+var homing_rate: float = 1.6      # how hard it turns (bigger = tighter)
 
 
 func _ready() -> void:
@@ -30,6 +32,11 @@ func _physics_process(delta: float) -> void:
 		var target: Vector2 = shooter.aim_pivot.global_position
 		var wanted: Vector2 = (target - global_position).normalized() * velocity.length()
 		velocity = velocity.lerp(wanted, minf(8.0 * delta, 1.0))
+	elif flying and is_instance_valid(homing_target):
+		# SEEKER: gently curves toward the player (you can still outrun its turn).
+		var chest: Vector2 = homing_target.global_position + Vector2(0, -30)
+		var wanted: Vector2 = (chest - global_position).normalized() * velocity.length()
+		velocity = velocity.lerp(wanted, minf(homing_rate * delta, 1.0)).normalized() * velocity.length()
 	super(delta)
 	visual.scale = Vector2.ONE * (1.0 + 0.12 * sin(life * 20.0))  # crackling
 

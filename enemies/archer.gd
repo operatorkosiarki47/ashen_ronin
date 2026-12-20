@@ -17,11 +17,14 @@ extends BossBase
 ##   SPREAD - three arrows in a fan.
 ##   POWER  - a long glowing draw, then a fast, heavy arrow. Deflecting it
 ##            costs him a LOT of posture.
+##   RAIN   - he shoots high into the sky: red circles mark where the arrows
+##            will fall. UNBLOCKABLE: get out of the circles!
+## LEAP SHOT: at the top of his leap he fires an arrow at you. Deflect it.
 ## Pillars block arrows: use them as cover! Dodging lets arrows fly past.
 ##
 ## His numbers (health 250, posture 120...) are set in archer.tscn.
 ## At half health he's ENRAGED: faster draws, a 5-arrow barrage, shorter leap cooldown.
-enum Move { SHOT, SPREAD, POWER, KICK }
+enum Move { SHOT, SPREAD, POWER, KICK, RAIN }
 
 const ARROW_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
 
@@ -34,6 +37,10 @@ const ARROW_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
 @export var power_speed: float = 1100.0
 @export var power_damage: float = 30.0
 @export var spread_angle: float = 0.22     # radians between the arrows of a fan
+@export var rain_count: int = 5           # circles of falling arrows
+@export var rain_delay: float = 1.0       # from the shot into the sky to the arrows landing
+@export var rain_damage: float = 14.0
+@export var leap_shot: bool = true        # fire an arrow at the top of each leap
 @export var shot_deflect_posture: float = 15.0
 @export var power_deflect_posture: float = 30.0
 
@@ -69,6 +76,7 @@ var leap_direction: Vector2 = Vector2.ZERO
 var quick_next_attack: bool = false   # after a leap: shoot sooner
 var live_arrows: Array = []
 var arrows_fired: int = 0   # total, for stats and tests
+var leap_shot_fired: bool = false
 
 
 func _init() -> void:
@@ -97,10 +105,13 @@ func _init() -> void:
 		[[Move.SPREAD, 0.80]],                                       # "Fan": three arrows at once
 		[[Move.POWER, 1.10]],                                        # "Power shot"
 		[[Move.SHOT, 0.60], [Move.SPREAD, 0.55], [Move.POWER, 0.90]],# "Crescendo"
+		[[Move.RAIN, 0.80]],                                         # "Rain"
+		[[Move.RAIN, 0.70], [Move.SHOT, 0.55], [Move.SHOT, 0.25]],   # "Rain and pin": dodge the rain INTO his arrows?
 	]
 	enraged_combos = [
 		[[Move.SHOT, 0.45], [Move.SHOT, 0.20], [Move.SHOT, 0.20], [Move.SHOT, 0.20], [Move.SHOT, 0.20]],  # "Barrage"
 	]
+	counter_combo = [[Move.KICK, 0.3]]   # breaking free: a quick kick
 
 
 func _setup() -> void:
@@ -170,6 +181,7 @@ func _best_leap_direction() -> Vector2:
 func _start_leap() -> void:
 	leap_direction = _best_leap_direction()
 	leap_cooldown_timer = leap_cooldown * (0.7 if enraged else 1.0)
+	leap_shot_fired = false
 	_change_state(State.LEAP)
 	velocity = leap_direction * leap_speed
 	Sfx.play("leap")
@@ -181,6 +193,12 @@ func _process_other_state(_delta: float) -> void:
 		# A high hop: up and down while flying backwards.
 		var p: float = minf(state_time / leap_time, 1.0)
 		visual.position.y = -sin(p * PI) * 34.0
+		# LEAP SHOT: at the top of the hop, an arrow at you.
+		if leap_shot and not leap_shot_fired and p >= 0.5 and _player_alive():
+			leap_shot_fired = true
+			_face_player()
+			_shoot(Vector2.from_angle(aim_pivot.rotation), arrow_speed, arrow_damage, false)
+			Sfx.play("bow_release")
 		if state_time >= leap_time:
 			visual.position.y = 0.0
 			quick_next_attack = true
@@ -199,6 +217,11 @@ func _process_windup(_delta: float) -> void:
 			# Crouch, then spring.
 			visual.scale.y = lerpf(1.0, 0.88, p)
 			body.color = base_color.lerp(COLOR_KICK, p)
+		Move.RAIN:
+			# Bow pointed at the SKY.
+			aim_pivot.rotation = lerp_angle(aim_pivot.rotation, -PI / 2.0, 0.2)
+			_pose_bow(p)
+			body.color = base_color.lerp(COLOR_DRAW, p)
 		_:
 			# Keep aiming at you until just before the release, then commit:
 			# sidestep at the last moment and the arrow misses!
@@ -225,6 +248,12 @@ func _release() -> void:
 			_shoot(aim, power_speed, power_damage, true)
 			if player != null and player.has_method("shake"):
 				player.shake(4.0, 0.15)
+		Move.RAIN:
+			# One circle where you stand, the rest scattered around you.
+			ground_strike(player.global_position, rain_delay, rain_damage, "arrows", 60.0)
+			for k in rain_count - 1:
+				var spot: Vector2 = Vector2.from_angle(randf() * TAU) * Vector2(randf_range(110.0, 220.0), randf_range(70.0, 140.0))
+				ground_strike(player.global_position + spot, rain_delay + randf_range(0.0, 0.2), rain_damage, "arrows", 60.0)
 		Move.KICK:
 			kick_hitbox.start()
 			Sfx.play("enemy_swing")
@@ -322,10 +351,13 @@ func time_until_impact() -> float:
 			best = minf(best, arrow.time_to_reach(chest))
 	if state == State.WINDUP:
 		var travel: float = 0.0
-		if current_move != Move.KICK:
+		if current_move == Move.RAIN:
+			travel = rain_delay
+		elif current_move != Move.KICK:
 			var speed: float = power_speed if current_move == Move.POWER else arrow_speed
 			travel = maxf(aim_pivot.global_position.distance_to(chest) - 52.0, 0.0) / speed
 		best = minf(best, current_windup - state_time + travel)
+	best = minf(best, next_strike_time())   # falling arrow rain
 	return best
 
 

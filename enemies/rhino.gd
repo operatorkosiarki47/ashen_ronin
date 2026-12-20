@@ -8,10 +8,13 @@ extends BossBase
 ##   So: stand in front of a pillar, and dodge aside at the last moment!
 ## GORE: a quick horn toss up close.                  Deflect it!
 ## STOMP: it rears up and stomps, a shockwave all around. Deflect it!
+## THROW: it scoops up a ROCK and hurls it at you.    Deflect it (posture!)
+## RUBBLE: a crash shakes rocks loose from above: red circles around it.
+##   Rushing in to punish? Mind where you stand!
 ##
 ## Very tanky; your sword barely dents its posture. Crashes and deflects do.
 ## Phase 2: STAMPEDE, three charges in a row.
-enum Move { CHARGE, GORE, STOMP }
+enum Move { CHARGE, GORE, STOMP, THROW }
 
 @export_group("Rhino attacks")
 @export var attack_range: float = 200.0
@@ -29,17 +32,30 @@ enum Move { CHARGE, GORE, STOMP }
 @export var stomp_damage: float = 30.0
 @export var gore_deflect_posture: float = 16.0
 @export var stomp_deflect_posture: float = 24.0
+@export var rock_speed: float = 520.0
+@export var rock_damage: float = 24.0
+@export var rock_deflect_posture: float = 22.0
+@export var rubble_count: int = 3
+@export var rubble_delay: float = 0.9
+@export var rubble_damage: float = 18.0
 
 const COLOR_WINDUP := Color(1.0, 0.5, 0.2)
 const COLOR_PERIL := Color(1.0, 0.1, 0.08)
 const WORLD_MASK: int = 1
+const ROCK_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
 
 @onready var horn: Node2D = $AimPivot/Horn
 @onready var charge_hitbox: Hitbox = $AimPivot/ChargeHitbox
 @onready var gore_hitbox: Hitbox = $AimPivot/GoreHitbox
 @onready var stomp_hitbox: Hitbox = $StompHitbox
 
-var ranged_combos: Array = [[[Move.CHARGE, 0.9]]]
+var ranged_combos: Array = [
+	[[Move.CHARGE, 0.9]],
+	[[Move.THROW, 0.7]],
+	[[Move.THROW, 0.65], [Move.CHARGE, 0.6]],   # the rock first, then the charge right behind it
+]
+var live_rocks: Array = []
+var rocks_thrown: int = 0
 var charge_direction: Vector2 = Vector2.ZERO
 var charge_left: float = 0.0        # distance still to run
 var skidding: bool = false
@@ -74,6 +90,7 @@ func _init() -> void:
 	enraged_combos = [
 		[[Move.CHARGE, 0.7], [Move.CHARGE, 0.5], [Move.CHARGE, 0.5]],  # "Stampede"
 	]
+	counter_combo = [[Move.GORE, 0.3]]   # breaking free: a quick horn toss
 
 
 func _setup() -> void:
@@ -129,6 +146,13 @@ func _process_windup(delta: float) -> void:
 		Move.STOMP:
 			visual.scale.y = lerpf(1.0, 1.15, p)   # rearing up
 			body.color = base_color.lerp(COLOR_WINDUP, p)
+		Move.THROW:
+			# Head down, scooping up a rock... keeps aiming until the end.
+			if current_windup - state_time > 0.15:
+				_face_player()
+			horn.position.x = lerpf(horn.position.x, -18.0, t)
+			horn.rotation = lerpf(horn.rotation, 0.7, t)
+			body.color = base_color.lerp(COLOR_WINDUP, p)
 	if state_time >= current_windup:
 		visual.position.x = 0.0
 		_change_state(State.ATTACK)
@@ -136,6 +160,8 @@ func _process_windup(delta: float) -> void:
 		deflected_this_swing = false
 		if current_move == Move.CHARGE:
 			_start_charge()
+		elif current_move == Move.THROW:
+			_throw_rock()
 		else:
 			Sfx.play("heavy_swing")
 
@@ -184,6 +210,11 @@ func _process_attack(delta: float) -> void:
 				stomp_hitbox.stop()
 			if state_time >= stomp_time:
 				_next_hit()
+		Move.THROW:
+			horn.position.x = lerpf(horn.position.x, 10.0, t)
+			horn.rotation = lerpf(horn.rotation, -0.6, t)
+			if state_time >= 0.3:
+				_next_hit()
 
 
 func _end_charge() -> void:
@@ -199,6 +230,11 @@ func _crash() -> void:
 	Sfx.play("slam", 4.0, 0.0)
 	GameFeel.shockwave(get_parent(), global_position + charge_direction * 50.0, Color(0.9, 0.8, 0.6, 0.9), 140.0)
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 20), "CRASH!", Color(1.0, 0.85, 0.3), 30)
+	# RUBBLE: rocks shaken loose fall around the crash.
+	var spin: float = randf() * TAU
+	for k in rubble_count:
+		var spot: Vector2 = global_position + Vector2.from_angle(spin + k * TAU / rubble_count) * Vector2(170.0, 110.0)
+		ground_strike(spot, rubble_delay + 0.15 * k, rubble_damage, "rubble", 65.0)
 	if player != null:
 		player.shake(12.0, 0.4)
 	health -= crash_damage
@@ -265,12 +301,17 @@ func time_until_impact() -> float:
 			offset = gore_time * 0.3
 		Move.STOMP:
 			offset = stomp_drop
+		Move.THROW:
+			if player != null:
+				offset = maxf(aim_pivot.global_position.distance_to(player.global_position + Vector2(0, -30)) - 50.0, 0.0) / rock_speed
 	match state:
 		State.WINDUP:
 			return current_windup - state_time + offset
 		State.ATTACK:
 			if current_move == Move.CHARGE:
 				return offset if charge_hitbox.active else INF
+			if current_move == Move.THROW:
+				return _rock_time()
 			return offset - state_time
 	return INF
 
@@ -285,3 +326,37 @@ func _on_hit_landed(_target: Node, result: String) -> void:
 	_add_posture(stomp_deflect_posture if current_move == Move.STOMP else gore_deflect_posture)
 	if state == State.ATTACK and was_last_hit:
 		_change_state(State.STAGGER)
+
+
+# ================= ROCKS =================
+func _throw_rock() -> void:
+	var aim: Vector2 = Vector2.from_angle(aim_pivot.rotation)
+	var rock = ROCK_SCENE.instantiate()
+	get_parent().add_child(rock)
+	rock.launch(aim_pivot.global_position + aim * 40.0, aim, rock_speed, rock_damage, self)
+	# Same flying, deflecting and hitting as an arrow... but it LOOKS like a rock.
+	for child in rock.visual.get_children():
+		child.visible = false
+	var stone := Polygon2D.new()
+	stone.polygon = PackedVector2Array([Vector2(-14, -6), Vector2(-6, -14), Vector2(8, -12), Vector2(15, -2), Vector2(9, 11), Vector2(-8, 12), Vector2(-15, 4)])
+	stone.color = Color(0.55, 0.5, 0.45)
+	rock.visual.add_child(stone)
+	live_rocks.append(rock)
+	rocks_thrown += 1
+	Sfx.play("heavy_swing")
+
+
+## A rock tells us it was deflected (rocks are arrows underneath).
+func on_arrow_deflected(_rock: Node) -> void:
+	_add_posture(rock_deflect_posture)
+
+
+func _rock_time() -> float:
+	var best: float = INF
+	if player == null:
+		return best
+	var chest: Vector2 = player.global_position + Vector2(0, -30)
+	for rock in live_rocks:
+		if is_instance_valid(rock):
+			best = minf(best, rock.time_to_reach(chest))
+	return best

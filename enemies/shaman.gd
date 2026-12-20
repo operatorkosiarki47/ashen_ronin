@@ -8,19 +8,24 @@ extends BossBase
 ##   bolt crashes down. UNBLOCKABLE: step out of the circle, or dodge.
 ## STORM: four circles at once around you. Find the gap!
 ## STAFF: get too close and he swats you with his staff. Deflect it.
+## SEEKER: a slow orb that CURVES after you. Deflect it back like any orb.
+## BLINK: crowd him (or hit him too often) and he may vanish in a flash and
+##   reappear far away... then fire an orb at once. Chasing him is a game.
 ##
 ## He drifts away from you, but slowly: chase him and he's vulnerable.
 ## Phase 2: faster casting, and a chain of lightning that follows you.
-enum Move { ORB, TWIN, LIGHTNING, STORM, STAFF }
+enum Move { ORB, TWIN, LIGHTNING, STORM, STAFF, SEEKER, BLINK }
 
 const ORB_SCENE: PackedScene = preload("res://enemies/orb.tscn")
-const STRIKE_SCENE: PackedScene = preload("res://enemies/lightning_strike.tscn")
 
 @export_group("Magic")
 @export var cast_range: float = 800.0
 @export var staff_range: float = 140.0
 @export var orb_speed: float = 380.0
 @export var orb_damage: float = 20.0
+@export var seeker_speed: float = 260.0
+@export var blink_distance: float = 380.0   # how far from you he reappears
+@export var blink_chance: float = 0.5       # crowded: chance to blink away instead of the staff
 @export var strike_delay: float = 0.9
 @export var strike_damage: float = 24.0
 @export var cast_time: float = 0.3          # after a cast, before the next windup
@@ -38,8 +43,9 @@ const HOVER_HEIGHT: float = 14.0
 @onready var staff_hitbox: Hitbox = $AimPivot/StaffHitbox
 
 var staff_combo: Array = [[Move.STAFF, 0.45]]
+var blink_combo: Array = [[Move.BLINK, 0.3], [Move.ORB, 0.45]]
+var blinks: int = 0
 var live_orbs: Array = []
-var live_strikes: Array = []
 var orbs_cast: int = 0
 var orbs_reflected: int = 0
 var hover_time: float = 0.0
@@ -64,10 +70,13 @@ func _init() -> void:
 		[[Move.LIGHTNING, 0.45], [Move.ORB, 0.55]], # "Strike and orb"
 		[[Move.STORM, 0.8]],                        # "Storm"
 		[[Move.ORB, 0.6], [Move.ORB, 0.5]],         # "Double orb"
+		[[Move.SEEKER, 0.8]],                       # "Seeker"
+		[[Move.SEEKER, 0.7], [Move.LIGHTNING, 0.45]],  # "Hunt": an orb chasing you INTO a circle
 	]
 	enraged_combos = [
 		[[Move.LIGHTNING, 0.3], [Move.LIGHTNING, 0.3], [Move.LIGHTNING, 0.3], [Move.ORB, 0.4]],  # "Chain lightning"
 	]
+	counter_combo = [[Move.BLINK, 0.2], [Move.ORB, 0.4]]   # breaking free: blinks away and fires
 
 
 func _setup() -> void:
@@ -78,7 +87,6 @@ func _setup() -> void:
 
 func _tick(delta: float) -> void:
 	live_orbs = live_orbs.filter(func(o): return is_instance_valid(o))
-	live_strikes = live_strikes.filter(func(s): return is_instance_valid(s))
 	# Floating: a slow bob up and down (unless he's knocked out).
 	if state != State.BROKEN and state != State.EXECUTED and state != State.DEAD:
 		hover_time += delta
@@ -103,7 +111,7 @@ func _decide() -> void:
 		return
 	var d: float = global_position.distance_to(player.global_position)
 	if d < staff_range:
-		_start_combo(staff_combo)
+		_start_combo(blink_combo if randf() < blink_chance else staff_combo)
 	elif d <= cast_range:
 		_start_combo(_pick_combo())
 
@@ -112,7 +120,9 @@ func _decide() -> void:
 func _process_windup(delta: float) -> void:
 	var p: float = minf(state_time / current_windup, 1.0)
 	var t: float = 1.0 - exp(-14.0 * delta)
-	if current_move == Move.STAFF:
+	if current_move == Move.BLINK:
+		visual.modulate.a = 1.0 - 0.6 * p   # fading out...
+	elif current_move == Move.STAFF:
 		staff.rotation = lerpf(staff.rotation, -2.2, t)   # raised to swat
 	else:
 		staff.rotation = lerpf(staff.rotation, -1.5, t)   # raised to the sky
@@ -144,25 +154,27 @@ func _cast() -> void:
 		Move.STAFF:
 			staff_hitbox.start()
 			Sfx.play("enemy_swing")
+		Move.SEEKER:
+			var orb = _shoot_orb(aim, seeker_speed)
+			orb.homing_target = player
+			orb.life = 6.0
+			orb.visual.modulate = Color(2.2, 0.9, 2.2)   # purple: it follows you
+		Move.BLINK:
+			_blink()
 
 
-func _shoot_orb(direction: Vector2) -> void:
+func _shoot_orb(direction: Vector2, speed: float = -1.0) -> Node:
 	var orb = ORB_SCENE.instantiate()
 	get_parent().add_child(orb)
-	orb.launch(aim_pivot.global_position + direction * 30.0, direction, orb_speed, orb_damage, self)
+	orb.launch(aim_pivot.global_position + direction * 30.0, direction, orb_speed if speed < 0.0 else speed, orb_damage, self)
 	live_orbs.append(orb)
 	orbs_cast += 1
 	Sfx.play("orb", -2.0)
+	return orb
 
 
 func _strike_at(where: Vector2) -> void:
-	var strike = STRIKE_SCENE.instantiate()
-	strike.delay = strike_delay
-	strike.damage = strike_damage
-	strike.caster = self
-	get_parent().add_child(strike)
-	strike.global_position = where
-	live_strikes.append(strike)
+	ground_strike(where, strike_delay, strike_damage, "lightning")
 
 
 func _process_attack(delta: float) -> void:
@@ -219,16 +231,44 @@ func time_until_impact() -> float:
 	for orb in live_orbs:
 		if is_instance_valid(orb) and not orb.reflected:
 			best = minf(best, orb.time_to_reach(chest))
-	for strike in live_strikes:
-		if is_instance_valid(strike):
-			best = minf(best, strike.time_until_strike())
+	best = minf(best, next_strike_time())
 	if state == State.WINDUP:
 		var left: float = current_windup - state_time
 		match current_move:
-			Move.ORB, Move.TWIN:
-				best = minf(best, left + maxf(aim_pivot.global_position.distance_to(chest) - 58.0, 0.0) / orb_speed)
+			Move.ORB, Move.TWIN, Move.SEEKER:
+				var speed: float = seeker_speed if current_move == Move.SEEKER else orb_speed
+				best = minf(best, left + maxf(aim_pivot.global_position.distance_to(chest) - 58.0, 0.0) / speed)
 			Move.LIGHTNING, Move.STORM:
 				best = minf(best, left + strike_delay)
 			Move.STAFF:
 				best = minf(best, left)   # the staff hurts from the start of the swing
 	return best
+
+
+## BLINK: vanish in a flash and reappear about blink_distance away from the
+## player, somewhere he can see you from (no walls in between).
+func _blink() -> void:
+	var from: Vector2 = global_position
+	var target: Vector2 = from
+	var space := get_world_2d().direct_space_state
+	var center: Vector2 = player.global_position if player != null else from
+	var start_angle: float = randf() * TAU
+	for k in 12:
+		var spot: Vector2 = center + Vector2.from_angle(start_angle + k * TAU / 12.0) * blink_distance
+		var query := PhysicsRayQueryParameters2D.create(center, spot + (spot - center).normalized() * 40.0, 1)
+		if space.intersect_ray(query).is_empty():
+			target = spot
+			break
+	GameFeel.spark(get_parent(), from + Vector2(0, -body_center), Color(0.8, 0.7, 1.0), 60.0)
+	global_position = target
+	velocity = Vector2.ZERO
+	visual.modulate.a = 1.0
+	GameFeel.spark(get_parent(), target + Vector2(0, -body_center), Color(0.8, 0.7, 1.0), 60.0)
+	Sfx.play("vanish", -2.0)
+	blinks += 1
+	_face_player()
+
+
+## If he's interrupted mid-blink, don't leave him half-transparent.
+func _on_state_changed(_new_state: State) -> void:
+	visual.modulate.a = 1.0

@@ -26,6 +26,8 @@ enum State { IDLE, WINDUP, ATTACK, RECOVER, STAGGER, BROKEN, EXECUTED, ENRAGE, D
 ## Sent once, when its health reaches zero. The arena shows the victory screen.
 signal defeated
 
+const GROUND_STRIKE: PackedScene = preload("res://enemies/lightning_strike.tscn")
+
 @export_group("Attacks")
 @export var idle_time: float = 1.0        # pause between combos
 @export var recover_time: float = 0.7     # catching its breath after a combo
@@ -50,6 +52,12 @@ signal defeated
 @export var critical_multiplier: float = 1.0     # critical hits deal this much more damage
 @export var critical_stand_distance: float = 0.0 # where the player stands for the finisher (0 = player's default)
 @export var enrage_time: float = 1.0
+
+@export_group("Break free")
+## Hit it this many times in a row while it's idle or recovering and it
+## shrugs off the blows and COUNTERS at once (no mashing!). Staggered = safe.
+@export var break_free_hits: int = 3
+@export var break_free_window: float = 1.5   # the hits must come this close together
 
 # ---- Set by each boss in its _init() (not tuning numbers, so not in the Inspector) ----
 var display_name: String = "THE BOSS"   # the boss bar and victory screen
@@ -79,6 +87,8 @@ var hitboxes: Array[Hitbox] = []
 ## COMBOS: each combo is a list of hits: [move, windup seconds before it].
 var combos: Array = []
 var enraged_combos: Array = []   # added to the pool in phase 2
+## Its instant counter-attack when it breaks free (empty = never breaks free).
+var counter_combo: Array = []
 
 @onready var visual: Node2D = $Visual
 @onready var body: ColorRect = $Visual/Body
@@ -100,6 +110,10 @@ var last_combo: Array = []
 var combo_index: int = 0
 var current_windup: float = 0.5
 var stagger_length: float = 0.7   # how long the current stagger lasts (some are longer, like a crash)
+var hit_streak: int = 0           # hits taken in a row while idle/recovering
+var hit_streak_timer: float = 0.0
+var break_frees: int = 0          # how many times it broke free (stats, tests)
+var live_strikes: Array = []      # its red circles still waiting to strike
 
 var strafe_direction: float = 1.0
 var walk_cycle: float = 0.0
@@ -116,6 +130,10 @@ func _physics_process(delta: float) -> void:
 	state_time += delta
 	if player == null:
 		player = get_tree().get_first_node_in_group("player")
+	live_strikes = live_strikes.filter(func(s): return is_instance_valid(s))
+	hit_streak_timer -= delta
+	if hit_streak_timer <= 0.0:
+		hit_streak = 0
 	_tick(delta)
 
 	if state == State.DEAD:
@@ -290,7 +308,30 @@ func receive_hit(attack: Hitbox) -> String:
 	if state != State.BROKEN:
 		_add_posture(attack.posture_damage * hit_posture_factor)
 	_take_damage(attack.damage)
+	_count_hit()
 	return "hit"
+
+
+## BREAK FREE: count hits taken while idle or recovering. Too many in a
+## row and it counter-attacks right away. (Staggered or broken: no counting,
+## those openings are yours.)
+func _count_hit() -> void:
+	if state != State.IDLE and state != State.RECOVER:
+		return
+	if counter_combo.is_empty() or health <= 0.0:
+		return
+	hit_streak += 1
+	hit_streak_timer = break_free_window
+	if hit_streak >= break_free_hits:
+		_break_free()
+
+
+func _break_free() -> void:
+	hit_streak = 0
+	break_frees += 1
+	Sfx.play("heavy_swing", 2.0)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 30), "COUNTER!", Color(1.0, 0.55, 0.2), 24)
+	_start_combo(counter_combo)
 
 
 func can_be_critically_hit() -> bool:
@@ -348,6 +389,31 @@ func _die() -> void:
 	tween.tween_property(visual, "modulate", Color(0.6, 0.6, 0.6, 1.0), death_fall_time)
 	tween.tween_property(aim_pivot, "modulate:a", 0.0, 0.4)
 	defeated.emit()
+
+
+# ================= GROUND STRIKES =================
+## Mark a red circle on the floor at `where`; after `delay` seconds
+## something (see lightning_strike.gd's styles) crashes down on it.
+func ground_strike(where: Vector2, delay: float, damage: float, style: String, radius: float = 70.0) -> Node:
+	var strike = GROUND_STRIKE.instantiate()
+	strike.delay = delay
+	strike.damage = damage
+	strike.style = style
+	strike.radius = radius
+	strike.caster = self
+	get_parent().add_child(strike)
+	strike.global_position = where
+	live_strikes.append(strike)
+	return strike
+
+
+## Seconds until the next of our circles strikes (INF if none).
+func next_strike_time() -> float:
+	var best: float = INF
+	for strike in live_strikes:
+		if is_instance_valid(strike):
+			best = minf(best, strike.time_until_strike())
+	return best
 
 
 # ================= HOOKS: each boss fills these in =================
