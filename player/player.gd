@@ -496,6 +496,7 @@ func is_in_deflect_window() -> bool:
 
 
 func _on_deflect_success(attacker_direction: Vector2) -> void:
+	wink_left = 0.3   # cheeky wink after a perfect deflect
 	var spark_pos: Vector2 = global_position + Vector2(0.0, -aim_height) + attacker_direction * 40.0
 	GameFeel.spark(get_parent(), spark_pos, Color(1.0, 0.95, 0.6))
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "DEFLECT!", Color(1.0, 0.9, 0.3), 22)
@@ -835,6 +836,8 @@ func _update_facing_look() -> void:
 
 # ================= STYLE: the swagger =================
 var style_time: float = 0.0
+var wink_timer: float = 3.0
+var wink_left: float = 0.0
 
 ## The scarf, coat tails and hat feather flow behind him: a gentle sway
 ## standing still, streaming out when he runs or dodges.
@@ -853,3 +856,17 @@ func _animate_style(delta: float) -> void:
 		coat.rotation = lerpf(coat.rotation, -0.3 * run + sin(style_time * (2.5 + 5.0 * run)) * (0.04 + 0.07 * run), t)
 	if feather != null:
 		feather.rotation = lerpf(feather.rotation, -0.15 * run + sin(style_time * 3.0 + 1.0) * 0.06, t)
+	# The big flat platypus tail swishes; standing still, a little hip sway.
+	var tail: Node2D = visual.get_node_or_null("Tail")
+	if tail != null:
+		tail.rotation = sin(style_time * (2.2 + 6.0 * run)) * (0.12 + 0.1 * run)
+	visual.skew = lerpf(visual.skew, sin(style_time * 2.2) * 0.05 * (1.0 - minf(run, 1.0)), t)
+	# A wink now and then (and right after a perfect deflect).
+	wink_timer -= delta
+	if wink_timer <= 0.0:
+		wink_timer = randf_range(3.0, 6.0)
+		wink_left = 0.22
+	wink_left = maxf(wink_left - delta, 0.0)
+	var lid: Node2D = eye.get_node_or_null("Lid")
+	if lid != null:
+		lid.scale.y = 2.0 if wink_left > 0.0 else 1.0
