@@ -60,8 +60,9 @@ func _init() -> void:
 	display_name = "THE MIRROR DUELIST"
 	short_name = "DUELIST"
 	death_hint = "Don't swing into his guard. Strike right after his combos."
-	color_normal = Color(0.85, 0.85, 0.9)
-	color_enraged = Color(0.75, 0.55, 0.85)
+	color_normal = Color(0.17, 0.16, 0.21)
+	aura_color = Color(0.75, 0.8, 1.0)
+	color_enraged = Color(0.34, 0.12, 0.2)
 	enrage_text_color = Color(0.8, 0.5, 1.0)
 	head_height = 110.0
 	body_center = 40.0

@@ -64,7 +64,7 @@ enum State { IDLE, WINDUP, ATTACK, RECOVER, STAGGER, BROKEN, EXECUTED }
 @export var posture_regen_delay: float = 2.0        # seconds without pressure before posture drains
 @export var posture_regen_rate: float = 10.0        # posture drained per second
 
-const COLOR_NORMAL := Color(0.75, 0.6, 0.4)
+const COLOR_NORMAL := Color(0.42, 0.34, 0.24)
 const COLOR_WINDUP := Color(1.0, 0.4, 0.15)
 const COLOR_STAGGER := Color(0.6, 0.6, 0.75)
 const COLOR_BROKEN := Color(0.4, 0.4, 0.55)
@@ -72,7 +72,7 @@ const PULL_ANGLE: float = 1.8   # how far back the weapon is pulled before a swi
 const END_ANGLE: float = 1.5    # where a sweep ends, on the other side
 
 @onready var visual: Node2D = $Visual
-@onready var body: ColorRect = $Visual/Body
+@onready var body: Polygon2D = $Visual/Body
 @onready var aim_pivot: Node2D = $AimPivot
 @onready var weapon_pivot: Node2D = $AimPivot/WeaponPivot
 @onready var hitbox: Hitbox = $AimPivot/Hitbox

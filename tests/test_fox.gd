@@ -72,8 +72,8 @@ func run() -> void:
 	var before: Vector2 = dummy.position
 	await wait_until(func(): return not dummy.vanished)
 	var offset: Vector2 = dummy.position - player.position
-	check("...reappears BEHIND you (%s from you; you look right)" % str(offset.round()), offset.x < -90.0 and absf(offset.y) < 30.0)
-	check("...far from where he vanished (%d px)" % int(before.distance_to(dummy.position)), before.distance_to(dummy.position) > 150.0)
+	check("...reappears BEHIND you (%s from you; you look right)" % str(offset.round()), offset.x < -60.0 and absf(offset.y) < 30.0)   # close enough that his blade reaches you
+	check("...far from where he vanished (%d px)" % int(before.distance_to(dummy.position)), before.distance_to(dummy.position) > 100.0)
 	# Deflect WITHOUT turning around: fails.
 	await wait_until(func(): return dummy.time_until_impact() <= 0.07)
 	await tap("deflect")

@@ -79,8 +79,9 @@ func _init() -> void:
 	display_name = "THE IRON WARDEN"
 	short_name = "WARDEN"
 	death_hint = "Deflect the slashes and slams. Dodge the red thrust."
-	color_normal = Color(0.36, 0.4, 0.48)
-	color_enraged = Color(0.55, 0.22, 0.22)
+	color_normal = Color(0.3, 0.31, 0.35)
+	aura_color = Color(1.0, 0.6, 0.35)
+	color_enraged = Color(0.46, 0.16, 0.14)
 	enrage_text_color = COLOR_PERIL
 	head_height = 150.0
 	body_center = 64.0
@@ -238,7 +239,7 @@ func _slam_impact_effects() -> void:
 	var aim: Vector2 = Vector2.from_angle(aim_pivot.rotation)
 	var floor_point: Vector2 = global_position + aim * SLAM_IMPACT_DISTANCE
 	Sfx.play("slam")
-	GameFeel.shockwave(get_parent(), floor_point, Color(1.0, 0.75, 0.4, 0.9), 110.0)
+	GameFeel.shockwave(get_parent(), floor_point, Color(1.0, 0.75, 0.4, 0.9), slam_hitbox.ground_radii.x, slam_hitbox.ground_radii.y / slam_hitbox.ground_radii.x)   # exactly the area that hurts
 	GameFeel.spark(get_parent(), floor_point + Vector2(0, -10), Color(1.0, 0.8, 0.5), 30.0)
 	if player != null and player.has_method("shake"):
 		player.shake(10.0, 0.3)

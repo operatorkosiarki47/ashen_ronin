@@ -1,7 +1,9 @@
 [gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://enemies/duelist.gd" id="1_script"]
+
 [ext_resource type="Script" path="res://combat/hitbox.gd" id="2_hitbox"]
+
 [ext_resource type="Script" path="res://combat/hurtbox.gd" id="3_hurtbox"]
 
 [sub_resource type="RectangleShape2D" id="Shape_feet"]
@@ -11,7 +13,7 @@ size = Vector2(30, 12)
 size = Vector2(130, 130)
 
 [sub_resource type="RectangleShape2D" id="Shape_lunge"]
-size = Vector2(130, 44)
+size = Vector2(108, 20)
 
 [sub_resource type="RectangleShape2D" id="Shape_hurt"]
 size = Vector2(36, 70)
@@ -45,71 +47,76 @@ polygon = PackedVector2Array(20, 0, 17.3, 3.5, 10, 6, 0, 7, -10, 6, -17.3, 3.5, 
 
 [node name="Visual" type="Node2D" parent="."]
 
-[node name="Cape" type="Polygon2D" parent="Visual"]
-color = Color(0.45, 0.12, 0.2, 1)
-polygon = PackedVector2Array(-14, -60, -4, -60, -8, -6, -22, -10)
+[node name="Coattail" type="Polygon2D" parent="Visual"]
+color = Color(0.08, 0.07, 0.1, 1)
+polygon = PackedVector2Array(-12, -40, -2, -40, -6, -4, -16, -6, -22, -2, -20, -14)
 
-[node name="Body" type="ColorRect" parent="Visual"]
-offset_left = -13.0
-offset_top = -64.0
-offset_right = 13.0
-offset_bottom = -2.0
-mouse_filter = 2
-color = Color(0.85, 0.85, 0.9, 1)
+[node name="Body" type="Polygon2D" parent="Visual"]
+color = Color(0.17, 0.16, 0.21, 1)
+polygon = PackedVector2Array(-14, -2, -12, -36, -16, -60, -11, -70, 12, -70, 16, -60, 12, -36, 14, -2, 7, -2, 3, -22, -3, -22, -7, -2)
 
-[node name="Sash" type="ColorRect" parent="Visual"]
-offset_left = -13.0
-offset_top = -34.0
-offset_right = 13.0
-offset_bottom = -29.0
-mouse_filter = 2
-color = Color(0.45, 0.12, 0.2, 1)
+[node name="Trim" type="Line2D" parent="Visual"]
+points = PackedVector2Array(2, -68, 5, -50, 3, -36)
+width = 2.0
+default_color = Color(0.62, 0.64, 0.7, 1)
 
-[node name="Head" type="ColorRect" parent="Visual"]
-offset_left = -9.0
-offset_top = -80.0
-offset_right = 11.0
-offset_bottom = -62.0
-mouse_filter = 2
-color = Color(0.9, 0.78, 0.66, 1)
+[node name="Sash" type="Polygon2D" parent="Visual"]
+color = Color(0.36, 0.05, 0.09, 1)
+polygon = PackedVector2Array(-12, -38, 12, -38, 12, -33, -12, -33)
 
-[node name="Mask" type="ColorRect" parent="Visual"]
-offset_left = 1.0
-offset_top = -75.0
-offset_right = 12.0
-offset_bottom = -69.0
-mouse_filter = 2
-color = Color(0.1, 0.1, 0.14, 1)
+[node name="Ruff" type="Polygon2D" parent="Visual"]
+color = Color(0.78, 0.76, 0.72, 1)
+polygon = PackedVector2Array(-11, -70, 12, -70, 15, -66, 9, -64, 4, -67, -2, -64, -8, -67, -13, -65)
+
+[node name="Head" type="Polygon2D" parent="Visual"]
+color = Color(0.12, 0.1, 0.12, 1)
+polygon = PackedVector2Array(-9, -70, -9, -84, -4, -88, 8, -88, 11, -82, 11, -70)
+
+[node name="Mask" type="Polygon2D" parent="Visual"]
+color = Color(0.88, 0.86, 0.82, 1)
+polygon = PackedVector2Array(1, -86, 12, -85, 13, -76, 8, -71, 2, -73)
+
+[node name="Eye" type="Polygon2D" parent="Visual"]
+color = Color(0.7, 0.8, 1, 1)
+polygon = PackedVector2Array(6, -82, 11, -82, 11, -79, 6, -79)
 
 [node name="Hat" type="Polygon2D" parent="Visual"]
-color = Color(0.15, 0.15, 0.2, 1)
-polygon = PackedVector2Array(-18, -79, 20, -79, 12, -84, 6, -94, -6, -94, -10, -84)
+color = Color(0.07, 0.06, 0.08, 1)
+polygon = PackedVector2Array(-20, -86, 22, -86, 14, -90, 8, -100, -6, -100, -12, -90)
+
+[node name="HatTrim" type="Line2D" parent="Visual"]
+points = PackedVector2Array(-20, -86, 22, -86)
+width = 1.5
+default_color = Color(0.62, 0.64, 0.7, 1)
 
 [node name="Feather" type="Polygon2D" parent="Visual"]
-color = Color(0.85, 0.2, 0.3, 1)
-polygon = PackedVector2Array(-6, -92, -18, -106, -12, -104, -2, -94)
+color = Color(0.06, 0.06, 0.08, 1)
+polygon = PackedVector2Array(-6, -98, -22, -114, -26, -112, -16, -104, -24, -106, -10, -96)
 
 [node name="AimPivot" type="Node2D" parent="."]
 position = Vector2(0, -42)
 
 [node name="WeaponPivot" type="Node2D" parent="AimPivot"]
 
-[node name="Guard" type="Polygon2D" parent="AimPivot/WeaponPivot"]
-color = Color(0.85, 0.7, 0.3, 1)
-polygon = PackedVector2Array(10, -8, 15, -8, 15, 8, 10, 8)
-
 [node name="Grip" type="Polygon2D" parent="AimPivot/WeaponPivot"]
-color = Color(0.3, 0.2, 0.15, 1)
+color = Color(0.1, 0.08, 0.08, 1)
 polygon = PackedVector2Array(0, -2.5, 10, -2.5, 10, 2.5, 0, 2.5)
 
+[node name="Guard" type="Polygon2D" parent="AimPivot/WeaponPivot"]
+color = Color(0.6, 0.62, 0.66, 1)
+polygon = PackedVector2Array(10, -8, 16, -9, 18, -4, 13, 0, 18, 4, 16, 9, 10, 8)
+
 [node name="Blade" type="Polygon2D" parent="AimPivot/WeaponPivot"]
-color = Color(0.85, 0.88, 0.95, 1)
-polygon = PackedVector2Array(15, -2, 112, -1, 120, 0, 112, 1, 15, 2)
+color = Color(0.82, 0.85, 0.92, 1)
+polygon = PackedVector2Array(16, -2, 116, -1, 124, 0, 116, 1, 16, 2)
 
 [node name="CutHitbox" type="Area2D" parent="AimPivot"]
 collision_layer = 0
 collision_mask = 2
 script = ExtResource("2_hitbox")
+arc_half_angle = 45.0
+arc_radius = 124.0
+area_kind = "arc"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AimPivot/CutHitbox"]
 position = Vector2(70, 0)
@@ -121,7 +128,7 @@ collision_mask = 2
 script = ExtResource("2_hitbox")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AimPivot/LungeHitbox"]
-position = Vector2(80, 0)
+position = Vector2(70, 0)
 shape = SubResource("Shape_lunge")
 
 [node name="Hurtbox" type="Area2D" parent="."]

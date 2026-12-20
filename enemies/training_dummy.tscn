@@ -1,8 +1,11 @@
 [gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://enemies/training_dummy.gd" id="1_script"]
+
 [ext_resource type="Script" path="res://combat/hitbox.gd" id="2_hitbox"]
+
 [ext_resource type="Script" path="res://combat/hurtbox.gd" id="3_hurtbox"]
+
 [ext_resource type="Script" path="res://ui/bar.gd" id="4_bar"]
 
 [sub_resource type="RectangleShape2D" id="Shape_feet"]
@@ -26,21 +29,42 @@ polygon = PackedVector2Array(22, 0, 19.05, 3.75, 11, 6.5, 0, 7.5, -11, 6.5, -19.
 
 [node name="Visual" type="Node2D" parent="."]
 
-[node name="Body" type="ColorRect" parent="Visual"]
-offset_left = -20.0
-offset_top = -64.0
-offset_right = 20.0
-offset_bottom = -2.0
-mouse_filter = 2
-color = Color(0.75, 0.6, 0.4, 1)
+[node name="Post" type="Polygon2D" parent="Visual"]
+color = Color(0.22, 0.15, 0.1, 1)
+polygon = PackedVector2Array(-4, 0, 4, 0, 4, -74, -4, -74)
 
-[node name="Eye" type="ColorRect" parent="Visual"]
-offset_left = 4.0
-offset_top = -54.0
-offset_right = 12.0
-offset_bottom = -46.0
-mouse_filter = 2
-color = Color(0.1, 0.1, 0.1, 1)
+[node name="Body" type="Polygon2D" parent="Visual"]
+color = Color(0.42, 0.34, 0.24, 1)
+polygon = PackedVector2Array(-20, -2, -16, -20, -20, -42, -16, -64, 16, -64, 20, -42, 16, -20, 20, -2, 8, -10, 0, -4, -8, -10)
+
+[node name="Rope" type="Line2D" parent="Visual"]
+points = PackedVector2Array(-18, -40, 18, -36)
+width = 3.0
+default_color = Color(0.28, 0.22, 0.14, 1)
+
+[node name="Rope2" type="Line2D" parent="Visual"]
+points = PackedVector2Array(-17, -22, 17, -26)
+width = 3.0
+default_color = Color(0.28, 0.22, 0.14, 1)
+
+[node name="Straw" type="Line2D" parent="Visual"]
+points = PackedVector2Array(-14, -4, -18, 6, -10, -2, -8, 8, -2, -2, 4, 8, 8, -2, 14, 6)
+width = 1.5
+default_color = Color(0.6, 0.5, 0.28, 1)
+
+[node name="Head" type="Polygon2D" parent="Visual"]
+color = Color(0.48, 0.4, 0.28, 1)
+polygon = PackedVector2Array(-12, -62, -14, -76, -8, -84, 8, -84, 14, -76, 12, -62)
+
+[node name="Eye" type="Line2D" parent="Visual"]
+points = PackedVector2Array(2, -78, 8, -72, 5, -75, 2, -72, 8, -78)
+width = 1.5
+default_color = Color(0.12, 0.08, 0.06, 1)
+
+[node name="Stitch" type="Line2D" parent="Visual"]
+points = PackedVector2Array(-6, -68, -3, -66, 0, -68, 3, -66, 6, -68)
+width = 1.5
+default_color = Color(0.12, 0.08, 0.06, 1)
 
 [node name="AimPivot" type="Node2D" parent="."]
 position = Vector2(0, -32)
@@ -48,13 +72,16 @@ position = Vector2(0, -32)
 [node name="WeaponPivot" type="Node2D" parent="AimPivot"]
 
 [node name="Weapon" type="Polygon2D" parent="AimPivot/WeaponPivot"]
-color = Color(0.55, 0.2, 0.2, 1)
-polygon = PackedVector2Array(10, -4, 64, -4, 72, 0, 64, 4, 10, 4)
+color = Color(0.36, 0.26, 0.17, 1)
+polygon = PackedVector2Array(10, -4, 70, -5, 78, -2, 88, 0, 78, 3, 10, 4)
 
 [node name="Hitbox" type="Area2D" parent="AimPivot"]
 collision_layer = 0
 collision_mask = 2
 script = ExtResource("2_hitbox")
+arc_half_angle = 55.0
+arc_radius = 88.0
+area_kind = "arc"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AimPivot/Hitbox"]
 position = Vector2(48, 0)

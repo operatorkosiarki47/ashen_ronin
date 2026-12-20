@@ -30,13 +30,16 @@ var caster: Node = null   # the shaman, for stats
 
 func _ready() -> void:
 	add_to_group("lightning")
+	material = GameFeel.unshaded()   # the warning stays bright in the dark
+	for child in get_children():
+		if child is CanvasItem and child != hitbox:
+			child.use_parent_material = true
 	add_to_group("ground_strike")
 	hitbox.damage = damage
 	hitbox.unblockable = true
 	hitbox.attacker = self   # knockback pushes you away from the circle's center
-	# The hit area is a flat box matching the floor circle: it hits if the
-	# platypus's FEET are (about) inside the circle. (Its hurtbox is 34 wide.)
-	(hitbox.get_node("CollisionShape2D").shape as RectangleShape2D).size = Vector2(radius * 2.0 - 34.0, 24.0)
+	# The hit area IS the drawn circle: it hits if your FEET are inside it.
+	hitbox.ground_radii = Vector2(radius, radius * 0.5)
 	var circle := PackedVector2Array()
 	for i in 25:
 		var a: float = TAU * i / 24.0

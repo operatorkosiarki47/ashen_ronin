@@ -34,6 +34,7 @@ var training_button: Button
 
 
 func _ready() -> void:
+	_add_atmosphere()
 	# Coming back from a fight: make sure nothing is still frozen.
 	get_tree().paused = false
 	Engine.time_scale = 1.0
@@ -70,3 +71,47 @@ static func go_to_menu(tree: SceneTree) -> void:
 	tree.paused = false
 	Engine.time_scale = 1.0
 	tree.change_scene_to_file(MAIN_MENU)
+
+
+## The menu's gloom: a pale moon, embers rising from below, and the same
+## vignette and grain as the arenas.
+func _add_atmosphere() -> void:
+	var size: Vector2 = get_viewport_rect().size
+	var moon := TextureRect.new()
+	moon.texture = FlickerLight.soft_texture()
+	moon.modulate = Color(0.75, 0.78, 0.9, 0.35)
+	moon.position = Vector2(size.x * 0.72, size.y * 0.04)
+	moon.size = Vector2(260, 260)
+	moon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(moon)
+	move_child(moon, 1)
+	var embers := CPUParticles2D.new()
+	embers.position = Vector2(size.x * 0.5, size.y + 10)
+	embers.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	embers.emission_rect_extents = Vector2(size.x * 0.6, 10)
+	embers.amount = 60
+	embers.lifetime = 7.0
+	embers.preprocess = 7.0
+	embers.direction = Vector2(0.1, -1)
+	embers.spread = 20.0
+	embers.gravity = Vector2.ZERO
+	embers.initial_velocity_min = 40.0
+	embers.initial_velocity_max = 90.0
+	embers.scale_amount_min = 1.5
+	embers.scale_amount_max = 3.0
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
+	ramp.colors = PackedColorArray([Color(1, 0.5, 0.15, 0), Color(1, 0.45, 0.12, 0.9), Color(0.7, 0.15, 0.05, 0)])
+	embers.color_ramp = ramp
+	add_child(embers)
+	move_child(embers, 2)
+	var layer := CanvasLayer.new()
+	layer.layer = 4
+	var fx := ColorRect.new()
+	fx.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://effects/post_fx.gdshader")
+	fx.material = mat
+	layer.add_child(fx)
+	add_child(layer)

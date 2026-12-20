@@ -106,7 +106,7 @@ func run() -> void:
 
 	# ---------- 5) Pillars block arrows ----------
 	await reset_fight()
-	var pillar: Node2D = dummy.get_parent().get_node("Pillar2")
+	var pillar: Node2D = dummy.get_parent().find_child("Pillar2", true, false)
 	dummy.position = pillar.position + Vector2(0, -220)
 	player.position = pillar.position + Vector2(0, 220)
 	await wait_until(func(): return arrows().size() > 0)

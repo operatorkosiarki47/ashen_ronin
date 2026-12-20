@@ -138,6 +138,12 @@ var shake_duration: float = 0.0
 func _ready() -> void:
 	health = max_health
 	potions = max_potions
+	# A pale soul-light around the wanderer: you can always see yourself in the dark.
+	var soul := FlickerLight.make(Color(0.65, 0.85, 0.9), 330.0, 0.85, false)
+	soul.name = "SoulLight"
+	soul.position = Vector2(0, -30)
+	add_child(soul)
+	FlickerLight.light_up_glows(self)
 	health_bar.set_ratio(1.0)
 	hitbox.hit_landed.connect(_on_sword_hit_landed)
 

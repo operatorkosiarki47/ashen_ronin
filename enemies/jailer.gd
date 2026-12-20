@@ -73,7 +73,8 @@ func _init() -> void:
 	display_name = "THE HOOK JAILER"
 	short_name = "JAILER"
 	death_hint = "Dodge the hook, then punish him while he reels it in."
-	color_normal = Color(0.38, 0.3, 0.26)
+	color_normal = Color(0.3, 0.24, 0.2)
+	aura_color = Color(1.0, 0.65, 0.35)
 	color_enraged = Color(0.5, 0.2, 0.16)
 	enrage_text_color = Color(1.0, 0.3, 0.2)
 	head_height = 150.0
@@ -239,6 +240,7 @@ func _process_attack(delta: float) -> void:
 				swing_hit_started = true
 				sweep_hitbox.start()
 				spin.scale = Vector2.ONE * (sweep_radius / 100.0)   # the chain flies out wide
+				spin.position = sweep_hitbox.position   # ...down to where it HITS (waist height)
 				GameFeel.shockwave(get_parent(), global_position, Color(0.75, 0.7, 0.65, 0.8), sweep_radius)
 			elif state_time >= 0.12:
 				sweep_hitbox.stop()
@@ -255,7 +257,7 @@ func _process_attack(delta: float) -> void:
 				slam_hitbox.start()
 				Sfx.play("slam")
 				var floor_point: Vector2 = global_position + Vector2.from_angle(aim_pivot.rotation) * 110.0
-				GameFeel.shockwave(get_parent(), floor_point, Color(1.0, 0.75, 0.4, 0.9), 100.0)
+				GameFeel.shockwave(get_parent(), floor_point, Color(1.0, 0.75, 0.4, 0.9), slam_hitbox.ground_radii.x, slam_hitbox.ground_radii.y / slam_hitbox.ground_radii.x)   # exactly the area that hurts
 				if player != null:
 					player.shake(9.0, 0.25)
 			elif swing_hit_started and state_time >= slam_drop + 0.1:
@@ -304,6 +306,7 @@ func _on_hook_landed(target: Node, result: String) -> void:
 
 func _on_state_changed(_new_state: State) -> void:
 	spin.visible = false
+	spin.position = Vector2(0, -150)   # back overhead for the next whirl
 	if _new_state != State.WINDUP:
 		chain.rotation = 0.0
 

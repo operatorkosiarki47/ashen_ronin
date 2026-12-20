@@ -70,7 +70,7 @@ func run() -> void:
 	await reset_fight(home, Vector2(0, 450))
 	dummy.posture = 0.0
 	await wait_until(func(): return dummy.state == 1 and dummy.state_time > 0.5)
-	check("HOOK windup: glowing red (perilous)", dummy.body.color.r > 0.8 and dummy.body.color.g < 0.3)
+	check("HOOK windup: glowing red (perilous)", dummy.body.color.r > 0.7 and dummy.body.color.r > dummy.body.color.g * 3.0)
 	await wait_until(func(): return dummy.time_until_impact() <= 0.07)
 	await tap("deflect")   # can't deflect the hook
 	await wait_until(func(): return dummy.catches > 0, 60)
@@ -98,7 +98,7 @@ func run() -> void:
 	check("...no slam follows: he's left open (state %d)" % dummy.state, not slammed and dummy.state == 3)
 
 	# ---------- 4) Pillars stop the hook ----------
-	var pillar: Node2D = dummy.get_parent().get_node("Pillar2")
+	var pillar: Node2D = dummy.get_parent().find_child("Pillar2", true, false)
 	await reset_fight(pillar.position + Vector2(0, -250), Vector2(0, 450))   # you: 200 px behind the pillar
 	await wait_until(func(): return dummy.state == 2)
 	check("hook thrown at a platypus behind a pillar: stops short (%d px)" % int(dummy.hook_reach), dummy.hook_reach < 260.0)

@@ -83,8 +83,9 @@ func _init() -> void:
 	display_name = "THE WIND ARCHER"
 	short_name = "ARCHER"
 	death_hint = "Deflect his arrows. Corner him when his leap is recharging."
-	color_normal = Color(0.25, 0.5, 0.3)
-	color_enraged = Color(0.55, 0.3, 0.15)
+	color_normal = Color(0.24, 0.29, 0.24)
+	aura_color = Color(0.7, 1.0, 0.7)
+	color_enraged = Color(0.42, 0.2, 0.12)
 	color_stagger = Color(0.55, 0.6, 0.7)
 	color_broken = Color(0.3, 0.35, 0.4)
 	enrage_text_color = Color(1.0, 0.4, 0.2)

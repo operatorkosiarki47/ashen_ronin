@@ -21,6 +21,7 @@ var muted: bool = false
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS   # F11 works even while paused
 	# Create the SFX bus (if the project doesn't have one yet), flowing into Master.
 	if AudioServer.get_bus_index(SFX_BUS) == -1:
 		AudioServer.add_bus()
@@ -75,3 +76,13 @@ func load_settings() -> void:
 	master_volume = config.get_value("audio", "master_volume", master_volume)
 	sfx_volume = config.get_value("audio", "sfx_volume", sfx_volume)
 	muted = config.get_value("audio", "muted", muted)
+
+
+## F11: switch between fullscreen (1920x1080) and a window.
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key and key.pressed and not key.echo and key.keycode == KEY_F11:
+		if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		else:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)

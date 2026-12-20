@@ -71,7 +71,7 @@ func run() -> void:
 	check("...it ran right past you (now %d px below where you stood)" % int(dummy.position.y - (home.y + 300)), dummy.position.y > home.y + 300.0)
 
 	# ---------- 3) Bait it into a PILLAR ----------
-	var pillar: Node2D = dummy.get_parent().get_node("Pillar2")
+	var pillar: Node2D = dummy.get_parent().find_child("Pillar2", true, false)
 	await reset_fight(pillar.position + Vector2(0, -440), Vector2(0, 340))   # you: 100 px in front of the pillar
 	player.last_move_direction = Vector2.RIGHT
 	var hp: float = dummy.health

@@ -78,6 +78,7 @@ var enrage_tremble: float = 2.5
 var death_fall_time: float = 0.6
 var walk_bob_speed: float = 9.0
 var walk_bob_height: float = 4.0
+var aura_color: Color = Color(1.0, 0.8, 0.65)   # the faint light around it
 
 ## The boss's moves are its own enum; the base only stores the number.
 var current_move: int = 0
@@ -91,7 +92,7 @@ var enraged_combos: Array = []   # added to the pool in phase 2
 var counter_combo: Array = []
 
 @onready var visual: Node2D = $Visual
-@onready var body: ColorRect = $Visual/Body
+@onready var body: Polygon2D = $Visual/Body
 @onready var aim_pivot: Node2D = $AimPivot
 @onready var critical_mark: Node2D = $CriticalMark
 
@@ -123,6 +124,12 @@ func _ready() -> void:
 	health = max_health
 	base_color = color_normal
 	critical_mark.visible = false
+	# A faint light around the boss in its own color, so it stands out in the dark.
+	var aura := FlickerLight.make(aura_color, 260.0 + head_height, 0.55, false)
+	aura.name = "Aura"
+	aura.position = Vector2(0, -body_center)
+	add_child(aura)
+	FlickerLight.light_up_glows(self)
 	_setup()
 
 

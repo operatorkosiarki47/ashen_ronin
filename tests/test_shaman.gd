@@ -21,6 +21,7 @@ func enemy_node_name() -> String:
 func prepare_enemy() -> void:
 	dummy.can_move = false
 	use_combo([[ORB, 0.6]])
+	dummy.blink_chance = 0.0   # crowded, he always swats (blinking is tested in test_new_moves)
 
 func prepare_player() -> void:
 	pass

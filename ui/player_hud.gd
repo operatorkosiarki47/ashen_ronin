@@ -6,9 +6,9 @@ extends CanvasLayer
 ##   Empty flask (grey)  = used. The 5 dots fill up with each successful
 ##                         deflect or critical hit; all 5 = refilled.
 
-const PIP_ON := Color(1.0, 0.85, 0.3)
+const PIP_ON := Color(0.85, 0.68, 0.36)
 const PIP_OFF := Color(0.2, 0.2, 0.2, 0.9)
-const LIQUID_FULL := Color(0.3, 1.0, 0.45)
+const LIQUID_FULL := Color(0.8, 0.1, 0.12)   # a vial of blood-red tonic
 const LIQUID_EMPTY := Color(0.3, 0.3, 0.3, 0.6)
 
 @onready var liquid: Polygon2D = $Root/Flask/Liquid

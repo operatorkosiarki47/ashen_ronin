@@ -55,8 +55,9 @@ func _init() -> void:
 	display_name = "THE STORM SHAMAN"
 	short_name = "SHAMAN"
 	death_hint = "Deflect his orbs back at him. Step out of the red circles."
-	color_normal = Color(0.35, 0.3, 0.55)
-	color_enraged = Color(0.2, 0.25, 0.6)
+	color_normal = Color(0.2, 0.18, 0.32)
+	aura_color = Color(0.55, 0.85, 1.0)
+	color_enraged = Color(0.14, 0.2, 0.45)
 	enrage_text_color = Color(0.6, 0.8, 1.0)
 	head_height = 120.0
 	body_center = 50.0

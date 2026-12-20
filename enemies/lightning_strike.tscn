@@ -1,6 +1,7 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://enemies/lightning_strike.gd" id="1_script"]
+
 [ext_resource type="Script" path="res://combat/hitbox.gd" id="2_hitbox"]
 
 [sub_resource type="RectangleShape2D" id="Shape_hit"]
@@ -28,6 +29,9 @@ position = Vector2(0, -30)
 collision_layer = 0
 collision_mask = 2
 script = ExtResource("2_hitbox")
+ground_drop = 30.0
+area_kind = "ground"
+show_trail = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Hitbox"]
 shape = SubResource("Shape_hit")

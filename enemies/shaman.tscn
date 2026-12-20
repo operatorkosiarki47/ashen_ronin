@@ -1,7 +1,9 @@
 [gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://enemies/shaman.gd" id="1_script"]
+
 [ext_resource type="Script" path="res://combat/hitbox.gd" id="2_hitbox"]
+
 [ext_resource type="Script" path="res://combat/hurtbox.gd" id="3_hurtbox"]
 
 [sub_resource type="RectangleShape2D" id="Shape_feet"]
@@ -43,45 +45,55 @@ polygon = PackedVector2Array(24, 0, 20.8, 4, 12, 7, 0, 8, -12, 7, -20.8, 4, -24,
 [node name="Visual" type="Node2D" parent="."]
 position = Vector2(0, -14)
 
-[node name="Robe" type="Polygon2D" parent="Visual"]
-color = Color(0.22, 0.18, 0.38, 1)
-polygon = PackedVector2Array(-14, -70, 14, -70, 26, 0, 10, -6, 0, 2, -10, -6, -26, 0)
+[node name="Tatters" type="Polygon2D" parent="Visual"]
+color = Color(0.1, 0.09, 0.17, 1)
+polygon = PackedVector2Array(-22, -20, -26, 8, -16, 0, -10, 12, -2, 2, 6, 14, 12, 2, 20, 10, 22, -20)
 
-[node name="Body" type="ColorRect" parent="Visual"]
-offset_left = -12.0
-offset_top = -72.0
-offset_right = 12.0
-offset_bottom = -30.0
-mouse_filter = 2
-color = Color(0.35, 0.3, 0.55, 1)
+[node name="Body" type="Polygon2D" parent="Visual"]
+color = Color(0.2, 0.18, 0.32, 1)
+polygon = PackedVector2Array(-22, 0, -20, -40, -16, -70, -10, -84, 12, -84, 16, -70, 20, -40, 22, 0, 12, -4, 4, 2, -4, -4, -12, 2)
 
-[node name="Runes" type="Polygon2D" parent="Visual"]
-color = Color(0.6, 0.8, 1, 1)
+[node name="Fold" type="Polygon2D" parent="Visual"]
+color = Color(0.13, 0.12, 0.22, 1)
+polygon = PackedVector2Array(6, -80, 16, -70, 20, -40, 22, 0, 12, -4, 10, -40)
+
+[node name="GlowRunes" type="Polygon2D" parent="Visual"]
+color = Color(0.45, 0.85, 1, 1)
 polygon = PackedVector2Array(-2, -60, 2, -60, 2, -44, 6, -44, 6, -40, -6, -40, -6, -44, -2, -44)
 
-[node name="Beard" type="Polygon2D" parent="Visual"]
-color = Color(0.85, 0.85, 0.9, 1)
-polygon = PackedVector2Array(-2, -76, 12, -76, 8, -58, 4, -52, 0, -60)
+[node name="Totems" type="Line2D" parent="Visual"]
+points = PackedVector2Array(-16, -56, -12, -50, -6, -54, 0, -48, 6, -54, 12, -50, 16, -56)
+width = 1.5
+default_color = Color(0.7, 0.66, 0.54, 1)
 
-[node name="Face" type="ColorRect" parent="Visual"]
-offset_left = -4.0
-offset_top = -88.0
-offset_right = 12.0
-offset_bottom = -74.0
-mouse_filter = 2
-color = Color(0.7, 0.55, 0.45, 1)
+[node name="Beard" type="Polygon2D" parent="Visual"]
+color = Color(0.55, 0.56, 0.6, 1)
+polygon = PackedVector2Array(-2, -78, 12, -78, 9, -60, 5, -52, 1, -62)
+
+[node name="Face" type="Polygon2D" parent="Visual"]
+color = Color(0.04, 0.04, 0.06, 1)
+polygon = PackedVector2Array(-4, -92, 13, -92, 13, -76, -4, -76)
+
+[node name="Skull" type="Polygon2D" parent="Visual"]
+color = Color(0.74, 0.7, 0.6, 1)
+polygon = PackedVector2Array(-6, -92, 15, -92, 18, -86, 12, -82, 2, -84, -6, -86)
+
+[node name="Antler" type="Line2D" parent="Visual"]
+points = PackedVector2Array(-2, -92, -10, -106, -20, -112, -14, -106, -16, -120)
+width = 2.5
+default_color = Color(0.7, 0.66, 0.54, 1)
+
+[node name="Antler2" type="Line2D" parent="Visual"]
+points = PackedVector2Array(8, -92, 14, -106, 24, -112, 18, -104, 22, -120)
+width = 2.5
+default_color = Color(0.7, 0.66, 0.54, 1)
 
 [node name="Eye" type="ColorRect" parent="Visual"]
 offset_left = 5.0
-offset_top = -84.0
+offset_top = -81.0
 offset_right = 10.0
-offset_bottom = -81.0
-mouse_filter = 2
-color = Color(0.6, 0.9, 1, 1)
-
-[node name="Hood" type="Polygon2D" parent="Visual"]
-color = Color(0.22, 0.18, 0.38, 1)
-polygon = PackedVector2Array(-14, -72, -12, -92, -2, -104, 8, -100, 14, -90, 14, -86, 0, -88, -4, -74)
+offset_bottom = -78.0
+color = Color(0.5, 0.95, 1, 1)
 
 [node name="AimPivot" type="Node2D" parent="."]
 position = Vector2(0, -56)
@@ -90,18 +102,21 @@ position = Vector2(0, -56)
 rotation = -0.9
 
 [node name="Shaft" type="Line2D" parent="AimPivot/Staff"]
-points = PackedVector2Array(-20, 0, 70, 0)
+points = PackedVector2Array(-20, 0, 86, 0)
 width = 4.0
-default_color = Color(0.45, 0.3, 0.18, 1)
+default_color = Color(0.3, 0.24, 0.18, 1)
 
 [node name="Gem" type="Polygon2D" parent="AimPivot/Staff"]
-color = Color(0.55, 0.75, 1, 1)
-polygon = PackedVector2Array(70, -9, 80, 0, 70, 9, 62, 0)
+color = Color(0.45, 0.9, 1, 1)
+polygon = PackedVector2Array(90, -9, 102, 0, 90, 9, 82, 0)
 
 [node name="StaffHitbox" type="Area2D" parent="AimPivot"]
 collision_layer = 0
 collision_mask = 2
 script = ExtResource("2_hitbox")
+arc_half_angle = 50.0
+arc_radius = 102.0
+area_kind = "arc"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AimPivot/StaffHitbox"]
 position = Vector2(55, 0)

@@ -41,6 +41,7 @@ enum Move { CHARGE, GORE, STOMP, THROW }
 
 const COLOR_WINDUP := Color(1.0, 0.5, 0.2)
 const COLOR_PERIL := Color(1.0, 0.1, 0.08)
+const GORE_REACH: float = 18.0   # the horn thrusts this far forward as it tosses
 const WORLD_MASK: int = 1
 const ROCK_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
 
@@ -69,7 +70,8 @@ func _init() -> void:
 	display_name = "THE STONE RHINO"
 	short_name = "RHINO"
 	death_hint = "Dodge its charge in front of a pillar: let it crash."
-	color_normal = Color(0.5, 0.48, 0.45)
+	color_normal = Color(0.42, 0.4, 0.38)
+	aura_color = Color(1.0, 0.6, 0.3)
 	color_enraged = Color(0.6, 0.35, 0.28)
 	color_broken = Color(0.32, 0.3, 0.3)
 	enrage_text_color = Color(1.0, 0.3, 0.2)
@@ -188,7 +190,7 @@ func _process_attack(delta: float) -> void:
 		Move.GORE:
 			var p: float = minf(state_time / gore_time, 1.0)
 			if not deflected_this_swing:
-				horn.position.x = lerpf(-16.0, 26.0, p)
+				horn.position.x = lerpf(-16.0, GORE_REACH, p)
 				horn.rotation = lerpf(0.5, -0.9, p)
 				if p >= 0.3 and not swing_hit_started:
 					swing_hit_started = true
@@ -203,7 +205,7 @@ func _process_attack(delta: float) -> void:
 				swing_hit_started = true
 				stomp_hitbox.start()
 				Sfx.play("slam")
-				GameFeel.shockwave(get_parent(), global_position, Color(0.85, 0.75, 0.6, 0.9), 170.0)
+				GameFeel.shockwave(get_parent(), stomp_hitbox.ground_center(), Color(0.85, 0.75, 0.6, 0.9), stomp_hitbox.ground_radii.x, stomp_hitbox.ground_radii.y / stomp_hitbox.ground_radii.x)   # exactly the area that hurts
 				if player != null:
 					player.shake(8.0, 0.25)
 			elif swing_hit_started and state_time >= stomp_drop + 0.1:

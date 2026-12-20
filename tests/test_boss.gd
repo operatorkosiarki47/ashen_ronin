@@ -115,7 +115,9 @@ func run() -> void:
 	await wait_for_dummy_swing(0.08)
 	await tap("dodge")
 	await wait_for_swing_to_end()
-	check("THRUST dodged: %s, no damage (health %d)" % [str(results), player.health], results == ["dodged"] and player.health == player.max_health)
+	# Dodging sideways either slips THROUGH the blade (invincible: "dodged") or
+	# fully out of its narrow path (it misses: no result). Either way: unhurt.
+	check("THRUST dodged: %s, no damage (health %d)" % [str(results), player.health], (results == ["dodged"] or results.is_empty()) and player.health == player.max_health)
 
 	dummy.can_move = true
 	await reset_fight()
