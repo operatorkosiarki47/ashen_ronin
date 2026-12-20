@@ -11,8 +11,15 @@ extends CanvasLayer
 @onready var phase_label: Label = $Root/Phase
 
 
+var pointer: BossPointer   # the arrow at the screen edge when he's off screen
+
+
 func _ready() -> void:
 	name_label.text = boss.display_name
+	pointer = BossPointer.new()
+	pointer.name = "Pointer"
+	pointer.boss = boss
+	add_child(pointer)
 
 
 func _process(_delta: float) -> void:
