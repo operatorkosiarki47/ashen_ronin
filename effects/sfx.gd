@@ -173,6 +173,34 @@ func _build_sounds() -> void:
 	_tone(b, 0.1, 0.4, 1760.0, 1760.0, 0.8, 8.0)
 	sounds["refill"] = _to_wav(b, 0.5)
 
+	# Magic ORB cast: a wobbly rising hum (two close tones "beat" together).
+	b = _buffer(0.5)
+	_tone(b, 0.0, 0.5, 300.0, 520.0, 0.8, 4.0)
+	_tone(b, 0.0, 0.5, 306.0, 530.0, 0.8, 4.0)
+	_noise(b, 0.0, 0.4, 0.3, 0.1, 3000.0, 5000.0, 1500.0, 2500.0)
+	sounds["orb"] = _to_wav(b, 0.5)
+
+	# THUNDER: a sharp crack, then a low rumble.
+	b = _buffer(0.9)
+	_noise(b, 0.0, 0.08, 1.5, 0.001, 12000.0, 6000.0, 1500.0, 800.0)
+	_noise(b, 0.03, 0.85, 1.0, 0.02, 400.0, 150.0, 30.0, 30.0)
+	_tone(b, 0.0, 0.6, 90.0, 40.0, 0.7, 5.0)
+	sounds["thunder"] = _to_wav(b, 0.9)
+
+	# VANISH: a soft "poof" of smoke, falling in pitch.
+	b = _buffer(0.35)
+	_noise(b, 0.0, 0.35, 1.0, 0.01, 5000.0, 800.0, 600.0, 100.0)
+	_tone(b, 0.0, 0.3, 900.0, 300.0, 0.3, 10.0)
+	sounds["vanish"] = _to_wav(b, 0.5)
+
+	# CHAIN: rattling metal links (many tiny clinks in a row).
+	b = _buffer(0.4)
+	for k in 9:
+		var at: float = k * 0.04 + randf_range(0.0, 0.01)
+		_tone(b, at, 0.08, 2400.0 + k * 90.0, 2300.0, 0.4, 45.0)
+		_noise(b, at, 0.02, 0.5, 0.001, 9000.0, 7000.0, 3000.0, 3000.0)
+	sounds["chain"] = _to_wav(b, 0.55)
+
 
 # ======================= SYNTH TOOLS =======================
 func _buffer(seconds: float) -> PackedFloat32Array:

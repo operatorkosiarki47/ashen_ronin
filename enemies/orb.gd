@@ -1,0 +1,68 @@
+extends "res://enemies/arrow.gd"
+## A STORM ORB: the shaman's magic ball. It's built on top of the arrow
+## (same flying, same wall checks, same deflect rules), with one twist:
+##
+##   DEFLECT it and it doesn't just bounce off: it flies BACK at the shaman,
+##   homing in on him, and hurts HIM (damage + lots of posture).
+##
+## To hit the shaman, the reflected orb's hitbox switches which layer it
+## looks at: from "player hurtbox" (layer 2) to "enemy hurtbox" (layer 3).
+
+const ENEMY_HURTBOX_MASK: int = 4   # layer 3 = bit value 4 (layers count 1, 2, 4, 8...)
+
+@export var reflect_speed_factor: float = 1.8
+@export var reflect_damage: float = 20.0
+@export var reflect_posture: float = 40.0
+
+var reflected: bool = false
+
+
+func _ready() -> void:
+	super()
+	life = 5.0
+	remove_from_group("arrow")
+	add_to_group("orb")
+
+
+func _physics_process(delta: float) -> void:
+	# Reflected orbs home in on the shaman (he can't just sidestep).
+	if reflected and flying and is_instance_valid(shooter) and shooter.health > 0.0:
+		var target: Vector2 = shooter.aim_pivot.global_position
+		var wanted: Vector2 = (target - global_position).normalized() * velocity.length()
+		velocity = velocity.lerp(wanted, minf(8.0 * delta, 1.0))
+	super(delta)
+	visual.scale = Vector2.ONE * (1.0 + 0.12 * sin(life * 20.0))  # crackling
+
+
+func _on_hit_landed(target: Node, result: String) -> void:
+	match result:
+		"deflected":
+			_reflect(target)
+		"hit":
+			GameFeel.spark(get_parent(), global_position, Color(0.6, 0.8, 1.0), 30.0)
+			if reflected:
+				Sfx.play("thunder", -8.0)
+				GameFeel.floating_text(get_parent(), global_position + Vector2(0, -40), "REFLECTED!", Color(1.0, 0.9, 0.4), 20)
+			queue_free()
+
+
+func _reflect(by: Node) -> void:
+	reflected = true
+	life = 3.0
+	hitbox.collision_mask = ENEMY_HURTBOX_MASK
+	hitbox.attacker = by          # it's the PLAYER's attack now
+	hitbox.damage = reflect_damage
+	hitbox.posture_damage = reflect_posture
+	hitbox.start()                # (forgets who it already hit)
+	var back: Vector2 = Vector2.DOWN
+	if is_instance_valid(shooter):
+		back = (shooter.aim_pivot.global_position - global_position).normalized()
+	velocity = back * velocity.length() * reflect_speed_factor
+	visual.modulate = Color(2.2, 1.8, 0.6)  # glowing gold: it's YOURS now
+	if is_instance_valid(shooter) and shooter.has_method("on_orb_reflected"):
+		shooter.on_orb_reflected(self)
+
+
+## Bouncing doesn't apply to orbs; they're reflected instead.
+func _bounce() -> void:
+	pass

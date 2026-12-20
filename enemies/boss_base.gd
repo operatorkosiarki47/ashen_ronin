@@ -99,6 +99,7 @@ var combo: Array = []
 var last_combo: Array = []
 var combo_index: int = 0
 var current_windup: float = 0.5
+var stagger_length: float = 0.7   # how long the current stagger lasts (some are longer, like a crash)
 
 var strafe_direction: float = 1.0
 var walk_cycle: float = 0.0
@@ -143,7 +144,7 @@ func _physics_process(delta: float) -> void:
 			if state_time >= recover_time:
 				_change_state(State.IDLE)
 		State.STAGGER:
-			if state_time >= stagger_time:
+			if state_time >= stagger_length:
 				_change_state(State.IDLE)
 		State.BROKEN:
 			visual.rotation = sin(state_time * broken_wobble_speed) * broken_wobble
@@ -219,6 +220,7 @@ func _change_state(new_state: State) -> void:
 	match new_state:
 		State.STAGGER:
 			body.color = color_stagger
+			stagger_length = stagger_time
 		State.BROKEN, State.EXECUTED:
 			body.color = color_broken
 			visual.scale.y = broken_squash

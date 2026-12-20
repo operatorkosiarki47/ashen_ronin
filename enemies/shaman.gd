@@ -1,0 +1,234 @@
+extends BossBase
+## THE STORM SHAMAN: a floating mystic who fights with lightning.
+##
+## ORBS: slow balls of storm. DEFLECT one and it flies BACK at him, homing,
+##   and hurts HIM: damage and a big chunk of posture. Reflecting his own
+##   magic is the way to break his stance!
+## LIGHTNING: a red circle appears under your feet and fills up... then a
+##   bolt crashes down. UNBLOCKABLE: step out of the circle, or dodge.
+## STORM: four circles at once around you. Find the gap!
+## STAFF: get too close and he swats you with his staff. Deflect it.
+##
+## He drifts away from you, but slowly: chase him and he's vulnerable.
+## Phase 2: faster casting, and a chain of lightning that follows you.
+enum Move { ORB, TWIN, LIGHTNING, STORM, STAFF }
+
+const ORB_SCENE: PackedScene = preload("res://enemies/orb.tscn")
+const STRIKE_SCENE: PackedScene = preload("res://enemies/lightning_strike.tscn")
+
+@export_group("Magic")
+@export var cast_range: float = 800.0
+@export var staff_range: float = 140.0
+@export var orb_speed: float = 380.0
+@export var orb_damage: float = 20.0
+@export var strike_delay: float = 0.9
+@export var strike_damage: float = 24.0
+@export var cast_time: float = 0.3          # after a cast, before the next windup
+@export var staff_time: float = 0.18
+@export var staff_damage: float = 16.0
+@export var staff_deflect_posture: float = 14.0
+@export var orb_deflect_posture: float = 6.0  # a little posture just for deflecting (the real damage is the reflection)
+
+const COLOR_CAST := Color(0.5, 0.7, 1.0)
+const COLOR_STORM := Color(1.0, 0.4, 0.35)
+const HOVER_HEIGHT: float = 14.0
+
+@onready var staff: Node2D = $AimPivot/Staff
+@onready var staff_gem: Polygon2D = $AimPivot/Staff/Gem
+@onready var staff_hitbox: Hitbox = $AimPivot/StaffHitbox
+
+var staff_combo: Array = [[Move.STAFF, 0.45]]
+var live_orbs: Array = []
+var live_strikes: Array = []
+var orbs_cast: int = 0
+var orbs_reflected: int = 0
+var hover_time: float = 0.0
+
+
+func _init() -> void:
+	display_name = "THE STORM SHAMAN"
+	short_name = "SHAMAN"
+	death_hint = "Deflect his orbs back at him. Step out of the red circles."
+	color_normal = Color(0.35, 0.3, 0.55)
+	color_enraged = Color(0.2, 0.25, 0.6)
+	enrage_text_color = Color(0.6, 0.8, 1.0)
+	head_height = 120.0
+	body_center = 50.0
+	spark_size = 52.0
+	broken_squash = 0.9
+	walk_bob_height = 0.0   # he floats, no footsteps
+	combos = [
+		[[Move.ORB, 0.7]],                          # "Orb"
+		[[Move.TWIN, 0.75]],                        # "Twin orbs"
+		[[Move.LIGHTNING, 0.5]],                    # "Strike"
+		[[Move.LIGHTNING, 0.45], [Move.ORB, 0.55]], # "Strike and orb"
+		[[Move.STORM, 0.8]],                        # "Storm"
+		[[Move.ORB, 0.6], [Move.ORB, 0.5]],         # "Double orb"
+	]
+	enraged_combos = [
+		[[Move.LIGHTNING, 0.3], [Move.LIGHTNING, 0.3], [Move.LIGHTNING, 0.3], [Move.ORB, 0.4]],  # "Chain lightning"
+	]
+
+
+func _setup() -> void:
+	staff_hitbox.damage = staff_damage
+	staff_hitbox.hit_landed.connect(_on_staff_landed)
+	hitboxes = [staff_hitbox]
+
+
+func _tick(delta: float) -> void:
+	live_orbs = live_orbs.filter(func(o): return is_instance_valid(o))
+	live_strikes = live_strikes.filter(func(s): return is_instance_valid(s))
+	# Floating: a slow bob up and down (unless he's knocked out).
+	if state != State.BROKEN and state != State.EXECUTED and state != State.DEAD:
+		hover_time += delta
+		visual.position.y = -HOVER_HEIGHT - sin(hover_time * 2.5) * 5.0
+	staff_gem.modulate = Color.WHITE.lerp(Color(1.6, 1.8, 2.5), 0.5 + 0.5 * sin(hover_time * 5.0))
+
+
+func _animate(delta: float) -> void:
+	var t: float = 1.0 - exp(-10.0 * delta)
+	match state:
+		State.IDLE, State.RECOVER:
+			staff.rotation = lerpf(staff.rotation, -0.9, t)   # staff held upright
+		State.STAGGER, State.BROKEN:
+			staff.rotation = lerpf(staff.rotation, 1.8, t)
+
+
+func _decide() -> void:
+	if not _player_alive():
+		return
+	var wait: float = idle_time * (0.6 if enraged else 1.0)
+	if state_time < wait:
+		return
+	var d: float = global_position.distance_to(player.global_position)
+	if d < staff_range:
+		_start_combo(staff_combo)
+	elif d <= cast_range:
+		_start_combo(_pick_combo())
+
+
+# ================= CASTING =================
+func _process_windup(delta: float) -> void:
+	var p: float = minf(state_time / current_windup, 1.0)
+	var t: float = 1.0 - exp(-14.0 * delta)
+	if current_move == Move.STAFF:
+		staff.rotation = lerpf(staff.rotation, -2.2, t)   # raised to swat
+	else:
+		staff.rotation = lerpf(staff.rotation, -1.5, t)   # raised to the sky
+		if current_windup - state_time > 0.15:
+			_face_player()
+	var glow: Color = COLOR_STORM if current_move in [Move.LIGHTNING, Move.STORM] else COLOR_CAST
+	body.color = base_color.lerp(glow, p)
+	if state_time >= current_windup:
+		_change_state(State.ATTACK)
+		_cast()
+
+
+func _cast() -> void:
+	var aim: Vector2 = Vector2.from_angle(aim_pivot.rotation)
+	match current_move:
+		Move.ORB:
+			_shoot_orb(aim)
+		Move.TWIN:
+			_shoot_orb(aim.rotated(0.18))
+			_shoot_orb(aim.rotated(-0.18))
+		Move.LIGHTNING:
+			_strike_at(player.global_position)
+		Move.STORM:
+			# The center, plus three around it: there are gaps between them.
+			var spin: float = randf() * TAU
+			_strike_at(player.global_position)
+			for k in 3:
+				_strike_at(player.global_position + Vector2.from_angle(spin + k * TAU / 3.0) * Vector2(150.0, 90.0))
+		Move.STAFF:
+			staff_hitbox.start()
+			Sfx.play("enemy_swing")
+
+
+func _shoot_orb(direction: Vector2) -> void:
+	var orb = ORB_SCENE.instantiate()
+	get_parent().add_child(orb)
+	orb.launch(aim_pivot.global_position + direction * 30.0, direction, orb_speed, orb_damage, self)
+	live_orbs.append(orb)
+	orbs_cast += 1
+	Sfx.play("orb", -2.0)
+
+
+func _strike_at(where: Vector2) -> void:
+	var strike = STRIKE_SCENE.instantiate()
+	strike.delay = strike_delay
+	strike.damage = strike_damage
+	strike.caster = self
+	get_parent().add_child(strike)
+	strike.global_position = where
+	live_strikes.append(strike)
+
+
+func _process_attack(delta: float) -> void:
+	if current_move == Move.STAFF:
+		var p: float = minf(state_time / staff_time, 1.0)
+		staff.rotation = lerpf(-2.2, 1.2, p)
+		if state_time >= staff_time:
+			_next_hit()
+	else:
+		staff.rotation = lerpf(staff.rotation, -0.6, 1.0 - exp(-10.0 * delta))
+		if state_time >= cast_time:
+			_next_hit()
+
+
+func _move(delta: float) -> void:
+	var desired: Vector2 = Vector2.ZERO
+	if can_move and _player_alive() and state == State.IDLE:
+		var speed: float = move_speed * (1.2 if enraged else 1.0)
+		desired = _idle_footwork(speed, speed, strafe_speed)
+	velocity = velocity.move_toward(desired, acceleration * delta)
+	move_and_slide()
+
+
+# ================= REFLECTIONS =================
+## An orb tells us the player deflected it (it's coming back now!).
+func on_orb_reflected(_orb: Node) -> void:
+	orbs_reflected += 1
+	_add_posture(orb_deflect_posture)
+
+
+func _on_staff_landed(_target: Node, result: String) -> void:
+	if result != "deflected":
+		return
+	staff_hitbox.stop()
+	if can_move:
+		velocity = -Vector2.from_angle(aim_pivot.rotation) * 180.0
+	_add_posture(staff_deflect_posture)
+	if state == State.ATTACK and is_last_hit():
+		_change_state(State.STAGGER)
+
+
+func _on_enrage() -> void:
+	Sfx.play("thunder", 2.0, 0.0)
+	_strike_at(global_position + Vector2(-180, 60))
+	_strike_at(global_position + Vector2(180, 60))
+
+
+## Seconds until the next orb or bolt reaches the player.
+func time_until_impact() -> float:
+	if player == null:
+		return INF
+	var chest: Vector2 = player.global_position + Vector2(0, -30)
+	var best: float = INF
+	for orb in live_orbs:
+		if is_instance_valid(orb) and not orb.reflected:
+			best = minf(best, orb.time_to_reach(chest))
+	for strike in live_strikes:
+		if is_instance_valid(strike):
+			best = minf(best, strike.time_until_strike())
+	if state == State.WINDUP:
+		var left: float = current_windup - state_time
+		match current_move:
+			Move.ORB, Move.TWIN:
+				best = minf(best, left + maxf(aim_pivot.global_position.distance_to(chest) - 58.0, 0.0) / orb_speed)
+			Move.LIGHTNING, Move.STORM:
+				best = minf(best, left + strike_delay)
+			Move.STAFF:
+				best = minf(best, left)   # the staff hurts from the start of the swing
+	return best

@@ -1,0 +1,252 @@
+extends BossBase
+## THE MIRROR DUELIST: a fencer who plays YOUR game. He deflects too.
+##
+## HIS GUARD: between attacks he stands "en garde" (his blade glows blue).
+##   Swing at him then and he PARRIES you: your sword is knocked aside,
+##   you stagger back... and he answers at once with a RIPOSTE (fast thrust).
+##   So don't mash attack! Hit him when his guard is DOWN:
+##     - right after a combo (he catches his breath, blade lowered)
+##     - while he's staggered, or winding up
+##
+## HIS MOVES:
+##   CUT    - a quick sweep.                              Deflect it!
+##   LUNGE  - a short dash behind the point of his blade.  Deflect it!
+##   FEINT  - looks exactly like a cut... then stops.     DON'T deflect early!
+##   RIPOSTE- his answer when he parries you.             Deflect it!
+##
+## Phase 2: faster, and a long "Flurry" full of feints.
+enum Move { CUT, LUNGE, FEINT, RIPOSTE }
+
+@export_group("Duelist attacks")
+@export var attack_range: float = 190.0
+@export var cut_time: float = 0.14
+@export var cut_damage: float = 18.0
+@export var lunge_time: float = 0.18
+@export var lunge_speed: float = 650.0
+@export var lunge_damage: float = 22.0
+@export var riposte_damage: float = 26.0
+@export var riposte_windup: float = 0.45   # time to react after he parries you
+@export var feint_time: float = 0.22
+@export var cut_deflect_posture: float = 14.0
+@export var lunge_deflect_posture: float = 18.0
+
+const COLOR_GUARD := Color(0.55, 0.75, 1.0)
+const COLOR_WINDUP := Color(1.0, 0.5, 0.2)
+const PULL_ANGLE: float = 1.6
+const END_ANGLE: float = 1.3
+const HIT_ARC: float = 0.5
+
+@onready var weapon_pivot: Node2D = $AimPivot/WeaponPivot
+@onready var blade: Polygon2D = $AimPivot/WeaponPivot/Blade
+@onready var cut_hitbox: Hitbox = $AimPivot/CutHitbox
+@onready var lunge_hitbox: Hitbox = $AimPivot/LungeHitbox
+
+var riposte_combo: Array = [[Move.RIPOSTE, 0.45]]
+var swing_side: float = 1.0
+var swing_hit_started: bool = false
+var deflected_this_swing: bool = false
+var parries: int = 0   # how many times he parried you (for tests and stats)
+
+
+func _init() -> void:
+	display_name = "THE MIRROR DUELIST"
+	short_name = "DUELIST"
+	death_hint = "Don't swing into his guard. Strike right after his combos."
+	color_normal = Color(0.85, 0.85, 0.9)
+	color_enraged = Color(0.75, 0.55, 0.85)
+	enrage_text_color = Color(0.8, 0.5, 1.0)
+	head_height = 110.0
+	body_center = 40.0
+	spark_size = 50.0
+	broken_squash = 0.86
+	walk_bob_speed = 12.0
+	walk_bob_height = 3.0
+	combos = [
+		[[Move.LUNGE, 0.55], [Move.CUT, 0.25]],                      # "Thrust and cut"
+		[[Move.FEINT, 0.5], [Move.CUT, 0.3]],                        # "Feint": fake... then the real cut
+		[[Move.CUT, 0.5], [Move.CUT, 0.22], [Move.CUT, 0.22]],       # "Triple cut"
+		[[Move.FEINT, 0.45], [Move.FEINT, 0.3], [Move.LUNGE, 0.35]], # "Double feint"
+	]
+	enraged_combos = [
+		[[Move.CUT, 0.4], [Move.FEINT, 0.25], [Move.CUT, 0.2], [Move.CUT, 0.2], [Move.LUNGE, 0.3]],  # "Flurry"
+	]
+
+
+func _setup() -> void:
+	cut_hitbox.damage = cut_damage
+	lunge_hitbox.damage = lunge_damage
+	hitboxes = [cut_hitbox, lunge_hitbox]
+	for hb in hitboxes:
+		hb.hit_landed.connect(_on_hit_landed)
+	riposte_combo = [[Move.RIPOSTE, riposte_windup]]
+
+
+## Is he "en garde" right now (= will he parry your swing)?
+func is_guarding() -> bool:
+	return state == State.IDLE
+
+
+func _animate(delta: float) -> void:
+	match state:
+		State.IDLE:
+			_ease_weapon(-0.35, 0.0, delta)   # blade raised, pointing at you
+			blade.modulate = Color.WHITE.lerp(Color(1.4, 1.8, 2.6), 0.5 + 0.5 * sin(state_time * 6.0))
+		State.RECOVER:
+			_ease_weapon(1.4, -6.0, delta, 6.0)  # blade lowered: guard DOWN
+		State.STAGGER, State.BROKEN:
+			_ease_weapon(2.4, -8.0, delta)
+		State.ENRAGE:
+			_ease_weapon(-1.2, 0.0, delta)  # salute
+
+
+func _decide() -> void:
+	var wait: float = idle_time * (0.6 if enraged else 1.0)
+	if state_time >= wait and _player_alive():
+		if global_position.distance_to(player.global_position) <= attack_range:
+			_start_combo(_pick_combo())
+
+
+# ================= HIS GUARD: parrying YOU =================
+func receive_hit(attack: Hitbox) -> String:
+	if is_guarding() and state != State.DEAD:
+		_parry(attack)
+		return "deflected"   # the player's sword gets knocked aside
+	return super(attack)
+
+
+func _parry(attack: Hitbox) -> void:
+	parries += 1
+	Sfx.play("deflect", 2.0)
+	var toward: Vector2 = (attack.attacker.global_position - global_position).normalized()
+	GameFeel.spark(get_parent(), aim_pivot.global_position + toward * 40.0, COLOR_GUARD, 40.0)
+	_face_player()
+	weapon_pivot.rotation = -1.6  # flick
+	_start_combo(riposte_combo)
+
+
+# ================= WINDUP =================
+func _process_windup(delta: float) -> void:
+	var p: float = minf(state_time / current_windup, 1.0)
+	var eased: float = 1.0 - (1.0 - p) * (1.0 - p)
+	match current_move:
+		Move.CUT, Move.FEINT:
+			# A feint looks EXACTLY like a cut. That's the point.
+			_ease_weapon(lerpf(0.0, -swing_side * PULL_ANGLE, eased), 0.0, delta, 20.0)
+		Move.LUNGE, Move.RIPOSTE:
+			if current_windup - state_time > 0.2:
+				_face_player()
+			_ease_weapon(0.0, -26.0 * eased, delta, 20.0)
+	body.color = base_color.lerp(COLOR_WINDUP, p)
+	if state_time >= current_windup:
+		_change_state(State.ATTACK)
+		swing_hit_started = false
+		deflected_this_swing = false
+		if current_move != Move.FEINT:
+			Sfx.play("thrust" if current_move in [Move.LUNGE, Move.RIPOSTE] else "enemy_swing")
+
+
+# ================= ATTACK =================
+func _process_attack(delta: float) -> void:
+	var duration: float = cut_time
+	match current_move:
+		Move.CUT:
+			if deflected_this_swing:
+				_ease_weapon(-swing_side * PULL_ANGLE * 0.7, 0.0, delta, 15.0)
+			else:
+				var p: float = state_time / cut_time
+				weapon_pivot.rotation = lerpf(-swing_side * PULL_ANGLE, swing_side * END_ANGLE, p)
+				var crossing: bool = absf(weapon_pivot.rotation) <= HIT_ARC
+				if crossing and not swing_hit_started:
+					swing_hit_started = true
+					cut_hitbox.start()
+				elif not crossing and swing_hit_started:
+					cut_hitbox.stop()
+		Move.FEINT:
+			# A tiny twitch toward the swing... then he pulls it back. No hitbox!
+			duration = feint_time
+			var p: float = state_time / feint_time
+			weapon_pivot.rotation = -swing_side * PULL_ANGLE * (1.0 - 0.25 * sin(p * PI))
+		Move.LUNGE, Move.RIPOSTE:
+			duration = lunge_time + 0.12
+			_ease_weapon(0.0, 22.0, delta, 30.0)
+			if not swing_hit_started:
+				swing_hit_started = true
+				lunge_hitbox.damage = riposte_damage if current_move == Move.RIPOSTE else lunge_damage
+				lunge_hitbox.start()
+			elif state_time >= lunge_time:
+				lunge_hitbox.stop()
+	if state_time >= duration:
+		if current_move == Move.CUT and not deflected_this_swing:
+			swing_side = -swing_side
+		_next_hit()
+
+
+func _move(delta: float) -> void:
+	var desired: Vector2 = Vector2.ZERO
+	var instant: bool = false
+	if can_move and _player_alive():
+		var aim: Vector2 = Vector2.from_angle(aim_pivot.rotation)
+		var speed: float = move_speed * (1.2 if enraged else 1.0)
+		match state:
+			State.IDLE:
+				desired = _idle_footwork(speed, speed * 0.8, strafe_speed)  # circles you like a fencer
+			State.ATTACK:
+				if current_move in [Move.LUNGE, Move.RIPOSTE] and state_time < lunge_time and not deflected_this_swing:
+					desired = aim * lunge_speed
+					instant = true
+				elif current_move == Move.CUT and not deflected_this_swing:
+					desired = aim * 120.0
+	if instant:
+		velocity = desired
+	else:
+		velocity = velocity.move_toward(desired, acceleration * delta)
+	move_and_slide()
+	_walk_bob(delta)
+
+
+# ================= HOOKS =================
+func _on_combo_start() -> void:
+	swing_side = 1.0
+
+
+func _on_state_changed(_new_state: State) -> void:
+	blade.modulate = Color.WHITE
+
+
+func _on_enrage() -> void:
+	Sfx.play("deflect", 0.0, 0.0)
+
+
+func time_until_impact() -> float:
+	var offset: float = 0.0
+	match current_move:
+		Move.CUT:
+			offset = cut_time * (PULL_ANGLE - HIT_ARC) / (PULL_ANGLE + END_ANGLE)
+		Move.FEINT:
+			return INF  # never lands!
+	match state:
+		State.WINDUP:
+			return current_windup - state_time + offset
+		State.ATTACK:
+			return offset - state_time
+	return INF
+
+
+func _on_hit_landed(_target: Node, result: String) -> void:
+	if result != "deflected":
+		return
+	deflected_this_swing = true
+	cut_hitbox.stop()
+	lunge_hitbox.stop()
+	if can_move:
+		velocity = -Vector2.from_angle(aim_pivot.rotation) * 160.0
+	var was_last_hit: bool = is_last_hit()
+	_add_posture(cut_deflect_posture if current_move == Move.CUT else lunge_deflect_posture)
+	if state == State.ATTACK and was_last_hit:
+		_change_state(State.STAGGER)
+
+
+func _ease_weapon(rot: float, offset: float, delta: float, speed: float = 12.0) -> void:
+	var t: float = 1.0 - exp(-speed * delta)
+	weapon_pivot.rotation = lerpf(weapon_pivot.rotation, rot, t)
+	weapon_pivot.position.x = lerpf(weapon_pivot.position.x, offset, t)

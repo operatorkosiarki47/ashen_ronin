@@ -60,45 +60,35 @@ text = "Choose your opponent"
 horizontal_alignment = 1
 
 [node name="Spacer" type="Control" parent="Center/Box"]
-custom_minimum_size = Vector2(0, 12)
+custom_minimum_size = Vector2(0, 4)
 layout_mode = 2
 
 [node name="Buttons" type="VBoxContainer" parent="Center/Box"]
-custom_minimum_size = Vector2(360, 0)
+custom_minimum_size = Vector2(620, 0)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/separation = 10
 
-[node name="WardenButton" type="Button" parent="Center/Box/Buttons"]
-custom_minimum_size = Vector2(0, 62)
+[node name="Fights" type="GridContainer" parent="Center/Box/Buttons"]
 layout_mode = 2
-text = "THE IRON WARDEN
-slow, heavy, relentless"
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 8
+columns = 2
 
-[node name="ArcherButton" type="Button" parent="Center/Box/Buttons"]
-custom_minimum_size = Vector2(0, 62)
+[node name="Row" type="HBoxContainer" parent="Center/Box/Buttons"]
 layout_mode = 2
-text = "THE WIND ARCHER
-agile, keeps his distance"
+theme_override_constants/separation = 12
 
-[node name="TrainingButton" type="Button" parent="Center/Box/Buttons"]
-custom_minimum_size = Vector2(0, 62)
-layout_mode = 2
-text = "TRAINING GROUNDS
-practice on the dummy"
-
-[node name="Gap" type="Control" parent="Center/Box/Buttons"]
-custom_minimum_size = Vector2(0, 8)
-layout_mode = 2
-
-[node name="SettingsButton" type="Button" parent="Center/Box/Buttons"]
+[node name="SettingsButton" type="Button" parent="Center/Box/Buttons/Row"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Settings"
 
-[node name="QuitButton" type="Button" parent="Center/Box/Buttons"]
+[node name="QuitButton" type="Button" parent="Center/Box/Buttons/Row"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Quit"
 
 [node name="SettingsPanel" parent="Center/Box" instance=ExtResource("2_settings")]

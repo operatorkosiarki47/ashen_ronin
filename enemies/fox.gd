@@ -1,0 +1,291 @@
+extends BossBase
+## THE VEILED FOX: an assassin with twin daggers who fights from the shadows.
+##
+## VANISH: a puff of smoke and he's GONE (untouchable). A moment later he
+##   reappears BEHIND you (opposite to where you're looking) with another
+##   puff, and stabs. TURN AROUND (move the mouse onto him) and deflect,
+##   or dodge away. Deflecting only works toward where you aim!
+## SLASH: quick dagger cuts, often several in a fast flurry. Deflect them.
+## KNIVES: three throwing knives in a fan. Deflect or dodge them.
+##
+## Fragile, but slippery: he circles you quickly.
+## Phase 2: "Shadow dance", vanish, stab, vanish, stab, vanish, stab.
+enum Move { SLASH, VANISH, KNIVES }
+
+const KNIFE_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
+
+@export_group("Fox attacks")
+@export var attack_range: float = 170.0
+@export var throw_range: float = 650.0
+@export var slash_time: float = 0.12
+@export var slash_damage: float = 14.0
+@export var vanish_time: float = 0.55        # invisible this long
+@export var appear_distance: float = 115.0   # reappears this far behind you
+@export var knife_speed: float = 700.0
+@export var knife_damage: float = 10.0
+@export var throw_time: float = 0.25
+@export var ambush_chance: float = 0.5        # far away: chance to vanish instead of throwing knives
+@export var slash_deflect_posture: float = 13.0
+@export var knife_deflect_posture: float = 7.0
+
+const COLOR_WINDUP := Color(1.0, 0.5, 0.2)
+const PULL_ANGLE: float = 1.4
+const END_ANGLE: float = 1.2
+const HIT_ARC: float = 0.5
+
+@onready var weapon_pivot: Node2D = $AimPivot/WeaponPivot
+@onready var slash_hitbox: Hitbox = $AimPivot/SlashHitbox
+@onready var shadow: Node2D = $Shadow
+
+var throw_combo: Array = [[Move.KNIVES, 0.55]]
+var ambush_combo: Array = [[Move.VANISH, 0.4], [Move.SLASH, 0.4]]
+var swing_side: float = 1.0
+var swing_hit_started: bool = false
+var deflected_this_swing: bool = false
+var vanished: bool = false   # invisible and untouchable
+var vanishes: int = 0
+var live_knives: Array = []
+
+
+func _init() -> void:
+	display_name = "THE VEILED FOX"
+	short_name = "FOX"
+	death_hint = "When he vanishes, he comes from BEHIND. Turn and deflect."
+	color_normal = Color(0.2, 0.22, 0.28)
+	color_enraged = Color(0.35, 0.12, 0.18)
+	color_stagger = Color(0.45, 0.45, 0.6)
+	enrage_text_color = Color(1.0, 0.35, 0.4)
+	head_height = 105.0
+	body_center = 36.0
+	spark_size = 46.0
+	broken_squash = 0.85
+	broken_wobble_speed = 10.0
+	broken_wobble = 0.09
+	death_fall_time = 0.45
+	walk_bob_speed = 16.0
+	walk_bob_height = 3.0
+	combos = [
+		[[Move.SLASH, 0.5], [Move.SLASH, 0.2], [Move.SLASH, 0.2], [Move.SLASH, 0.2]],  # "Flurry"
+		[[Move.VANISH, 0.4], [Move.SLASH, 0.4]],                                        # "Ambush"
+		[[Move.KNIVES, 0.5], [Move.VANISH, 0.3], [Move.SLASH, 0.4]],                    # "Knives, then gone"
+		[[Move.SLASH, 0.45], [Move.SLASH, 0.25], [Move.VANISH, 0.3], [Move.SLASH, 0.38]],
+	]
+	enraged_combos = [
+		[[Move.VANISH, 0.3], [Move.SLASH, 0.36], [Move.VANISH, 0.25], [Move.SLASH, 0.34], [Move.VANISH, 0.25], [Move.SLASH, 0.32]],  # "Shadow dance"
+	]
+
+
+func _setup() -> void:
+	slash_hitbox.damage = slash_damage
+	slash_hitbox.hit_landed.connect(_on_hit_landed)
+	hitboxes = [slash_hitbox]
+
+
+func _tick(_delta: float) -> void:
+	live_knives = live_knives.filter(func(k): return is_instance_valid(k))
+
+
+func _animate(delta: float) -> void:
+	var t: float = 1.0 - exp(-12.0 * delta)
+	match state:
+		State.IDLE, State.RECOVER:
+			weapon_pivot.rotation = lerpf(weapon_pivot.rotation, 0.6, t)   # daggers held low
+		State.STAGGER, State.BROKEN:
+			weapon_pivot.rotation = lerpf(weapon_pivot.rotation, 2.4, t)
+
+
+func _decide() -> void:
+	var wait: float = idle_time * (0.6 if enraged else 1.0)
+	if state_time < wait or not _player_alive():
+		return
+	var d: float = global_position.distance_to(player.global_position)
+	if d <= attack_range:
+		_start_combo(_pick_combo())
+	elif d <= throw_range:
+		# Far away: throw knives, or vanish and come from behind.
+		_start_combo(ambush_combo if randf() < ambush_chance else throw_combo)
+
+
+# ================= WINDUP =================
+func _process_windup(_delta: float) -> void:
+	var p: float = minf(state_time / current_windup, 1.0)
+	var eased: float = 1.0 - (1.0 - p) * (1.0 - p)
+	match current_move:
+		Move.SLASH:
+			weapon_pivot.rotation = lerpf(0.6, -swing_side * PULL_ANGLE, eased)
+			body.color = base_color.lerp(COLOR_WINDUP, p)
+		Move.VANISH:
+			# Crouches, wrapping himself in his cloak... and fades.
+			visual.scale.y = lerpf(1.0, 0.85, p)
+			visual.modulate.a = lerpf(1.0, 0.4, p)
+		Move.KNIVES:
+			if current_windup - state_time > 0.15:
+				_face_player()
+			weapon_pivot.rotation = lerpf(0.6, -2.4, eased)  # arm cocked back
+			body.color = base_color.lerp(COLOR_WINDUP, p)
+	if state_time >= current_windup:
+		_change_state(State.ATTACK)
+		swing_hit_started = false
+		deflected_this_swing = false
+		match current_move:
+			Move.SLASH:
+				Sfx.play("enemy_swing", 0.0, 0.15)
+			Move.VANISH:
+				_vanish()
+			Move.KNIVES:
+				_throw()
+
+
+# ================= ATTACK =================
+func _process_attack(_delta: float) -> void:
+	match current_move:
+		Move.SLASH:
+			if not deflected_this_swing:
+				var p: float = state_time / slash_time
+				weapon_pivot.rotation = lerpf(-swing_side * PULL_ANGLE, swing_side * END_ANGLE, p)
+				var crossing: bool = absf(weapon_pivot.rotation) <= HIT_ARC
+				if crossing and not swing_hit_started:
+					swing_hit_started = true
+					slash_hitbox.start()
+				elif not crossing and swing_hit_started:
+					slash_hitbox.stop()
+			if state_time >= slash_time:
+				if not deflected_this_swing:
+					swing_side = -swing_side
+				_next_hit()
+		Move.VANISH:
+			if state_time >= vanish_time:
+				_reappear()
+				_next_hit()
+		Move.KNIVES:
+			if state_time >= throw_time:
+				_next_hit()
+
+
+func _vanish() -> void:
+	vanishes += 1
+	vanished = true
+	Sfx.play("vanish")
+	GameFeel.spark(get_parent(), global_position + Vector2(0, -40), Color(0.35, 0.35, 0.4), 50.0)
+	visual.modulate.a = 0.0
+	aim_pivot.visible = false
+	shadow.visible = false
+	$CollisionShape2D.set_deferred("disabled", true)   # so he can't be bumped while gone
+
+
+func _reappear() -> void:
+	vanished = false
+	global_position = _spot_behind_player()
+	velocity = Vector2.ZERO
+	visual.modulate.a = 1.0
+	visual.scale.y = 1.0
+	aim_pivot.visible = true
+	shadow.visible = true
+	$CollisionShape2D.set_deferred("disabled", false)
+	_face_player()
+	Sfx.play("vanish", 2.0)
+	GameFeel.spark(get_parent(), global_position + Vector2(0, -40), Color(0.35, 0.35, 0.4), 50.0)
+
+
+## Where to reappear: behind the player (opposite to where they LOOK).
+## If a wall or pillar is there, try the sides, then in front.
+func _spot_behind_player() -> Vector2:
+	if player == null:
+		return global_position
+	var behind: Vector2 = -player.facing if "facing" in player else Vector2.UP
+	var space := get_world_2d().direct_space_state
+	for angle in [0.0, 0.6, -0.6, 1.5, -1.5, PI]:
+		var spot: Vector2 = player.global_position + behind.rotated(angle) * appear_distance
+		var ray := PhysicsRayQueryParameters2D.create(player.global_position, spot + behind.rotated(angle) * 25.0, 1)
+		if space.intersect_ray(ray).is_empty():
+			return spot
+	return player.global_position + behind * 60.0
+
+
+func _throw() -> void:
+	var aim: Vector2 = Vector2.from_angle(aim_pivot.rotation)
+	for k in [-1, 0, 1]:
+		var knife = KNIFE_SCENE.instantiate()
+		get_parent().add_child(knife)
+		knife.launch(aim_pivot.global_position + aim * 20.0, aim.rotated(k * 0.2), knife_speed, knife_damage, self)
+		knife.visual.modulate = Color(0.75, 0.8, 0.9)   # steel knives, not arrows
+		knife.visual.scale = Vector2(0.7, 0.9)
+		live_knives.append(knife)
+	Sfx.play("swing", 0.0, 0.2)
+
+
+func _move(delta: float) -> void:
+	var desired: Vector2 = Vector2.ZERO
+	if can_move and _player_alive() and not vanished:
+		var aim: Vector2 = Vector2.from_angle(aim_pivot.rotation)
+		var speed: float = move_speed * (1.2 if enraged else 1.0)
+		match state:
+			State.IDLE:
+				desired = _idle_footwork(speed, speed, strafe_speed)
+			State.ATTACK:
+				if current_move == Move.SLASH and not deflected_this_swing:
+					desired = aim * 220.0
+	velocity = velocity.move_toward(desired, acceleration * delta)
+	move_and_slide()
+	if state == State.IDLE and get_slide_collision_count() > 0 and velocity.length() < 30.0:
+		strafe_direction = -strafe_direction
+	_walk_bob(delta)
+
+
+# ================= HOOKS =================
+func _is_invulnerable() -> bool:
+	return vanished
+
+
+func _on_combo_start() -> void:
+	swing_side = 1.0
+
+
+func _on_state_changed(new_state: State) -> void:
+	if vanished and new_state != State.ATTACK:
+		_reappear()   # interrupted while gone (shouldn't happen, but never stay invisible)
+	elif not vanished:
+		visual.modulate.a = 1.0
+
+
+func _on_enrage() -> void:
+	Sfx.play("vanish", 3.0, 0.0)
+
+
+## A knife tells us it was deflected (knives are arrows, so they call this).
+func on_arrow_deflected(_knife: Node) -> void:
+	_add_posture(knife_deflect_posture)
+
+
+func time_until_impact() -> float:
+	if player == null:
+		return INF
+	var best: float = INF
+	var chest: Vector2 = player.global_position + Vector2(0, -30)
+	for knife in live_knives:
+		if is_instance_valid(knife):
+			best = minf(best, knife.time_to_reach(chest))
+	var offset: float = slash_time * (PULL_ANGLE - HIT_ARC) / (PULL_ANGLE + END_ANGLE)
+	if current_move == Move.SLASH:
+		match state:
+			State.WINDUP:
+				best = minf(best, current_windup - state_time + offset)
+			State.ATTACK:
+				if state_time <= offset:
+					best = minf(best, offset - state_time)
+	elif current_move == Move.KNIVES and state == State.WINDUP:
+		best = minf(best, current_windup - state_time + maxf(aim_pivot.global_position.distance_to(chest) - 50.0, 0.0) / knife_speed)
+	return best
+
+
+func _on_hit_landed(_target: Node, result: String) -> void:
+	if result != "deflected":
+		return
+	deflected_this_swing = true
+	slash_hitbox.stop()
+	if can_move:
+		velocity = -Vector2.from_angle(aim_pivot.rotation) * 200.0
+	var was_last_hit: bool = is_last_hit()
+	_add_posture(slash_deflect_posture)
+	if state == State.ATTACK and was_last_hit:
+		_change_state(State.STAGGER)

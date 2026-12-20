@@ -66,6 +66,7 @@ signal died
 @export var max_health: float = 100.0
 @export var hurt_duration: float = 0.3   # seconds stunned after getting hit
 @export var hurt_knockback: float = 320.0
+@export var parried_recoil: float = 220.0  # knocked back when an enemy parries our swing
 @export var respawn_on_death: bool = false  # training mode: refill health instead of dying
 
 @export_group("Healing Potion")
@@ -108,6 +109,8 @@ var parry_charge: int = 0     # deflects collected toward refilling the potion
 var potion_healed: bool = false  # has the current drink healed yet?
 var late_deflect_timer: float = 0.0   # >0: a late deflect can still soften the last hit
 var late_deflect_refund: float = 0.0  # health given back by a late deflect
+var pull_velocity: Vector2 = Vector2.ZERO  # being dragged by a chain (see pull_toward)
+var pull_timer: float = 0.0
 
 var dodge_direction: Vector2 = Vector2.ZERO
 var dodge_cooldown_timer: float = 0.0 # time left before we may dodge again
@@ -412,6 +415,35 @@ func _on_sword_hit_landed(_target: Node, result: String) -> void:
 	if result == "hit":
 		Sfx.play("hit")
 		GameFeel.hitstop(self, 0.04)  # tiny freeze: makes hits feel solid
+	elif result == "deflected":
+		_sword_parried()
+
+
+## Some enemies (the Mirror Duelist) can deflect OUR swing: the sword is
+## knocked aside and we stagger back, open for a split second.
+func _sword_parried() -> void:
+	hitbox.stop()
+	Sfx.play("deflect", 0.0, 0.15)
+	GameFeel.spark(get_parent(), global_position + Vector2(0, -aim_height) + attack_direction * 50.0, Color(0.6, 0.85, 1.0))
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "PARRIED!", Color(0.55, 0.8, 1.0), 20)
+	_change_state(State.HURT)
+	velocity = -attack_direction * parried_recoil
+	sword_pivot.rotation = -swing_side * 2.2  # sword flung back
+	visual.modulate = Color(0.6, 0.75, 1.0)
+
+
+## Some attacks (the Hook Jailer's chain) DRAG us toward a point.
+## We fly there in `duration` seconds, stopping `stop_distance` short of it.
+## Walls still stop us (we keep sliding with move_and_slide).
+func pull_toward(point: Vector2, stop_distance: float, duration: float) -> void:
+	if state == State.DEAD:
+		return
+	var offset: Vector2 = point - global_position
+	var travel: float = maxf(offset.length() - stop_distance, 0.0)
+	pull_velocity = offset.normalized() * travel / duration
+	pull_timer = duration
+	_change_state(State.HURT)
+	visual.modulate = Color(1.0, 0.35, 0.35)
 
 
 # ================= DEFLECT state: the heart of the game =================
@@ -714,7 +746,13 @@ func _die(knockback_direction: Vector2) -> void:
 
 # ================= HURT state: briefly stunned =================
 func _state_hurt(delta: float) -> void:
-	velocity = velocity.move_toward(Vector2.ZERO, acceleration * 0.6 * delta)
+	if pull_timer > 0.0:
+		pull_timer -= delta
+		velocity = pull_velocity  # being dragged: full speed, no slowing down
+		if pull_timer <= 0.0:
+			velocity = Vector2.ZERO  # arrived: stop dead (don't slide on into him)
+	else:
+		velocity = velocity.move_toward(Vector2.ZERO, acceleration * 0.6 * delta)
 	visual.modulate = Color(1.0, 0.35, 0.35).lerp(Color.WHITE, state_time / hurt_duration)
 	if state_time >= hurt_duration:
 		_change_state(State.MOVE)

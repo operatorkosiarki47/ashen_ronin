@@ -1,0 +1,197 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://enemies/jailer.gd" id="1_script"]
+[ext_resource type="Script" path="res://combat/hitbox.gd" id="2_hitbox"]
+[ext_resource type="Script" path="res://combat/hurtbox.gd" id="3_hurtbox"]
+
+[sub_resource type="RectangleShape2D" id="Shape_feet"]
+size = Vector2(70, 24)
+
+[sub_resource type="CircleShape2D" id="Shape_hook"]
+radius = 20.0
+
+[sub_resource type="RectangleShape2D" id="Shape_lash"]
+size = Vector2(260, 50)
+
+[sub_resource type="RectangleShape2D" id="Shape_slam"]
+size = Vector2(150, 130)
+
+[sub_resource type="CircleShape2D" id="Shape_sweep"]
+resource_local_to_scene = true
+radius = 230.0
+
+[sub_resource type="RectangleShape2D" id="Shape_hurt"]
+size = Vector2(76, 124)
+
+[node name="HookJailer" type="CharacterBody2D" groups=["enemy", "boss"]]
+collision_layer = 16
+collision_mask = 9
+motion_mode = 1
+script = ExtResource("1_script")
+idle_time = 1.0
+recover_time = 0.8
+enraged_speedup = 0.8
+move_speed = 80.0
+preferred_distance = 240.0
+distance_tolerance = 50.0
+strafe_speed = 35.0
+acceleration = 700.0
+max_health = 420.0
+max_posture = 200.0
+hit_posture_factor = 0.6
+stagger_time = 0.8
+broken_time = 3.0
+posture_regen_delay = 3.0
+posture_regen_rate = 8.0
+critical_multiplier = 2.2
+critical_stand_distance = 95.0
+enrage_time = 1.3
+
+[node name="Shadow" type="Polygon2D" parent="."]
+color = Color(0, 0, 0, 0.4)
+polygon = PackedVector2Array(48, 0, 41.6, 7.5, 24, 13, 0, 15, -24, 13, -41.6, 7.5, -48, 0, -41.6, -7.5, -24, -13, 0, -15, 24, -13, 41.6, -7.5)
+
+[node name="Visual" type="Node2D" parent="."]
+
+[node name="Body" type="ColorRect" parent="Visual"]
+offset_left = -36.0
+offset_top = -124.0
+offset_right = 36.0
+offset_bottom = -4.0
+mouse_filter = 2
+color = Color(0.38, 0.3, 0.26, 1)
+
+[node name="Apron" type="ColorRect" parent="Visual"]
+offset_left = -24.0
+offset_top = -80.0
+offset_right = 28.0
+offset_bottom = -8.0
+mouse_filter = 2
+color = Color(0.22, 0.17, 0.14, 1)
+
+[node name="Keys" type="Polygon2D" parent="Visual"]
+color = Color(0.85, 0.7, 0.3, 1)
+polygon = PackedVector2Array(-34, -60, -26, -60, -26, -44, -30, -40, -34, -44)
+
+[node name="Belt" type="ColorRect" parent="Visual"]
+offset_left = -36.0
+offset_top = -66.0
+offset_right = 36.0
+offset_bottom = -58.0
+mouse_filter = 2
+color = Color(0.15, 0.12, 0.1, 1)
+
+[node name="Hood" type="Polygon2D" parent="Visual"]
+color = Color(0.12, 0.1, 0.1, 1)
+polygon = PackedVector2Array(-26, -120, 28, -120, 26, -146, 10, -162, -10, -162, -24, -146)
+
+[node name="EyeL" type="ColorRect" parent="Visual"]
+offset_left = 2.0
+offset_top = -146.0
+offset_right = 10.0
+offset_bottom = -140.0
+mouse_filter = 2
+color = Color(1, 0.75, 0.3, 1)
+
+[node name="EyeR" type="ColorRect" parent="Visual"]
+offset_left = 16.0
+offset_top = -146.0
+offset_right = 24.0
+offset_bottom = -140.0
+mouse_filter = 2
+color = Color(1, 0.75, 0.3, 1)
+
+[node name="Spin" type="Node2D" parent="."]
+position = Vector2(0, -150)
+scale = Vector2(0.4, 0.4)
+
+[node name="ChainArm" type="Line2D" parent="Spin"]
+points = PackedVector2Array(0, 0, 100, 0)
+width = 5.0
+default_color = Color(0.55, 0.55, 0.6, 1)
+
+[node name="Hook" type="Polygon2D" parent="Spin"]
+color = Color(0.75, 0.75, 0.8, 1)
+polygon = PackedVector2Array(96, -10, 112, -4, 112, 6, 100, 12, 104, 4, 96, 4)
+
+[node name="AimPivot" type="Node2D" parent="."]
+position = Vector2(0, -62)
+
+[node name="Fist" type="Node2D" parent="AimPivot"]
+
+[node name="Gauntlet" type="Polygon2D" parent="AimPivot/Fist"]
+color = Color(0.3, 0.3, 0.34, 1)
+polygon = PackedVector2Array(20, -12, 44, -12, 48, 0, 44, 12, 20, 12)
+
+[node name="Chain" type="Line2D" parent="AimPivot"]
+points = PackedVector2Array(10, 0, 24, 0)
+width = 4.0
+default_color = Color(0.55, 0.55, 0.6, 1)
+texture_mode = 1
+
+[node name="HookTip" type="Node2D" parent="AimPivot"]
+position = Vector2(24, 0)
+
+[node name="Hook" type="Polygon2D" parent="AimPivot/HookTip"]
+color = Color(0.75, 0.75, 0.8, 1)
+polygon = PackedVector2Array(0, -6, 18, -6, 20, 6, 10, 14, 12, 4, 0, 4)
+
+[node name="HookHitbox" type="Area2D" parent="AimPivot"]
+position = Vector2(24, 0)
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("2_hitbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AimPivot/HookHitbox"]
+shape = SubResource("Shape_hook")
+
+[node name="LashHitbox" type="Area2D" parent="AimPivot"]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("2_hitbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AimPivot/LashHitbox"]
+position = Vector2(170, 0)
+shape = SubResource("Shape_lash")
+
+[node name="SlamHitbox" type="Area2D" parent="AimPivot"]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("2_hitbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AimPivot/SlamHitbox"]
+position = Vector2(85, 0)
+shape = SubResource("Shape_slam")
+
+[node name="SweepHitbox" type="Area2D" parent="."]
+position = Vector2(0, -30)
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("2_hitbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SweepHitbox"]
+shape = SubResource("Shape_sweep")
+
+[node name="Hurtbox" type="Area2D" parent="."]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("3_hurtbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+position = Vector2(0, -64)
+shape = SubResource("Shape_hurt")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -10)
+shape = SubResource("Shape_feet")
+
+[node name="CriticalMark" type="Node2D" parent="."]
+position = Vector2(0, -182)
+
+[node name="Glow" type="Polygon2D" parent="CriticalMark"]
+color = Color(1, 0.15, 0.1, 0.35)
+polygon = PackedVector2Array(0, -20, 20, 0, 0, 20, -20, 0)
+
+[node name="Core" type="Polygon2D" parent="CriticalMark"]
+color = Color(1, 0.2, 0.15, 1)
+polygon = PackedVector2Array(0, -11, 11, 0, 0, 11, -11, 0)

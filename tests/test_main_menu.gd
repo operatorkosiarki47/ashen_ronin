@@ -45,6 +45,7 @@ func run() -> void:
 	var menu = current_scene
 	check("title: '%s'" % menu.get_node("Center/Box/Title").text, menu.get_node("Center/Box/Title").text == "PARRY THE PLATYPUS")
 	check("first fight button has keyboard focus", menu.warden_button.has_focus())
+	check("%d fights to choose from (7 bosses + training)" % menu.fights.get_child_count(), menu.fights.get_child_count() == 8)
 
 	# Settings
 	menu.settings_button.pressed.emit()
@@ -79,6 +80,13 @@ func run() -> void:
 	# Training
 	current_scene.training_button.pressed.emit()
 	check("'TRAINING GROUNDS' loads the dummy's arena", await scene_is("res://levels/training_arena.tscn"))
+	current_scene.get_node("PauseMenu").menu_button.pressed.emit()   # (training has no end screen)
+	await scene_is(MENU)
+
+	# A new boss
+	current_scene.fight_buttons["res://levels/jailer_arena.tscn"].pressed.emit()
+	check("'THE HOOK JAILER' loads his arena", await scene_is("res://levels/jailer_arena.tscn"))
+	check("...boss bar shows his name", current_scene.get_node("BossHUD").name_label.text == "THE HOOK JAILER")
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])
