@@ -170,7 +170,7 @@ func run() -> void:
 	await tap("attack")
 	await wait_until(func(): return player.state == 5, 10)
 	await wait_until(func(): return player.state != 5)
-	check("CRITICAL hit: -%d health (expect 40 x 2.5 = 100)" % (hp - dummy.health), hp - dummy.health == 100.0)
+	check("CRITICAL hit: -%d health (expect 50 x 2.5 = 125)" % (hp - dummy.health), hp - dummy.health == 125.0)
 
 	# ---------- 8) Phase 2: ENRAGED at half health ----------
 	await reset_fight()

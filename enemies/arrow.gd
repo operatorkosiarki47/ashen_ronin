@@ -39,8 +39,23 @@ func launch(from: Vector2, direction: Vector2, speed: float, damage: float, by: 
 		visual.modulate = Color(2.2, 1.7, 0.6)  # glowing gold
 
 
+var outline_width: float = 1.5   # the orb glows on its own: no outline (0)
+
+
 func _ready() -> void:
 	add_to_group("arrow")
+	# Bright and outlined in the dark, with a pale streak behind it: easy to read.
+	WeaponLook.make_vivid($Visual, outline_width)
+	if outline_width > 0.0:
+		var streak := Line2D.new()
+		streak.points = PackedVector2Array([Vector2(-70, 0), Vector2(-20, 0)])
+		streak.width = 3.0
+		var fade := Gradient.new()
+		fade.colors = PackedColorArray([Color(1, 0.95, 0.8, 0.0), Color(1, 0.95, 0.8, 0.55)])
+		streak.gradient = fade
+		streak.use_parent_material = true
+		$Visual.add_child(streak)
+		$Visual.move_child(streak, 0)
 	hitbox.hit_landed.connect(_on_hit_landed)
 	hitbox.start()
 

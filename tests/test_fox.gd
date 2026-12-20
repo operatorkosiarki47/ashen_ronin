@@ -21,6 +21,8 @@ func enemy_node_name() -> String:
 func prepare_enemy() -> void:
 	dummy.can_move = false
 	use_combo([[SLASH, 0.6]])
+	dummy.decoy_chance = 0.0   # (decoys and clones are tested in test_new_moves and test_phase2)
+	dummy.enraged_decoy_chance = 0.0
 
 func prepare_player() -> void:
 	pass
@@ -78,7 +80,7 @@ func run() -> void:
 	await wait_until(func(): return dummy.time_until_impact() <= 0.07)
 	await tap("deflect")
 	await wait_until(func(): return dummy.state == 3, 120)
-	check("deflect while looking AWAY from him: fails, -14 (health %d)" % player.health, player.health == player.max_health - 14.0)
+	check("deflect while looking AWAY from him: fails, -16 (health %d)" % player.health, player.health == player.max_health - 16.0)
 
 	# Turn to face him, then deflect: works.
 	look = Vector2.RIGHT
@@ -114,7 +116,7 @@ func run() -> void:
 	check("KNIVES: a fan of 3 (%d)" % knives().size(), knives().size() == 3)
 	dummy.idle_time = 999.0   # one volley only (missed knives stick in the wall a while)
 	await wait_until(func(): return dummy.state != 1 and dummy.state != 2 and knives().is_empty(), 300)
-	check("...not deflected: the middle one hits, -10 (health %d)" % player.health, player.health == player.max_health - 10.0)
+	check("...not deflected: the middle one hits, -12 (health %d)" % player.health, player.health == player.max_health - 12.0)
 	await reset_fight(Vector2(0, 300))
 	dummy.posture = 0.0
 	await wait_until(func(): return dummy.state == 1)
@@ -137,7 +139,7 @@ func run() -> void:
 	await tap("attack")
 	await wait_until(func(): return player.state == 5, 10)
 	await wait_until(func(): return player.state != 5)
-	check("CRITICAL hit: -%d (40 x 1.5)" % (hp - dummy.health), hp - dummy.health == 60.0)
+	check("CRITICAL hit: -%d (50 x 1.5)" % (hp - dummy.health), hp - dummy.health == 75.0)
 
 	# ---------- 6) Victory ----------
 	var end_screen: CanvasLayer = dummy.get_parent().get_node("EndScreen")

@@ -55,7 +55,7 @@ func run() -> void:
 	await frames(5)
 
 	# ---------- 1) Stats ----------
-	check("rhino: 450 health, 220 posture (the tankiest)", dummy.max_health == 450.0 and dummy.max_posture == 220.0)
+	check("rhino: 400 health, 220 posture (the tankiest)", dummy.max_health == 400.0 and dummy.max_posture == 220.0)
 	check("boss bar shows '%s'" % hud.name_label.text, hud.name_label.text == "THE STONE RHINO")
 
 	# ---------- 2) CHARGE: unblockable ----------
@@ -83,8 +83,8 @@ func run() -> void:
 	await wait_until(func(): return dummy.crashes > 0 or (dummy.state != 1 and dummy.state != 2), 300)
 	check("dodge aside in front of a pillar: it CRASHES into it", dummy.crashes == 1)
 	check("...you're unhurt (health %d)" % player.health, player.health == player.max_health)
-	check("...the crash hurts it: -%d health, +%.0f posture" % [hp - dummy.health, dummy.posture], hp - dummy.health == 20.0 and is_equal_approx(dummy.posture, 70.0))
-	check("...DAZED (stagger for %.1f s)" % dummy.stagger_length, dummy.state == 4 and is_equal_approx(dummy.stagger_length, 2.2))
+	check("...the crash hurts it: -%d health, +%.0f posture" % [hp - dummy.health, dummy.posture], hp - dummy.health == 20.0 and is_equal_approx(dummy.posture, 55.0))
+	check("...DAZED (stagger for %.1f s)" % dummy.stagger_length, dummy.state == 4 and is_equal_approx(dummy.stagger_length, 1.6))
 	# Free hits while it's dazed (from the side: the pillar is behind it).
 	player.position = dummy.position + Vector2(-110, 0)
 	await wait_until(func(): return player.state == 0)
@@ -96,7 +96,7 @@ func run() -> void:
 	while dummy.state == 4:
 		dazed_frames += 1
 		await physics_frame
-	check("...dazed a long time (%.1f s total)" % (dazed_frames / 60.0 + 0.3), dazed_frames > 90)
+	check("...dazed a long time (%.1f s total)" % (dazed_frames / 60.0 + 0.3), dazed_frames > 60)
 
 	# ---------- 4) GORE and STOMP: deflectable ----------
 	use_combo([[GORE, 0.6]])
@@ -137,7 +137,7 @@ func run() -> void:
 	await tap("attack")
 	await wait_until(func(): return player.state == 5, 10)
 	await wait_until(func(): return player.state != 5)
-	check("CRITICAL hit: -%d (40 x 2.0)" % (hp - dummy.health), hp - dummy.health == 80.0)
+	check("CRITICAL hit: -%d (50 x 2.0)" % (hp - dummy.health), hp - dummy.health == 100.0)
 
 	# ---------- 6) Victory ----------
 	var end_screen: CanvasLayer = dummy.get_parent().get_node("EndScreen")

@@ -71,6 +71,7 @@ var deflected_this_swing: bool = false
 
 func _init() -> void:
 	display_name = "THE HOOK JAILER"
+	player_potions = 3
 	short_name = "JAILER"
 	death_hint = "Dodge the hook, then punish him while he reels it in."
 	color_normal = Color(0.3, 0.24, 0.2)
@@ -93,6 +94,14 @@ func _init() -> void:
 		[[Move.HOOK, 0.6], [Move.SLAM, 0.25], [Move.SWEEP, 0.5], [Move.HOOK, 0.5], [Move.SLAM, 0.25]],  # "Chain gang"
 	]
 	counter_combo = [[Move.SLAM, 0.3]]   # breaking free: a quick slam
+	# ---- SECOND PHASE: "Warden of the pit" ----
+	second_phase_name = "THE HOOK JAILER, WARDEN OF THE PIT"
+	second_phase_color = Color(0.4, 0.1, 0.08)
+	second_phase_aura = Color(1.0, 0.3, 0.2)
+	second_phase_combos = [
+		[[Move.HOOK, 0.5], [Move.SWEEP, 0.3], [Move.CHAIN_SLAM, 0.4]],          # "Into the pit"
+		[[Move.CHAIN_SLAM, 0.45], [Move.CHAIN_SLAM, 0.35], [Move.HOOK, 0.4], [Move.SLAM, 0.25]],  # "Breaking chains"
+	]
 
 
 func _setup() -> void:
@@ -256,7 +265,7 @@ func _process_attack(delta: float) -> void:
 				swing_hit_started = true
 				slam_hitbox.start()
 				Sfx.play("slam")
-				var floor_point: Vector2 = global_position + Vector2.from_angle(aim_pivot.rotation) * 110.0
+				var floor_point: Vector2 = slam_hitbox.ground_center()   # exactly where the ring lands
 				GameFeel.shockwave(get_parent(), floor_point, Color(1.0, 0.75, 0.4, 0.9), slam_hitbox.ground_radii.x, slam_hitbox.ground_radii.y / slam_hitbox.ground_radii.x)   # exactly the area that hurts
 				if player != null:
 					player.shake(9.0, 0.25)
@@ -386,3 +395,13 @@ func _chain_slam() -> void:
 		if not space.intersect_ray(ray).is_empty():
 			break   # the line stops at walls and pillars
 		ground_strike(spot, chain_slam_delay + 0.12 * k, chain_slam_damage, "chain", 62.0)
+
+
+func is_unblockable_move() -> bool:
+	return current_move in [Move.HOOK]
+
+
+# ================= SECOND PHASE =================
+## Warden of the pit: heavier, faster, and the chain never rests.
+func _on_second_phase() -> void:
+	move_speed *= 1.15

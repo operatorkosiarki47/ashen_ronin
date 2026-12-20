@@ -22,6 +22,8 @@ func prepare_enemy() -> void:
 	dummy.can_move = false
 	use_combo([[ORB, 0.6]])
 	dummy.blink_chance = 0.0   # crowded, he always swats (blinking is tested in test_new_moves)
+	dummy.nova_chance = 0.0    # (the static burst and the orb rally are tested in test_phase2)
+	dummy.return_chance = 0.0
 
 func prepare_player() -> void:
 	pass
@@ -61,7 +63,7 @@ func run() -> void:
 	await frames(5)
 
 	# ---------- 1) Stats ----------
-	check("shaman: 240 health, 160 posture", dummy.max_health == 240.0 and dummy.max_posture == 160.0)
+	check("shaman: 240 health, 200 posture", dummy.max_health == 240.0 and dummy.max_posture == 200.0)
 	check("boss bar shows '%s'" % hud.name_label.text, hud.name_label.text == "THE STORM SHAMAN")
 
 	# ---------- 2) Orb ----------
@@ -118,7 +120,7 @@ func run() -> void:
 	await reset_fight()
 	await wait_until(func(): return get_nodes_in_group("lightning").size() > 0)
 	await frames(1)
-	check("STORM: 4 circles at once (%d)" % get_nodes_in_group("lightning").size(), get_nodes_in_group("lightning").size() == 4)
+	check("STORM: 5 circles at once (%d)" % get_nodes_in_group("lightning").size(), get_nodes_in_group("lightning").size() == 5)
 	await wait_for_swing_to_end()
 
 	# ---------- 6) Staff when you're close ----------
@@ -151,7 +153,7 @@ func run() -> void:
 	await tap("attack")
 	await wait_until(func(): return player.state == 5, 10)
 	await wait_until(func(): return player.state != 5)
-	check("CRITICAL hit: -%d (40 x 1.5)" % (hp - dummy.health), hp - dummy.health == 60.0)
+	check("CRITICAL hit: -%d (50 x 1.5)" % (hp - dummy.health), hp - dummy.health == 75.0)
 
 	# ---------- 8) Victory ----------
 	var end_screen: CanvasLayer = dummy.get_parent().get_node("EndScreen")

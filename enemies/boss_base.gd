@@ -7,6 +7,9 @@ extends CharacterBody2D
 ##   - STANCE BREAK -> CRITICAL HIT, with the red mark over its head
 ##   - ENRAGE (phase 2) at half health
 ##   - dying, the "defeated" signal the arena listens for
+##   - RISING AGAIN: the first time its health hits zero it falls... then
+##     RISES in a harder SECOND PHASE (full health, new name, new moves).
+##     Only beating the second phase wins the fight.
 ##   - COMBOS: picking one at random (never the same twice in a row),
 ##     stepping through its hits, each with its own windup (the rhythm)
 ##   - facing the player, walking around them, getting hit
@@ -21,12 +24,19 @@ extends CharacterBody2D
 
 ## Every boss shares these states. Tests refer to them by number (IDLE = 0...).
 ## LEAP is for bosses with an evasive move (the archer); others never use it.
-enum State { IDLE, WINDUP, ATTACK, RECOVER, STAGGER, BROKEN, EXECUTED, ENRAGE, DEAD, LEAP }
+enum State { IDLE, WINDUP, ATTACK, RECOVER, STAGGER, BROKEN, EXECUTED, ENRAGE, DEAD, LEAP, REBORN }
 
-## Sent once, when its health reaches zero. The arena shows the victory screen.
+## Sent once, when its health reaches zero for good. The arena shows the victory screen.
 signal defeated
+## Sent when it rises again for its second phase.
+signal risen
 
 const GROUND_STRIKE: PackedScene = preload("res://enemies/lightning_strike.tscn")
+## The weapon outline flashes this long before a hit lands: deflect NOW.
+## (Matches the player's deflect window, so pressing on the flash works.)
+const DEFLECT_CUE: float = 0.23
+const CUE_COLOR := Color(1.0, 1.0, 1.0)
+const CUE_COLOR_UNBLOCKABLE := Color(1.0, 0.18, 0.1)
 
 @export_group("Attacks")
 @export var idle_time: float = 1.0        # pause between combos
@@ -52,6 +62,14 @@ const GROUND_STRIKE: PackedScene = preload("res://enemies/lightning_strike.tscn"
 @export var critical_multiplier: float = 1.0     # critical hits deal this much more damage
 @export var critical_stand_distance: float = 0.0 # where the player stands for the finisher (0 = player's default)
 @export var enrage_time: float = 1.0
+
+@export_group("Second phase")
+## Beaten once, it rises again (turn off for tests that need it to just die).
+@export var rises_again: bool = true
+@export var reborn_time: float = 3.2          # down, then rising: untouchable meanwhile
+@export var second_phase_speedup: float = 0.85  # its windups get this much shorter (again)
+@export var second_phase_tempo: float = 0.75    # ...and its pauses between combos
+@export var second_phase_health: float = 0.7    # it rises with this much of its health (a new, shorter bar)
 
 @export_group("Break free")
 ## Hit it this many times in a row while it's idle or recovering and it
@@ -79,6 +97,14 @@ var death_fall_time: float = 0.6
 var walk_bob_speed: float = 9.0
 var walk_bob_height: float = 4.0
 var aura_color: Color = Color(1.0, 0.8, 0.65)   # the faint light around it
+var player_potions: int = 2   # potions the platypus starts this fight with (set per boss)
+## The second phase: set by each boss in _init().
+var second_phase_name: String = ""      # e.g. "THE IRON WARDEN, UNCHAINED"
+var second_phase_color: Color = Color(0.5, 0.08, 0.08)
+var second_phase_aura: Color = Color(1.0, 0.25, 0.15)
+var second_phase_combos: Array = []     # new combos, added to everything it already had
+var second_phase: bool = false
+var first_display_name: String = ""
 
 ## The boss's moves are its own enum; the base only stores the number.
 var current_move: int = 0
@@ -115,7 +141,9 @@ var hit_streak: int = 0           # hits taken in a row while idle/recovering
 var hit_streak_timer: float = 0.0
 var break_frees: int = 0          # how many times it broke free (stats, tests)
 var live_strikes: Array = []      # its red circles still waiting to strike
+var weapon_outlines: Array[Line2D] = []   # pale outlines of its weapon (they flash)
 
+var floor_aim: Vector2 = Vector2.DOWN   # toward the player along the FLOOR (feet to feet)
 var strafe_direction: float = 1.0
 var walk_cycle: float = 0.0
 
@@ -130,6 +158,7 @@ func _ready() -> void:
 	aura.position = Vector2(0, -body_center)
 	add_child(aura)
 	FlickerLight.light_up_glows(self)
+	weapon_outlines = WeaponLook.make_vivid(aim_pivot)
 	_setup()
 
 
@@ -142,6 +171,7 @@ func _physics_process(delta: float) -> void:
 	if hit_streak_timer <= 0.0:
 		hit_streak = 0
 	_tick(delta)
+	_update_weapon_cue()
 
 	if state == State.DEAD:
 		velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
@@ -185,6 +215,8 @@ func _physics_process(delta: float) -> void:
 			if state_time >= enrage_time:
 				visual.position.x = 0.0
 				_change_state(State.IDLE)
+		State.REBORN:
+			_process_reborn(delta)
 		_:
 			_process_other_state(delta)
 
@@ -216,6 +248,8 @@ func _start_windup() -> void:
 	_change_state(State.WINDUP)
 	current_move = combo[combo_index][0]
 	current_windup = combo[combo_index][1] * (enraged_speedup if enraged else 1.0)
+	if second_phase:
+		current_windup *= second_phase_speedup
 	_on_windup_start()
 	_face_player()
 
@@ -277,6 +311,9 @@ func _face_player() -> void:
 	var target: Vector2 = player.global_position + Vector2(0, -30)
 	aim_pivot.rotation = (target - aim_pivot.global_position).angle()
 	var dx: float = player.global_position.x - global_position.x
+	var flat: Vector2 = player.global_position - global_position
+	if flat.length() > 1.0:
+		floor_aim = flat.normalized()   # (slams land along the floor, not toward your chest)
 	if absf(dx) > 1.0:
 		visual.scale.x = signf(dx)
 
@@ -310,7 +347,7 @@ func _walk_bob(delta: float) -> void:
 # ================= GETTING HIT =================
 ## The player's sword hits us. Super armor: it never interrupts our attacks.
 func receive_hit(attack: Hitbox) -> String:
-	if state == State.DEAD or _is_invulnerable():
+	if state == State.DEAD or state == State.REBORN or _is_invulnerable():
 		return "dodged"
 	if state != State.BROKEN:
 		_add_posture(attack.posture_damage * hit_posture_factor)
@@ -384,6 +421,9 @@ func _add_posture(amount: float) -> void:
 
 func _die() -> void:
 	health = 0.0
+	if rises_again and not second_phase:
+		_fall_for_rebirth()
+		return
 	_change_state(State.DEAD)
 	body.color = color_broken
 	remove_from_group("enemy")
@@ -396,6 +436,85 @@ func _die() -> void:
 	tween.tween_property(visual, "modulate", Color(0.6, 0.6, 0.6, 1.0), death_fall_time)
 	tween.tween_property(aim_pivot, "modulate:a", 0.0, 0.4)
 	defeated.emit()
+
+
+# ================= THE DEFLECT CUE =================
+## The weapon's outline flashes WHITE in the last moment before a hit lands
+## (deflect now!), or RED if the hit can't be deflected (dodge!).
+func _update_weapon_cue() -> void:
+	var color: Color = WeaponLook.OUTLINE_COLOR
+	var width: float = 2.0
+	if state == State.WINDUP or state == State.ATTACK:
+		var t: float = time_until_impact()
+		if t >= 0.0 and t <= DEFLECT_CUE:
+			color = CUE_COLOR_UNBLOCKABLE if is_unblockable_move() else CUE_COLOR
+			width = 4.0
+	for line in weapon_outlines:
+		line.default_color = color
+		line.width = width
+
+
+# ================= RISING AGAIN: the second phase =================
+## Health hit zero for the first time: it FALLS... but it isn't over.
+func _fall_for_rebirth() -> void:
+	_change_state(State.REBORN)
+	body.color = color_broken
+	posture = 0.0
+	enrage_pending = false
+	for strike in live_strikes:
+		if is_instance_valid(strike):
+			strike.queue_free()   # its pending attacks fizzle out
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 50), "%s FALLS..." % short_name, Color(0.85, 0.8, 0.7), 28)
+	GameFeel.hitstop(self, 0.3, 0.1)
+	Sfx.play("stance_break", 2.0, 0.0)
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(visual, "rotation", -1.45 * visual.scale.x, death_fall_time).set_ease(Tween.EASE_IN)
+	tween.tween_property(aim_pivot, "modulate:a", 0.0, 0.4)
+
+
+## Lying still... then rising, health pouring back in.
+func _process_reborn(_delta: float) -> void:
+	var rise_start: float = reborn_time * 0.45
+	if state_time < rise_start:
+		visual.rotation = -1.45 * visual.scale.x
+		return
+	var p: float = minf((state_time - rise_start) / (reborn_time - rise_start), 1.0)
+	if not second_phase:
+		_become_second_phase()
+	# Rising: back on its feet, trembling with power, the bar refilling.
+	visual.rotation = lerpf(-1.45 * visual.scale.x, 0.0, minf(p * 2.0, 1.0))
+	visual.position.x = sin(state_time * 50.0) * enrage_tremble * (1.0 - p)
+	body.color = color_broken.lerp(base_color, p)
+	health = max_health * p
+	aim_pivot.modulate.a = p
+	if p >= 1.0:
+		health = max_health
+		visual.position.x = 0.0
+		_change_state(State.IDLE)
+
+
+func _become_second_phase() -> void:
+	second_phase = true
+	enraged = true          # phase 2 keeps everything the enraged boss had...
+	first_display_name = display_name
+	if second_phase_name != "":
+		display_name = second_phase_name
+	base_color = second_phase_color
+	max_health *= second_phase_health
+	combos = combos + second_phase_combos   # ...plus new moves
+	idle_time *= second_phase_tempo
+	recover_time *= second_phase_tempo
+	var aura: PointLight2D = get_node_or_null("Aura")
+	if aura != null:
+		aura.color = second_phase_aura
+		aura.energy = 0.9
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 60), "...AND RISES AGAIN", Color(1.0, 0.2, 0.15), 32)
+	GameFeel.shockwave(get_parent(), global_position, second_phase_aura, 200.0)
+	Sfx.play("slam", 4.0, 0.0)
+	if player != null and player.has_method("shake"):
+		player.shake(10.0, 0.6)
+	_on_second_phase()
+	risen.emit()
 
 
 # ================= GROUND STRIKES =================
@@ -473,6 +592,14 @@ func _on_state_changed(_new_state: State) -> void:
 func _on_enrage() -> void:
 	pass
 
+## Its second phase begins: new tricks (each boss adds its own).
+func _on_second_phase() -> void:
+	pass
+
 ## True while it can't be hit (mid-leap...).
 func _is_invulnerable() -> bool:
+	return false
+
+## True if the current move can't be deflected (its cue flashes red).
+func is_unblockable_move() -> bool:
 	return false

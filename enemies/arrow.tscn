@@ -19,15 +19,15 @@ polygon = PackedVector2Array(-12, 0, 0, -2, 12, 0, 0, 2)
 [node name="Visual" type="Node2D" parent="."]
 
 [node name="Shaft" type="Polygon2D" parent="Visual"]
-color = Color(0.55, 0.38, 0.2, 1)
+color = Color(0.82, 0.66, 0.42, 1)
 polygon = PackedVector2Array(-20, -1.5, 14, -1.5, 14, 1.5, -20, 1.5)
 
 [node name="Head" type="Polygon2D" parent="Visual"]
-color = Color(0.85, 0.87, 0.9, 1)
+color = Color(1, 1, 1, 1)
 polygon = PackedVector2Array(12, -4, 22, 0, 12, 4)
 
 [node name="Fletching" type="Polygon2D" parent="Visual"]
-color = Color(0.85, 0.25, 0.2, 1)
+color = Color(1, 0.3, 0.22, 1)
 polygon = PackedVector2Array(-22, -5, -14, -1.5, -14, 1.5, -22, 5, -18, 0)
 
 [node name="Hitbox" type="Area2D" parent="."]

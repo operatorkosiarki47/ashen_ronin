@@ -62,7 +62,7 @@ func run() -> void:
 	await frames(5)
 
 	# ---------- 1) Stats ----------
-	check("jailer: 420 health, 200 posture", dummy.max_health == 420.0 and dummy.max_posture == 200.0)
+	check("jailer: 400 health, 200 posture", dummy.max_health == 400.0 and dummy.max_posture == 200.0)
 	check("boss bar shows '%s'" % hud.name_label.text, hud.name_label.text == "THE HOOK JAILER")
 
 	# ---------- 2) HOOK catches you and drags you in ----------
@@ -149,7 +149,7 @@ func run() -> void:
 	await tap("attack")
 	await wait_until(func(): return player.state == 5, 10)
 	await wait_until(func(): return player.state != 5)
-	check("CRITICAL hit: -%d (40 x 2.2)" % (hp - dummy.health), hp - dummy.health == 88.0)
+	check("CRITICAL hit: -%d (50 x 2.2)" % (hp - dummy.health), hp - dummy.health == 110.0)
 
 	# ---------- 8) Victory ----------
 	var end_screen: CanvasLayer = dummy.get_parent().get_node("EndScreen")

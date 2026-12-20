@@ -106,5 +106,5 @@ grow_horizontal = 2
 grow_vertical = 0
 theme_override_colors/font_color = Color(0.6, 0.6, 0.6, 1)
 theme_override_font_sizes/font_size = 13
-text = "WASD move  ·  Space dodge  ·  Left click attack  ·  Right click deflect  ·  R potion  ·  P pause"
+text = "WASD move  ·  Space dodge  ·  Left click attack  ·  Right click deflect  ·  R potion  ·  P / Esc pause  ·  F11 fullscreen"
 horizontal_alignment = 1

@@ -69,7 +69,7 @@ func run() -> void:
 	await frames(5)
 
 	# ---------- 1) Stats ----------
-	check("archer: 250 health, 120 posture (lighter than the Warden's 400/200)", dummy.max_health == 250.0 and dummy.max_posture == 120.0)
+	check("archer: 240 health, 120 posture (lighter than the Warden's 400/200)", dummy.max_health == 240.0 and dummy.max_posture == 120.0)
 	check("boss bar shows his name: '%s'" % hud.name_label.text, hud.name_label.text == "THE WIND ARCHER")
 
 	# ---------- 2) Shooting ----------
@@ -168,6 +168,7 @@ func run() -> void:
 
 	# Leap away when rushed.
 	dummy.can_leap = true
+	dummy.make_space_chance = 1.0   # always springs away (knife fighting: test_phase2)
 	dummy.leap_cooldown_timer = 0.0
 	dummy.position = home
 	player.position = home + Vector2(0, 150)
@@ -179,6 +180,7 @@ func run() -> void:
 	check("...lands far away (%d px from you)" % gap_after, gap_after > 300.0)
 
 	# Cornered while the leap recharges: KICK.
+	dummy.melee_combos = [dummy.kick_combo]   # just the kick here
 	dummy.can_move = false
 	dummy.can_leap = false
 	normal_idle = 0.8
@@ -209,7 +211,7 @@ func run() -> void:
 	await tap("attack")
 	await wait_until(func(): return player.state == 5, 10)
 	await wait_until(func(): return player.state != 5)
-	check("CRITICAL hit: -%d health" % (hp - dummy.health), hp - dummy.health == 40.0)
+	check("CRITICAL hit: -%d health" % (hp - dummy.health), hp - dummy.health == 70.0)   # 50 x 1.4
 	await wait_for_swing_to_end()
 
 	# ---------- 11) Phase 2 ----------

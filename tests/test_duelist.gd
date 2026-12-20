@@ -20,6 +20,7 @@ func enemy_node_name() -> String:
 func prepare_enemy() -> void:
 	dummy.can_move = false
 	use_combo([[CUT, 0.6]])
+	dummy.riposte_answers = [[[RIPOSTE, 0.45]]]   # a fixed answer (the variety is tested in test_phase2)
 
 func prepare_player() -> void:
 	pass
@@ -121,7 +122,7 @@ func run() -> void:
 	await tap("attack")
 	await wait_until(func(): return player.state == 5, 10)
 	await wait_until(func(): return player.state != 5)
-	check("CRITICAL hit: -%d (40 x 1.5)" % (hp - dummy.health), hp - dummy.health == 60.0)
+	check("CRITICAL hit: -%d (50 x 1.5)" % (hp - dummy.health), hp - dummy.health == 75.0)
 
 	# ---------- 6) Victory ----------
 	var end_screen: CanvasLayer = dummy.get_parent().get_node("EndScreen")

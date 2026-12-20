@@ -10,6 +10,10 @@ var boss: Node
 
 func _ready() -> void:
 	boss = get_tree().get_first_node_in_group("boss")
+	# Potions for THIS fight (harder fights give a few more).
+	if "player_potions" in boss:
+		player.max_potions = boss.player_potions
+		player.potions = boss.player_potions
 	boss.defeated.connect(func():
 		end_screen.show_result("VICTORY", Color(1.0, 0.85, 0.3), "%s has fallen." % boss.display_name.capitalize(), 2.0))
 	player.died.connect(func():

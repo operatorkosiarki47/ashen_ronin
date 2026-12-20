@@ -18,6 +18,9 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	health_bar.set_ratio(boss.health / boss.max_health)
 	posture_bar.set_ratio(boss.posture / boss.max_posture)
+	name_label.text = boss.display_name   # (it changes when the boss rises again)
+	var risen: bool = "second_phase" in boss and boss.second_phase
 	phase_label.visible = boss.enraged
-	if boss.health <= 0.0:
-		visible = false
+	phase_label.text = "SECOND PHASE" if risen else "ENRAGED"
+	# Hidden once it's dead for good (not while it lies there, about to rise).
+	visible = boss.health > 0.0 or boss.state == 10   # 10 = REBORN

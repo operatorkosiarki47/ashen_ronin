@@ -38,7 +38,7 @@ enum Move { SLASH, SLAM, THRUST, GRAB }
 @export var thrust_damage: float = 40.0
 @export var grab_time: float = 0.28        # the lunge to seize you
 @export var grab_speed: float = 420.0
-@export var grab_damage: float = 45.0
+@export var grab_damage: float = 40.0
 @export var eruption_damage: float = 22.0  # phase 2: the ground bursting after a slam
 @export var eruption_delay: float = 0.45
 @export var hit_arc: float = 0.35         # a slash hits when the blade crosses this angle
@@ -60,7 +60,7 @@ const COLOR_PERIL := Color(1.0, 0.08, 0.08)
 const PULL_ANGLE: float = 1.8
 const END_ANGLE: float = 1.5
 const SLAM_RAISED_SCALE: float = 0.35   # weapon foreshortened = held up overhead
-const SLAM_IMPACT_DISTANCE: float = 130.0
+const SLAM_IMPACT_DISTANCE: float = 120.0
 
 @onready var weapon_pivot: Node2D = $AimPivot/WeaponPivot
 @onready var weapon: Node2D = $AimPivot/WeaponPivot/Weapon
@@ -77,6 +77,7 @@ var deflected_this_swing: bool = false
 
 func _init() -> void:
 	display_name = "THE IRON WARDEN"
+	player_potions = 3
 	short_name = "WARDEN"
 	death_hint = "Deflect the slashes and slams. Dodge the red thrust."
 	color_normal = Color(0.3, 0.31, 0.35)
@@ -101,6 +102,15 @@ func _init() -> void:
 		[[Move.SLAM, 0.50], [Move.GRAB, 0.55], [Move.SLAM, 0.40]],  # "Crusher"
 	]
 	counter_combo = [[Move.SLASH, 0.3]]   # breaking free: a quick slash
+	# ---- SECOND PHASE: "Unchained" ----
+	second_phase_name = "THE IRON WARDEN, UNCHAINED"
+	second_phase_color = Color(0.55, 0.12, 0.06)
+	second_phase_aura = Color(1.0, 0.45, 0.15)
+	second_phase_combos = [
+		[[Move.SLAM, 0.45], [Move.SLAM, 0.35], [Move.SLAM, 0.6]],                          # "Earthshaker": three slams, the last one late
+		[[Move.SLASH, 0.4], [Move.SLASH, 0.2], [Move.GRAB, 0.4], [Move.SLAM, 0.3]],          # "Executioner"
+		[[Move.THRUST, 0.5], [Move.SLASH, 0.25], [Move.THRUST, 0.45]],                       # "Impaler": dodge, deflect, dodge
+	]
 
 
 func _setup() -> void:
@@ -237,7 +247,8 @@ func _process_attack(delta: float) -> void:
 
 func _slam_impact_effects() -> void:
 	var aim: Vector2 = Vector2.from_angle(aim_pivot.rotation)
-	var floor_point: Vector2 = global_position + aim * SLAM_IMPACT_DISTANCE
+	var floor_point: Vector2 = slam_hitbox.ground_center()   # exactly where the ring lands
+	aim = floor_aim
 	Sfx.play("slam")
 	GameFeel.shockwave(get_parent(), floor_point, Color(1.0, 0.75, 0.4, 0.9), slam_hitbox.ground_radii.x, slam_hitbox.ground_radii.y / slam_hitbox.ground_radii.x)   # exactly the area that hurts
 	GameFeel.spark(get_parent(), floor_point + Vector2(0, -10), Color(1.0, 0.8, 0.5), 30.0)
@@ -249,6 +260,8 @@ func _slam_impact_effects() -> void:
 		var step: float = clampf(floor_point.distance_to(player.global_position) / 3.0, 70.0, 150.0)
 		for k in 3:
 			ground_strike(floor_point + aim * (step * (k + 1)), eruption_delay + 0.15 * k, eruption_damage, "eruption", 60.0)
+	if second_phase:
+		_second_phase_ring()
 
 
 # ================= FOOTWORK =================
@@ -362,3 +375,20 @@ func _ease_weapon(rot: float, length: float, offset: float, delta: float, speed:
 	weapon_pivot.rotation = lerpf(weapon_pivot.rotation, rot, t)
 	weapon_pivot.scale.x = lerpf(weapon_pivot.scale.x, length, t)
 	weapon_pivot.position.x = lerpf(weapon_pivot.position.x, offset, t)
+
+
+func is_unblockable_move() -> bool:
+	return current_move in [Move.THRUST, Move.GRAB]
+
+
+# ================= SECOND PHASE =================
+## Unchained: every slam also bursts the ground in a RING around him, so
+## hugging him after a slam is no longer safe.
+func _on_second_phase() -> void:
+	move_speed *= 1.1
+
+
+func _second_phase_ring() -> void:
+	for k in 6:
+		var spot: Vector2 = global_position + Vector2.from_angle(k * TAU / 6.0 + 0.3) * Vector2(190.0, 120.0)
+		ground_strike(spot, 0.7 + 0.05 * k, eruption_damage, "eruption", 60.0)

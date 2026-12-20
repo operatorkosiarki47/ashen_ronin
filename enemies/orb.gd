@@ -17,11 +17,22 @@ const ENEMY_HURTBOX_MASK: int = 4   # layer 3 = bit value 4 (layers count 1, 2, 
 var reflected: bool = false
 var homing_target: Node2D = null   # a SEEKER orb slowly turns toward this (the player)
 var homing_rate: float = 1.6      # how hard it turns (bigger = tighter)
+var returns: int = 0             # times the shaman batted it back at you (a RALLY)
+var rally_checked: bool = false  # he decides once per approach whether to bat it
+var player_mask: int = 2
+var base_damage: float = 20.0
+var base_posture: float = 0.0
+
+
+func _init() -> void:
+	outline_width = 0.0
 
 
 func _ready() -> void:
 	super()
 	life = 5.0
+	player_mask = hitbox.collision_mask
+	base_posture = hitbox.posture_damage
 	remove_from_group("arrow")
 	add_to_group("orb")
 
@@ -30,6 +41,12 @@ func _physics_process(delta: float) -> void:
 	# Reflected orbs home in on the shaman (he can't just sidestep).
 	if reflected and flying and is_instance_valid(shooter) and shooter.health > 0.0:
 		var target: Vector2 = shooter.aim_pivot.global_position
+		# Close to him: will he BAT it back at you? (He decides once.)
+		if not rally_checked and global_position.distance_to(target) < 95.0:
+			rally_checked = true
+			if shooter.has_method("try_bat_orb") and shooter.try_bat_orb(self):
+				super(delta)
+				return
 		var wanted: Vector2 = (target - global_position).normalized() * velocity.length()
 		velocity = velocity.lerp(wanted, minf(8.0 * delta, 1.0))
 	elif flying and is_instance_valid(homing_target):
@@ -55,6 +72,9 @@ func _on_hit_landed(target: Node, result: String) -> void:
 
 func _reflect(by: Node) -> void:
 	reflected = true
+	rally_checked = false
+	if returns == 0:
+		base_damage = hitbox.damage
 	life = 3.0
 	hitbox.collision_mask = ENEMY_HURTBOX_MASK
 	hitbox.attacker = by          # it's the PLAYER's attack now
@@ -73,3 +93,19 @@ func _reflect(by: Node) -> void:
 ## Bouncing doesn't apply to orbs; they're reflected instead.
 func _bounce() -> void:
 	pass
+
+
+## The shaman BATS it back at you: hostile again, faster and stronger each
+## time. Deflect it again to send it back... a rally!
+func bat_back(target: Node2D) -> void:
+	reflected = false
+	returns += 1
+	life = 4.0
+	hitbox.collision_mask = player_mask
+	hitbox.attacker = shooter
+	hitbox.damage = base_damage * (1.0 + 0.25 * returns)
+	hitbox.posture_damage = base_posture
+	hitbox.start()
+	var chest: Vector2 = target.global_position + Vector2(0, -30)
+	velocity = (chest - global_position).normalized() * velocity.length() * 1.1
+	visual.modulate = Color(2.4, 0.9, 2.2)   # angry violet: it's HIS again

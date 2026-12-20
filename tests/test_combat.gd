@@ -43,6 +43,8 @@ func _initialize() -> void:
 	var main = load(level_path()).instantiate()
 	player = main.get_node("Player")
 	dummy = main.get_node(enemy_node_name())
+	if "rises_again" in dummy:
+		dummy.rises_again = false   # beaten = beaten (the second phase is tested in test_phase2)
 	prepare_enemy()
 	var script := GDScript.new()
 	script.source_code = FAKE_MOUSE_PLAYER
@@ -437,7 +439,7 @@ func run() -> void:
 		await physics_frame
 	check("critical lasts %.2f s (short: under 1 s)" % (frames_taken / 60.0), frames_taken > 20 and frames_taken < 60)
 	check("player invincible during the whole animation", was_invincible)
-	check("critical damage: %d (expect 40)" % [hp - dummy.health], hp - dummy.health == 40)
+	check("critical damage: %d (expect 50)" % [hp - dummy.health], hp - dummy.health == 50)
 	check("dummy posture reset to 0 after critical", dummy.posture == 0.0)
 	check("dummy no longer broken, marker gone", dummy.state != 5 and not dummy.critical_mark.visible)
 	check("player stepped in close (distance %d, expect ~60)" % player.global_position.distance_to(dummy.global_position), absf(player.global_position.distance_to(dummy.global_position) - 60.0) < 8.0)

@@ -50,12 +50,16 @@ signal died
 @export var deflect_flash_time: float = 0.4     # how long the sword glows red after a successful deflect
 ## LATE DEFLECT: press deflect just AFTER getting hit (within this many
 ## seconds) and you get part of the damage back.
+## SPAM PENALTY: pressing deflect again soon after a deflect that caught
+## nothing shrinks the timing window each time (mashing stops working).
+@export var deflect_spam_memory: float = 0.7    # a miss is "remembered" this long
+@export var deflect_spam_shrink: float = 0.4    # each spammed press: window x this
 @export var late_deflect_window: float = 0.12
 @export var late_deflect_damage: float = 0.5     # fraction of the damage you still take (0.5 = half)
 
 @export_group("Critical Hit")
 @export var critical_range: float = 130.0     # how close a broken enemy must be
-@export var critical_damage: float = 40.0
+@export var critical_damage: float = 50.0
 @export var critical_distance: float = 60.0   # where we stand during the blow (from enemy)
 @export var critical_step_time: float = 0.12  # stepping in
 @export var critical_windup: float = 0.24     # raising the sword high
@@ -125,6 +129,9 @@ var combo_cooldown_timer: float = 0.0   # time left before we may attack again a
 const SWORD_COOLDOWN_TINT := Color(0.5, 0.5, 0.55)  # sword looks dull while on cooldown
 const SWORD_DEFLECT_FLASH := Color(3.0, 0.3, 0.25)  # bright red (values above 1 = extra bright)
 var deflect_flash_timer: float = 0.0    # time left on the red "you deflected!" glow
+var deflect_spam: int = 0               # deflects in a row that caught nothing
+var deflect_spam_timer: float = 0.0     # >0: the last miss still counts
+var current_deflect_window: float = 0.23 # this press's window (shrinks when mashing)
 
 var critical_target: Node2D             # the broken enemy we're finishing
 var critical_stand_position: Vector2    # where we step to for the blow
@@ -160,6 +167,7 @@ func _physics_process(delta: float) -> void:
 	combo_cooldown_timer = maxf(combo_cooldown_timer - delta, 0.0)
 	deflect_flash_timer = maxf(deflect_flash_timer - delta, 0.0)
 	late_deflect_timer = maxf(late_deflect_timer - delta, 0.0)
+	deflect_spam_timer = maxf(deflect_spam_timer - delta, 0.0)
 	if late_deflect_timer > 0.0 and Input.is_action_just_pressed("deflect"):
 		_late_deflect()
 
@@ -217,6 +225,7 @@ func _physics_process(delta: float) -> void:
 
 # _process runs every drawn frame (not tied to physics). Good for pure visuals.
 func _process(delta: float) -> void:
+	_animate_style(delta)
 	# SCREEN SHAKE: nudge the camera randomly, fading out over time.
 	if shake_time_left > 0.0:
 		shake_time_left = maxf(shake_time_left - delta, 0.0)
@@ -457,8 +466,14 @@ func pull_toward(point: Vector2, stop_distance: float, duration: float) -> void:
 # seconds are the perfect-timing window. After that comes a recovery where
 # you are exposed: so mashing the button doesn't work, timing does.
 func _start_deflect() -> void:
+	# Pressed again right after a deflect that caught nothing? That is mashing:
+	# the window shrinks (0.23 s -> 0.09 -> 0.04 ...). Calm down and it resets.
+	deflect_spam = deflect_spam + 1 if deflect_spam_timer > 0.0 else 0
+	current_deflect_window = deflect_window * pow(deflect_spam_shrink, deflect_spam)
+	deflect_spam_timer = deflect_spam_memory
 	_change_state(State.DEFLECT)
-	sword.modulate = Color(1.6, 1.6, 1.0)  # sword glows while the window is open
+	# The sword glows while the window is open: dimmer when it was shrunk by mashing.
+	sword.modulate = Color(1.6, 1.6, 1.0) if deflect_spam == 0 else Color(1.1, 0.85, 0.8)
 
 
 func _state_deflect(delta: float) -> void:
@@ -472,12 +487,12 @@ func _state_deflect(delta: float) -> void:
 	if not is_in_deflect_window():
 		sword.modulate = Color.WHITE  # window closed
 
-	if state_time >= deflect_window + deflect_recovery:
+	if state_time >= current_deflect_window + deflect_recovery:
 		_change_state(State.MOVE)
 
 
 func is_in_deflect_window() -> bool:
-	return state == State.DEFLECT and state_time < deflect_window
+	return state == State.DEFLECT and state_time < current_deflect_window
 
 
 func _on_deflect_success(attacker_direction: Vector2) -> void:
@@ -487,6 +502,8 @@ func _on_deflect_success(attacker_direction: Vector2) -> void:
 	GameFeel.hitstop(self, 0.09)
 	deflect_flash_timer = deflect_flash_time  # sword glows bright red
 	Sfx.play("deflect")
+	deflect_spam = 0          # a real deflect is never "mashing"
+	deflect_spam_timer = 0.0
 	_charge_potion()
 	# Reward: a successful deflect ends the recovery immediately, so you can
 	# deflect the NEXT hit of a combo, or counter-attack right away.
@@ -549,8 +566,8 @@ func _state_heal(delta: float) -> void:
 
 ## Each successful deflect charges an EMPTY potion. Enough of them: refilled!
 func _charge_potion() -> void:
-	if potions >= max_potions:
-		return  # already full: deflects don't bank up
+	if potions > 0:
+		return  # only an EMPTY flask refills (several potions per fight: no endless healing)
 	parry_charge += 1
 	if parry_charge >= parries_to_refill:
 		parry_charge = 0
@@ -814,3 +831,25 @@ func _update_facing_look() -> void:
 	var is_behind: bool = aim_pivot.get_index() < visual.get_index()
 	if sword_behind != is_behind:
 		move_child(aim_pivot, visual.get_index())
+
+
+# ================= STYLE: the swagger =================
+var style_time: float = 0.0
+
+## The scarf, coat tails and hat feather flow behind him: a gentle sway
+## standing still, streaming out when he runs or dodges.
+func _animate_style(delta: float) -> void:
+	style_time += delta
+	var scarf: Node2D = visual.get_node_or_null("ScarfTail")
+	var coat: Node2D = visual.get_node_or_null("CoatTail")
+	var feather: Node2D = visual.get_node_or_null("Hat/Feather")
+	if scarf == null:
+		return
+	var run: float = clampf(velocity.length() / speed, 0.0, 1.6)   # 0 standing, 1 running, more when dodging
+	var t: float = 1.0 - exp(-10.0 * delta)
+	scarf.rotation = lerpf(scarf.rotation, -0.35 * run + sin(style_time * (4.0 + 6.0 * run)) * (0.08 + 0.1 * run), t)
+	scarf.scale.x = lerpf(scarf.scale.x, 1.0 + 0.25 * run, t)
+	if coat != null:
+		coat.rotation = lerpf(coat.rotation, -0.3 * run + sin(style_time * (2.5 + 5.0 * run)) * (0.04 + 0.07 * run), t)
+	if feather != null:
+		feather.rotation = lerpf(feather.rotation, -0.15 * run + sin(style_time * 3.0 + 1.0) * 0.06, t)

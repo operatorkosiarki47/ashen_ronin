@@ -10,10 +10,16 @@ extends BossBase
 ## DECOY: sometimes TWO foxes appear (behind you and at your side), both
 ##   winding up. One is smoke. ONLY THE REAL ONE CASTS A SHADOW: look at
 ##   their feet, turn to the real one, deflect. The decoy puffs away.
+## SPLIT: he spins in his cloak and SHADOW CLONES step out of the smoke
+##   around you. They fight on their own (no shadow!). One hit or one
+##   deflect pops a clone; deflecting one also costs HIM a little posture.
+## SWAP: while any clone is alive, hit the real fox and he swaps places
+##   with a clone (the clone takes the blow). Clear the clones first!
 ##
 ## Fragile, but slippery: he circles you quickly.
 ## Phase 2: "Shadow dance", vanish, stab, vanish, stab, vanish, stab.
-enum Move { SLASH, VANISH, KNIVES }
+##   More clones, and TWO decoys when he reappears.
+enum Move { SLASH, VANISH, KNIVES, SPLIT }
 
 const KNIFE_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
 
@@ -21,17 +27,22 @@ const KNIFE_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
 @export var attack_range: float = 170.0
 @export var throw_range: float = 650.0
 @export var slash_time: float = 0.12
-@export var slash_damage: float = 14.0
+@export var slash_damage: float = 16.0
 @export var vanish_time: float = 0.55        # invisible this long
 @export var appear_distance: float = 78.0    # reappears this far behind you (within his blade's reach)
-@export var decoy_chance: float = 0.4        # reappearing: chance of a smoke decoy too
+@export var decoy_chance: float = 0.55       # reappearing: chance of a smoke decoy too
 @export var enraged_decoy_chance: float = 0.8
 @export var knife_speed: float = 700.0
-@export var knife_damage: float = 10.0
+@export var knife_damage: float = 12.0
 @export var throw_time: float = 0.25
 @export var ambush_chance: float = 0.5        # far away: chance to vanish instead of throwing knives
 @export var slash_deflect_posture: float = 13.0
 @export var knife_deflect_posture: float = 7.0
+@export var shade_count: int = 2             # clones per SPLIT
+@export var enraged_shade_count: int = 3
+@export var shade_damage: float = 12.0
+@export var shade_deflect_posture: float = 10.0
+@export var shade_swap: bool = true          # hit him while clones live: he swaps with one
 
 const COLOR_WINDUP := Color(1.0, 0.5, 0.2)
 const PULL_ANGLE: float = 1.4
@@ -51,11 +62,15 @@ var vanished: bool = false   # invisible and untouchable
 var vanishes: int = 0
 var live_knives: Array = []
 var decoy: Node2D = null     # the smoke double, while it's out
+var extra_decoy: Node2D = null   # phase 2: a second smoke double
+var shades_made: int = 0
+var swaps: int = 0
 var decoys: int = 0
 
 
 func _init() -> void:
 	display_name = "THE VEILED FOX"
+	player_potions = 2
 	short_name = "FOX"
 	death_hint = "When he vanishes, he comes from BEHIND. Turn and deflect."
 	color_normal = Color(0.14, 0.14, 0.18)
@@ -77,11 +92,22 @@ func _init() -> void:
 		[[Move.VANISH, 0.4], [Move.SLASH, 0.4]],                                        # "Ambush"
 		[[Move.KNIVES, 0.5], [Move.VANISH, 0.3], [Move.SLASH, 0.4]],                    # "Knives, then gone"
 		[[Move.SLASH, 0.45], [Move.SLASH, 0.25], [Move.VANISH, 0.3], [Move.SLASH, 0.38]],
+		[[Move.SPLIT, 0.5], [Move.KNIVES, 0.55]],                                     # "Shadow pack": clones, then knives
+		[[Move.SPLIT, 0.45], [Move.VANISH, 0.35], [Move.SLASH, 0.38]],                 # "Lost in the crowd"
 	]
 	enraged_combos = [
 		[[Move.VANISH, 0.3], [Move.SLASH, 0.36], [Move.VANISH, 0.25], [Move.SLASH, 0.34], [Move.VANISH, 0.25], [Move.SLASH, 0.32]],  # "Shadow dance"
+		[[Move.SPLIT, 0.35], [Move.SLASH, 0.3], [Move.SLASH, 0.2], [Move.VANISH, 0.25], [Move.SLASH, 0.3]],  # "Legion"
 	]
 	counter_combo = [[Move.VANISH, 0.15], [Move.SLASH, 0.35]]   # breaking free: gone in a puff... then behind you
+	# ---- SECOND PHASE: "Thousand faces" ----
+	second_phase_name = "THE VEILED FOX, THOUSAND FACES"
+	second_phase_color = Color(0.22, 0.1, 0.3)
+	second_phase_aura = Color(0.8, 0.5, 1.0)
+	second_phase_combos = [
+		[[Move.SPLIT, 0.3], [Move.VANISH, 0.25], [Move.SLASH, 0.3], [Move.VANISH, 0.25], [Move.SLASH, 0.28]],  # "Masquerade"
+		[[Move.KNIVES, 0.4], [Move.SPLIT, 0.3], [Move.KNIVES, 0.4]],   # "Smoke and steel"
+	]
 
 
 func _setup() -> void:
@@ -94,6 +120,8 @@ func _tick(_delta: float) -> void:
 	# The decoy glows exactly like him while winding up: only the SHADOW tells them apart.
 	if decoy != null and is_instance_valid(decoy):
 		decoy.get_child(0).get_node("Body").color = body.color
+	if extra_decoy != null and is_instance_valid(extra_decoy):
+		extra_decoy.get_child(0).get_node("Body").color = body.color
 	live_knives = live_knives.filter(func(k): return is_instance_valid(k))
 
 
@@ -130,6 +158,10 @@ func _process_windup(_delta: float) -> void:
 			# Crouches, wrapping himself in his cloak... and fades.
 			visual.scale.y = lerpf(1.0, 0.85, p)
 			visual.modulate.a = lerpf(1.0, 0.4, p)
+		Move.SPLIT:
+			# Spinning in his cloak, smoke gathering.
+			visual.scale.x = (1.0 if visual.scale.x >= 0.0 else -1.0) * maxf(absf(cos(state_time * 18.0)), 0.3)
+			body.color = base_color.lerp(Color(0.6, 0.45, 0.9), p)
 		Move.KNIVES:
 			if current_windup - state_time > 0.15:
 				_face_player()
@@ -146,6 +178,8 @@ func _process_windup(_delta: float) -> void:
 				_vanish()
 			Move.KNIVES:
 				_throw()
+			Move.SPLIT:
+				_split()
 
 
 # ================= ATTACK =================
@@ -172,6 +206,9 @@ func _process_attack(_delta: float) -> void:
 		Move.KNIVES:
 			if state_time >= throw_time:
 				_next_hit()
+		Move.SPLIT:
+			if state_time >= 0.3:
+				_next_hit()
 
 
 func _vanish() -> void:
@@ -197,6 +234,9 @@ func _reappear() -> void:
 			spot = other
 			other = swap
 		_make_decoy(other)
+		if enraged:
+			# Phase 2: a THIRD fox, on your other side. Still only one shadow.
+			_make_decoy(player.global_position * 2.0 - other, true)
 	global_position = spot
 	velocity = Vector2.ZERO
 	visual.modulate.a = 1.0
@@ -330,31 +370,107 @@ func _spot_beside_player() -> Vector2:
 
 ## A smoke double: looks just like him (body and dagger)... but NO SHADOW,
 ## no hitbox, and it can't be hurt.
-func _make_decoy(where: Vector2) -> void:
-	_dismiss_decoy()
+func _make_decoy(where: Vector2, second: bool = false) -> void:
+	if not second:
+		_dismiss_decoy()
 	decoys += 1
-	decoy = Node2D.new()
-	decoy.add_to_group("fox_decoy")
-	get_parent().add_child(decoy)
-	decoy.global_position = where
+	var double := Node2D.new()
+	if second:
+		extra_decoy = double
+	else:
+		decoy = double
+	double.add_to_group("fox_decoy")
+	get_parent().add_child(double)
+	double.global_position = where
 	var look := visual.duplicate()
 	look.modulate.a = 1.0
 	look.scale = Vector2.ONE
-	decoy.add_child(look)
+	double.add_child(look)
 	var arm := Node2D.new()
 	arm.position = aim_pivot.position
 	arm.rotation = (player.global_position + Vector2(0, -30) - (where + aim_pivot.position)).angle()
 	var blade := weapon_pivot.duplicate()
 	arm.add_child(blade)
-	decoy.add_child(arm)
+	double.add_child(arm)
 	# It "winds up" too, pulling its dagger back just like the real one.
 	create_tween().tween_property(blade, "rotation", -PULL_ANGLE, 0.35)
 	GameFeel.spark(get_parent(), where + Vector2(0, -40), Color(0.35, 0.35, 0.4), 50.0)
 
 
 func _dismiss_decoy() -> void:
+	if extra_decoy != null and is_instance_valid(extra_decoy):
+		GameFeel.spark(get_parent(), extra_decoy.global_position + Vector2(0, -40), Color(0.5, 0.5, 0.55), 55.0)
+		extra_decoy.queue_free()
+	extra_decoy = null
 	if decoy != null and is_instance_valid(decoy):
 		GameFeel.spark(get_parent(), decoy.global_position + Vector2(0, -40), Color(0.5, 0.5, 0.55), 55.0)
 		Sfx.play("vanish", -4.0)
 		decoy.queue_free()
 	decoy = null
+
+
+# ================= SHADOW CLONES =================
+## SPLIT: clones step out of the smoke around the player.
+func _split() -> void:
+	_face_player()
+	Sfx.play("vanish", 2.0)
+	GameFeel.spark(get_parent(), global_position + Vector2(0, -40), Color(0.5, 0.4, 0.7), 70.0)
+	if player == null:
+		return
+	var count: int = enraged_shade_count if enraged else shade_count
+	var start: float = randf() * TAU
+	for k in count:
+		var dir: Vector2 = Vector2.from_angle(start + k * TAU / count)
+		var spot: Vector2 = player.global_position + dir * 170.0
+		# Not inside a wall or pillar: pull it in until the line is clear.
+		var ray := PhysicsRayQueryParameters2D.create(player.global_position, spot + dir * 30.0, 1)
+		var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(ray)
+		if not hit.is_empty():
+			spot = player.global_position + dir * maxf(player.global_position.distance_to(hit.position) - 40.0, 40.0)
+		FoxShade.create(self, spot, 0.35 + k * 0.45)
+		shades_made += 1
+
+
+func live_shades() -> Array:
+	return get_tree().get_nodes_in_group("fox_shade")
+
+
+## A clone was deflected: that costs the real fox a little posture.
+func on_shade_deflected(_shade: Node) -> void:
+	_add_posture(shade_deflect_posture)
+
+
+## Clones still out? Don't split again: pick something else.
+func _pick_combo() -> Array:
+	var choice: Array = super()
+	for i in 10:
+		if live_shades().is_empty() or choice[0][0] != Move.SPLIT:
+			break
+		choice = super()
+	return choice
+
+
+## SWAP: hit him while a clone lives... and it was the clone all along.
+## (Staggered or broken, he can't: those openings are yours.)
+func receive_hit(attack: Hitbox) -> String:
+	if shade_swap and state in [State.IDLE, State.RECOVER, State.WINDUP] and not vanished:
+		var shades: Array = live_shades()
+		if not shades.is_empty():
+			var shade: Node2D = shades.pick_random()
+			var here: Vector2 = global_position
+			global_position = shade.global_position
+			shade.global_position = here
+			shade.pop(true)
+			swaps += 1
+			GameFeel.floating_text(get_parent(), here + Vector2(0, -head_height), "A SHADE!", Color(0.75, 0.6, 1.0), 22)
+			_face_player()
+			return "dodged"
+	return super(attack)
+
+
+# ================= SECOND PHASE =================
+## Thousand faces: more clones, and he rises with a pack of them around you.
+func _on_second_phase() -> void:
+	shade_count = 3
+	enraged_shade_count = 4
+	_split()

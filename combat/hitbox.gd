@@ -26,6 +26,10 @@ var unblockable: bool = false
 @export var arc_half_angle: float = 50.0       # degrees
 @export var ground_radii: Vector2 = Vector2(100, 60)
 @export var ground_drop: float = 0.0           # how high above the floor this node sits
+## A slam's ring ORBITS the attacker's feet along the floor, toward its target
+## (squashed like the floor): it reaches right up to the attacker, so standing
+## close is never a blind spot. position.x = how far out its center lands.
+@export var ground_orbit: bool = false
 @export var show_trail: bool = true            # draw the area while it's active
 @export var trail_color: Color = Color(1.0, 0.93, 0.85, 1.0)
 
@@ -111,6 +115,9 @@ func arc_polygon() -> PackedVector2Array:
 
 ## The middle of a ground area, in the world (always flat on the floor).
 func ground_center() -> Vector2:
+	if ground_orbit and attacker is Node2D and "floor_aim" in attacker:
+		var dir: Vector2 = attacker.floor_aim
+		return attacker.global_position + Vector2(dir.x * position.x, dir.y * position.x * ground_radii.y / ground_radii.x)
 	return global_position + Vector2(0, ground_drop)
 
 

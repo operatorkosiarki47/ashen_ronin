@@ -62,7 +62,7 @@ func run() -> void:
 		["res://player/player.tscn", [["AimPivot/SwordHitbox", "AimPivot/SwordPivot/Sword/Blade"]]],
 		["res://enemies/training_dummy.tscn", [["AimPivot/Hitbox", "AimPivot/WeaponPivot/Weapon"]]],
 		["res://enemies/iron_warden.tscn", [["AimPivot/SlashHitbox", "AimPivot/WeaponPivot/Weapon/Blade"]]],
-		["res://enemies/archer.tscn", []],
+		["res://enemies/archer.tscn", [["AimPivot/SlashHitbox", "AimPivot/KnifePivot/Knife"]]],
 		["res://enemies/duelist.tscn", [["AimPivot/CutHitbox", "AimPivot/WeaponPivot/Blade"]]],
 		["res://enemies/shaman.tscn", [["AimPivot/StaffHitbox", "AimPivot/Staff/Gem"]]],
 		["res://enemies/rhino.tscn", [["AimPivot/GoreHitbox", "AimPivot/Horn/Spike"]]],

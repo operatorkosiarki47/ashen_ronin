@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Pause menu. Press P to pause or resume.
+## Pause menu. Press P or Esc to pause or resume.
 ##
 ## How pausing works in Godot: get_tree().paused = true freezes every node...
 ## except nodes whose "Process Mode" is set to ALWAYS. This menu is ALWAYS,

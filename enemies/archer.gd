@@ -9,8 +9,9 @@ extends BossBase
 ##   - Too far: walks closer.   Too close: backs off.   Just right: circles you.
 ##   - RUSH him and he LEAPS away (invincible mid-air), choosing the escape
 ##     route with the most open space. The leap has a cooldown...
-##   - ...so if you CORNER him while it's recharging, he KICKS you away.
-##     The kick can be deflected.
+##   - Get in CLOSE and he fights back with a bone KNIFE: quick slashes and
+##     kicks (all deflectable)... then he springs away (DISENGAGE) to make
+##     space again. The flashing outline tells you when to deflect.
 ##
 ## ARROWS: every shot can be DEFLECTED (it bounces off and costs him posture).
 ##   SHOT   - one arrow.
@@ -24,7 +25,7 @@ extends BossBase
 ##
 ## His numbers (health 250, posture 120...) are set in archer.tscn.
 ## At half health he's ENRAGED: faster draws, a 5-arrow barrage, shorter leap cooldown.
-enum Move { SHOT, SPREAD, POWER, KICK, RAIN }
+enum Move { SHOT, SPREAD, POWER, KICK, RAIN, SLASH, DISENGAGE }
 
 const ARROW_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
 
@@ -51,6 +52,15 @@ const ARROW_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
 @export var kick_lunge_speed: float = 380.0
 @export var kick_deflect_posture: float = 20.0
 
+@export_group("Knife")
+@export var melee_range: float = 170.0     # this close: knife fighting
+@export var slash_time: float = 0.16
+@export var slash_damage: float = 16.0
+@export var slash_deflect_posture: float = 16.0
+## Up close with his leap ready, how often he springs away AT ONCE instead
+## of fighting with the knife first (rolled once each time he gets ready).
+@export_range(0.0, 1.0) var make_space_chance: float = 0.35
+
 @export_group("Leap")
 @export var can_leap: bool = true
 @export var leap_trigger_distance: float = 230.0  # get this close and he leaps away
@@ -59,6 +69,20 @@ const ARROW_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
 @export var leap_cooldown: float = 2.2
 
 var kick_combo: Array = [[Move.KICK, 0.40]]
+## Up close: knife work, always ending with a spring backwards.
+var melee_combos: Array = [
+	[[Move.SLASH, 0.42], [Move.SLASH, 0.24], [Move.DISENGAGE, 0.12]],   # "Two cuts and away"
+	[[Move.SLASH, 0.40], [Move.KICK, 0.30], [Move.DISENGAGE, 0.12]],    # "Cut, kick, away"
+	[[Move.KICK, 0.35], [Move.SLASH, 0.36], [Move.DISENGAGE, 0.12]],    # "Kick, cut, away"
+	[[Move.SLASH, 0.38], [Move.SLASH, 0.55], [Move.DISENGAGE, 0.12]],   # "Late second cut": don't deflect early!
+]
+var enraged_melee_combos: Array = [
+	[[Move.SLASH, 0.34], [Move.SLASH, 0.2], [Move.SLASH, 0.2], [Move.KICK, 0.25], [Move.DISENGAGE, 0.1]],
+]
+const KNIFE_REST: float = 0.9
+const PULL_ANGLE: float = 1.4
+const END_ANGLE: float = 1.2
+const HIT_ARC: float = 0.5
 
 const COLOR_DRAW := Color(0.5, 0.85, 0.4)
 const COLOR_POWER := Color(1.0, 0.85, 0.3)
@@ -69,6 +93,8 @@ const STRING_DRAWN: float = -14.0  # ...and fully drawn
 @onready var bow_string: Line2D = $AimPivot/Bow/String
 @onready var nocked_arrow: Node2D = $AimPivot/Bow/NockedArrow
 @onready var kick_hitbox: Hitbox = $AimPivot/KickHitbox
+@onready var slash_hitbox: Hitbox = $AimPivot/SlashHitbox
+@onready var knife_pivot: Node2D = $AimPivot/KnifePivot
 
 var deflected_this_volley: bool = false
 var leap_cooldown_timer: float = 0.0
@@ -77,10 +103,15 @@ var quick_next_attack: bool = false   # after a leap: shoot sooner
 var live_arrows: Array = []
 var arrows_fired: int = 0   # total, for stats and tests
 var leap_shot_fired: bool = false
+var space_roll: float = 1.0   # rolled each idle: spring away first, or knife?
+var swing_side: float = 1.0
+var swing_hit_started: bool = false
+var deflected_this_swing: bool = false
 
 
 func _init() -> void:
 	display_name = "THE WIND ARCHER"
+	player_potions = 2
 	short_name = "ARCHER"
 	death_hint = "Deflect his arrows. Corner him when his leap is recharging."
 	color_normal = Color(0.24, 0.29, 0.24)
@@ -113,12 +144,23 @@ func _init() -> void:
 		[[Move.SHOT, 0.45], [Move.SHOT, 0.20], [Move.SHOT, 0.20], [Move.SHOT, 0.20], [Move.SHOT, 0.20]],  # "Barrage"
 	]
 	counter_combo = [[Move.KICK, 0.3]]   # breaking free: a quick kick
+	# ---- SECOND PHASE: "Stormborn" ----
+	second_phase_name = "THE WIND ARCHER, STORMBORN"
+	second_phase_color = Color(0.12, 0.3, 0.32)
+	second_phase_aura = Color(0.5, 1.0, 0.95)
+	second_phase_combos = [
+		[[Move.RAIN, 0.5], [Move.POWER, 0.75]],                         # "Pinned": rain herds you, the power shot finds you
+		[[Move.SPREAD, 0.5], [Move.SPREAD, 0.35], [Move.SPREAD, 0.35]], # "Hail"
+		[[Move.SHOT, 0.4], [Move.RAIN, 0.4], [Move.SHOT, 0.3], [Move.SHOT, 0.2]],
+	]
 
 
 func _setup() -> void:
 	kick_hitbox.damage = kick_damage
 	kick_hitbox.hit_landed.connect(_on_kick_landed)
-	hitboxes = [kick_hitbox]
+	slash_hitbox.damage = slash_damage
+	slash_hitbox.hit_landed.connect(_on_slash_landed)
+	hitboxes = [kick_hitbox, slash_hitbox]
 	_pose_bow(0.0)
 
 
@@ -127,9 +169,11 @@ func _tick(delta: float) -> void:
 	live_arrows = live_arrows.filter(func(a): return is_instance_valid(a))
 
 
-func _animate(_delta: float) -> void:
+func _animate(delta: float) -> void:
 	if state == State.IDLE or state == State.RECOVER:
 		_pose_bow(0.0)
+	if not ((state == State.WINDUP or state == State.ATTACK) and current_move == Move.SLASH):
+		knife_pivot.rotation = lerpf(knife_pivot.rotation, KNIFE_REST, 1.0 - exp(-10.0 * delta))
 
 
 # ================= DECIDING WHAT TO DO =================
@@ -137,18 +181,22 @@ func _decide() -> void:
 	if not _player_alive():
 		return
 	var d: float = global_position.distance_to(player.global_position)
-	# Rushed? Leap away right now, no waiting.
-	if d < leap_trigger_distance and _leap_ready():
+	# Rushed? Leap away right now... unless he decides to fight it out with
+	# the knife first (he always springs away after a knife combo anyway).
+	var close: bool = d < melee_range
+	if d < leap_trigger_distance and _leap_ready() and (not close or space_roll < make_space_chance):
 		_start_leap()
 		return
 	var wait: float = idle_time * (0.6 if enraged else 1.0)
 	if quick_next_attack:
 		wait = 0.25
-	if state_time < wait:
-		return
-	if d < kick_range:
-		_start_combo(kick_combo)      # cornered: kick
-	elif d <= shoot_range:
+	if close:
+		if state_time >= minf(wait, 0.35):   # up close he reacts fast
+			var pool: Array = melee_combos.duplicate()
+			if enraged:
+				pool.append_array(enraged_melee_combos)
+			_start_combo(pool.pick_random())
+	elif d <= shoot_range and state_time >= wait:
 		_start_combo(_pick_combo())
 
 
@@ -214,6 +262,13 @@ func _is_invulnerable() -> bool:
 func _process_windup(_delta: float) -> void:
 	var p: float = minf(state_time / current_windup, 1.0)
 	match current_move:
+		Move.SLASH:
+			# The knife comes back over his shoulder.
+			var eased: float = 1.0 - (1.0 - p) * (1.0 - p)
+			knife_pivot.rotation = lerpf(KNIFE_REST, -swing_side * PULL_ANGLE, eased)
+			body.color = base_color.lerp(COLOR_KICK, p)
+		Move.DISENGAGE:
+			visual.scale.y = lerpf(1.0, 0.9, p)   # crouch to spring
 		Move.KICK:
 			# Crouch, then spring.
 			visual.scale.y = lerpf(1.0, 0.88, p)
@@ -233,7 +288,16 @@ func _process_windup(_delta: float) -> void:
 			if current_move == Move.POWER:
 				nocked_arrow.modulate = Color.WHITE.lerp(Color(2.2, 1.7, 0.6), p)
 	if state_time >= current_windup:
+		if current_move == Move.DISENGAGE:
+			# Spring backwards (the leap) if there's room... else just carry on.
+			if can_move and _best_leap_direction() != Vector2.ZERO:
+				_start_leap()
+			else:
+				_next_hit()
+			return
 		_change_state(State.ATTACK)
+		swing_hit_started = false
+		deflected_this_swing = false
 		_release()
 
 
@@ -259,6 +323,9 @@ func _release() -> void:
 			kick_hitbox.start()
 			Sfx.play("enemy_swing")
 			return
+		Move.SLASH:
+			Sfx.play("enemy_swing", 0.0, 0.2)
+			return
 	_pose_bow(0.0)
 	Sfx.play("bow_release")
 
@@ -273,6 +340,19 @@ func _shoot(direction: Vector2, speed: float, damage: float, is_power: bool) -> 
 
 func _process_attack(_delta: float) -> void:
 	var duration: float = kick_time if current_move == Move.KICK else release_time
+	if current_move == Move.SLASH:
+		duration = slash_time
+		if not deflected_this_swing:
+			var p: float = state_time / slash_time
+			knife_pivot.rotation = lerpf(-swing_side * PULL_ANGLE, swing_side * END_ANGLE, p)
+			var crossing: bool = absf(knife_pivot.rotation) <= HIT_ARC
+			if crossing and not swing_hit_started:
+				swing_hit_started = true
+				slash_hitbox.start()
+			elif not crossing and swing_hit_started:
+				slash_hitbox.stop()
+		if state_time >= duration and not deflected_this_swing:
+			swing_side = -swing_side
 	if current_move == Move.KICK:
 		visual.scale.y = 1.0
 	if state_time >= duration:
@@ -284,7 +364,7 @@ func _pose_bow(draw: float) -> void:
 	var nock_x: float = lerpf(STRING_REST, STRING_DRAWN, draw)
 	bow_string.points = PackedVector2Array([Vector2(8, -26), Vector2(nock_x, 0), Vector2(8, 26)])
 	nocked_arrow.position.x = nock_x
-	nocked_arrow.visible = draw > 0.02 and state == State.WINDUP and current_move != Move.KICK
+	nocked_arrow.visible = draw > 0.02 and state == State.WINDUP and current_move in [Move.SHOT, Move.SPREAD, Move.POWER, Move.RAIN]
 	if draw <= 0.02:
 		nocked_arrow.modulate = Color.WHITE
 
@@ -322,19 +402,22 @@ func _move(delta: float) -> void:
 # ================= HOOKS from BossBase =================
 func _on_combo_start() -> void:
 	deflected_this_volley = false
+	swing_side = 1.0
 	quick_next_attack = false
 
 
 func _on_windup_start() -> void:
 	if current_move == Move.POWER:
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -110), "!", COLOR_POWER, 30)
-	if current_move != Move.KICK:
+	if current_move in [Move.SHOT, Move.SPREAD, Move.POWER, Move.RAIN]:
 		Sfx.play("bow_draw", -6.0)
 
 
 func _on_state_changed(new_state: State) -> void:
 	if new_state != State.WINDUP:
 		_pose_bow(0.0)
+	if new_state == State.IDLE:
+		space_roll = randf()
 
 
 func _on_enrage() -> void:
@@ -354,10 +437,17 @@ func time_until_impact() -> float:
 		var travel: float = 0.0
 		if current_move == Move.RAIN:
 			travel = rain_delay
-		elif current_move != Move.KICK:
+		elif current_move == Move.SLASH:
+			travel = slash_time * (PULL_ANGLE - HIT_ARC) / (PULL_ANGLE + END_ANGLE)
+		elif current_move in [Move.SHOT, Move.SPREAD, Move.POWER]:
 			var speed: float = power_speed if current_move == Move.POWER else arrow_speed
 			travel = maxf(aim_pivot.global_position.distance_to(chest) - 52.0, 0.0) / speed
-		best = minf(best, current_windup - state_time + travel)
+		if current_move != Move.DISENGAGE:
+			best = minf(best, current_windup - state_time + travel)
+	elif state == State.ATTACK and current_move == Move.SLASH:
+		var offset: float = slash_time * (PULL_ANGLE - HIT_ARC) / (PULL_ANGLE + END_ANGLE)
+		if state_time <= offset:
+			best = minf(best, offset - state_time)
 	best = minf(best, next_strike_time())   # falling arrow rain
 	return best
 
@@ -379,5 +469,32 @@ func _on_kick_landed(_target: Node, result: String) -> void:
 	kick_hitbox.stop()
 	velocity = -Vector2.from_angle(aim_pivot.rotation) * 200.0
 	_add_posture(kick_deflect_posture)
-	if state == State.ATTACK and is_last_hit():
+	if state == State.ATTACK and _is_last_blow():
 		_change_state(State.STAGGER)
+
+
+## Is this the last real blow of the combo? (The spring away doesn't count.)
+func _is_last_blow() -> bool:
+	return is_last_hit() or (combo_index + 1 < combo.size() and combo[combo_index + 1][0] == Move.DISENGAGE)
+
+
+func _on_slash_landed(_target: Node, result: String) -> void:
+	if result != "deflected":
+		return
+	deflected_this_swing = true
+	slash_hitbox.stop()
+	velocity = -Vector2.from_angle(aim_pivot.rotation) * 160.0
+	var was_last: bool = _is_last_blow()
+	_add_posture(slash_deflect_posture)
+	# Deflect his last cut and he's caught off balance: no time to spring away.
+	if state == State.ATTACK and was_last:
+		_change_state(State.STAGGER)
+
+
+# ================= SECOND PHASE =================
+## Stormborn: faster arrows, a heavier rain, and he springs away more often.
+func _on_second_phase() -> void:
+	arrow_speed *= 1.15
+	power_speed *= 1.1
+	rain_count += 3
+	leap_cooldown *= 0.6

@@ -36,8 +36,8 @@ func _process(_delta: float) -> void:
 	liquid.color = LIQUID_FULL if has_potion else LIQUID_EMPTY
 	count_label.text = "x%d" % player.potions
 	key_label.modulate.a = 1.0 if has_potion else 0.35
-	# When full, deflects don't charge anything: hide the dots.
-	pips_box.visible = player.potions < player.max_potions
+	# Deflects only refill an EMPTY flask: the dots show up once you're out.
+	pips_box.visible = player.potions == 0
 	for i in pips.size():
 		pips[i].color = PIP_ON if i < player.parry_charge else PIP_OFF
 

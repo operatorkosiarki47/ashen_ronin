@@ -163,13 +163,14 @@ position = Vector2(100, 0)
 shape = SubResource("Shape_slash")
 
 [node name="SlamHitbox" type="Area2D" parent="AimPivot"]
-position = Vector2(130, 0)
+position = Vector2(120, 0)
 collision_layer = 0
 collision_mask = 2
 script = ExtResource("2_hitbox")
 ground_drop = 60.0
 ground_radii = Vector2(110, 70)
 area_kind = "ground"
+ground_orbit = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AimPivot/SlamHitbox"]
 position = Vector2(105, 0)

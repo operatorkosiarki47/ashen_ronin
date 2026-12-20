@@ -19,6 +19,7 @@ extends StaticBody2D
 var _rng := RandomNumberGenerator.new()
 var _t: float = 0.0
 var _round: bool = false   # round footprint (ellipse) instead of a box
+var cracks: int = 0       # a charging rhino cracks it... twice and it SHATTERS
 
 
 func _ready() -> void:
@@ -76,6 +77,8 @@ func _draw() -> void:
 		"candelabra": _draw_candelabra()
 		"statue": _draw_statue()
 		"gravestone": _draw_gravestone()
+	if cracks > 0:
+		_draw_cracks()
 
 
 func _draw_pillar(broken: bool) -> void:
@@ -260,3 +263,36 @@ static func _ellipse(center: Vector2, radii: Vector2, n: int) -> PackedVector2Ar
 		var a: float = TAU * i / n
 		pts.append(center + Vector2(cos(a) * radii.x, sin(a) * radii.y))
 	return pts
+
+
+# ============================ BREAKING ============================
+## Something heavy crashed into it (the Stone Rhino). The first time it
+## cracks; the second time it SHATTERS into rubble and is gone: cover runs out!
+## Returns true if it shattered.
+func crack() -> bool:
+	cracks += 1
+	queue_redraw()
+	if cracks < 2:
+		return false
+	GameFeel.spark(get_parent(), global_position + Vector2(0, -height * 0.5), Color(0.85, 0.78, 0.65), 90.0)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -height - 20), "SHATTERED!", Color(0.9, 0.82, 0.65), 22)
+	collision_layer = 0
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(self, "scale", Vector2(1.15, 0.05), 0.25).set_ease(Tween.EASE_IN)
+	tween.tween_property(self, "modulate:a", 0.0, 0.3)
+	tween.chain().tween_callback(queue_free)
+	return true
+
+
+func _draw_cracks() -> void:
+	var w: float = footprint.x * 0.5
+	var c := Color(0.06, 0.05, 0.05, 0.9)
+	for k in cracks:
+		var x: float = lerpf(-w * 0.4, w * 0.35, k)
+		var pts := PackedVector2Array()
+		var y: float = -height * 0.9
+		while y < -footprint.y:
+			pts.append(Vector2(x + _rng.randf_range(-7, 7), y))
+			y += _rng.randf_range(10, 22)
+		if pts.size() >= 2:
+			draw_polyline(pts, c, 2.5)

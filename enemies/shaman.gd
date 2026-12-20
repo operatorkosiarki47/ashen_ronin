@@ -11,22 +11,35 @@ extends BossBase
 ## SEEKER: a slow orb that CURVES after you. Deflect it back like any orb.
 ## BLINK: crowd him (or hit him too often) and he may vanish in a flash and
 ##   reappear far away... then fire an orb at once. Chasing him is a game.
+## NOVA: crowd him and the air crackles: a red ring AROUND HIM, then a burst
+##   of static. UNBLOCKABLE: back off (or dodge out).
+## RALLY: he can BAT a reflected orb back at you with his staff, faster!
+##   Deflect it again... the rally goes on until one of you misses.
+## His LIGHTNING aims where you are GOING: change direction!
 ##
 ## He drifts away from you, but slowly: chase him and he's vulnerable.
 ## Phase 2: faster casting, and a chain of lightning that follows you.
-enum Move { ORB, TWIN, LIGHTNING, STORM, STAFF, SEEKER, BLINK }
+enum Move { ORB, TWIN, LIGHTNING, STORM, STAFF, SEEKER, BLINK, NOVA, FAN }
 
 const ORB_SCENE: PackedScene = preload("res://enemies/orb.tscn")
 
 @export_group("Magic")
 @export var cast_range: float = 800.0
 @export var staff_range: float = 140.0
-@export var orb_speed: float = 380.0
+@export var orb_speed: float = 420.0
 @export var orb_damage: float = 20.0
 @export var seeker_speed: float = 260.0
 @export var blink_distance: float = 380.0   # how far from you he reappears
 @export var blink_chance: float = 0.5       # crowded: chance to blink away instead of the staff
-@export var strike_delay: float = 0.9
+@export var nova_chance: float = 0.35        # crowded: chance of a static burst around him
+@export var nova_radius: float = 165.0
+@export var nova_delay: float = 0.6
+@export var nova_damage: float = 22.0
+## A reflected orb coming at him: chance he bats it back (and the most times per orb).
+@export var return_chance: float = 0.45
+@export var max_returns: int = 2
+@export var strike_lead: float = 0.55        # lightning aims this much ahead of where you run
+@export var strike_delay: float = 0.8
 @export var strike_damage: float = 24.0
 @export var cast_time: float = 0.3          # after a cast, before the next windup
 @export var staff_time: float = 0.18
@@ -44,15 +57,20 @@ const HOVER_HEIGHT: float = 14.0
 
 var staff_combo: Array = [[Move.STAFF, 0.45]]
 var blink_combo: Array = [[Move.BLINK, 0.3], [Move.ORB, 0.45]]
+var nova_combo: Array = [[Move.NOVA, 0.25], [Move.ORB, 0.5]]
+var returns: int = 0   # orbs he batted back (stats, tests)
 var blinks: int = 0
 var live_orbs: Array = []
 var orbs_cast: int = 0
 var orbs_reflected: int = 0
 var hover_time: float = 0.0
+var storm_timer: float = 2.0
+@export var storm_interval: float = 3.2   # second phase: a bolt at you this often
 
 
 func _init() -> void:
 	display_name = "THE STORM SHAMAN"
+	player_potions = 2
 	short_name = "SHAMAN"
 	death_hint = "Deflect his orbs back at him. Step out of the red circles."
 	color_normal = Color(0.2, 0.18, 0.32)
@@ -73,11 +91,23 @@ func _init() -> void:
 		[[Move.ORB, 0.6], [Move.ORB, 0.5]],         # "Double orb"
 		[[Move.SEEKER, 0.8]],                       # "Seeker"
 		[[Move.SEEKER, 0.7], [Move.LIGHTNING, 0.45]],  # "Hunt": an orb chasing you INTO a circle
+		[[Move.FAN, 0.75]],                         # "Fan": five orbs in a wide fan
+		[[Move.TWIN, 0.6], [Move.LIGHTNING, 0.35], [Move.LIGHTNING, 0.3]],  # "Cross-fire"
+		[[Move.STORM, 0.7], [Move.ORB, 0.4]],       # "Caged": find the gap... with an orb coming
 	]
 	enraged_combos = [
 		[[Move.LIGHTNING, 0.3], [Move.LIGHTNING, 0.3], [Move.LIGHTNING, 0.3], [Move.ORB, 0.4]],  # "Chain lightning"
+		[[Move.SEEKER, 0.5], [Move.SEEKER, 0.4], [Move.STORM, 0.5]],  # "The hunt"
 	]
 	counter_combo = [[Move.BLINK, 0.2], [Move.ORB, 0.4]]   # breaking free: blinks away and fires
+	# ---- SECOND PHASE: "Eye of the storm" ----
+	second_phase_name = "THE STORM SHAMAN, EYE OF THE STORM"
+	second_phase_color = Color(0.1, 0.16, 0.42)
+	second_phase_aura = Color(0.5, 0.7, 1.0)
+	second_phase_combos = [
+		[[Move.FAN, 0.5], [Move.STORM, 0.5], [Move.FAN, 0.45]],              # "Tempest"
+		[[Move.NOVA, 0.3], [Move.BLINK, 0.2], [Move.SEEKER, 0.4], [Move.SEEKER, 0.35]],  # "Hunted"
+	]
 
 
 func _setup() -> void:
@@ -93,6 +123,12 @@ func _tick(delta: float) -> void:
 		hover_time += delta
 		visual.position.y = -HOVER_HEIGHT - sin(hover_time * 2.5) * 5.0
 	staff_gem.modulate = Color.WHITE.lerp(Color(1.6, 1.8, 2.5), 0.5 + 0.5 * sin(hover_time * 5.0))
+	# SECOND PHASE: the storm rages on its own: a bolt at you every few seconds.
+	if second_phase and _player_alive() and not state in [State.REBORN, State.DEAD, State.BROKEN, State.EXECUTED]:
+		storm_timer -= delta
+		if storm_timer <= 0.0:
+			storm_timer = storm_interval
+			_strike_at(player.global_position + player.velocity * strike_delay * strike_lead)
 
 
 func _animate(delta: float) -> void:
@@ -112,7 +148,13 @@ func _decide() -> void:
 		return
 	var d: float = global_position.distance_to(player.global_position)
 	if d < staff_range:
-		_start_combo(blink_combo if randf() < blink_chance else staff_combo)
+		var roll: float = randf()
+		if roll < blink_chance:
+			_start_combo(blink_combo)
+		elif roll < blink_chance + nova_chance:
+			_start_combo(nova_combo)
+		else:
+			_start_combo(staff_combo)
 	elif d <= cast_range:
 		_start_combo(_pick_combo())
 
@@ -129,7 +171,7 @@ func _process_windup(delta: float) -> void:
 		staff.rotation = lerpf(staff.rotation, -1.5, t)   # raised to the sky
 		if current_windup - state_time > 0.15:
 			_face_player()
-	var glow: Color = COLOR_STORM if current_move in [Move.LIGHTNING, Move.STORM] else COLOR_CAST
+	var glow: Color = COLOR_STORM if current_move in [Move.LIGHTNING, Move.STORM, Move.NOVA] else COLOR_CAST
 	body.color = base_color.lerp(glow, p)
 	if state_time >= current_windup:
 		_change_state(State.ATTACK)
@@ -145,13 +187,21 @@ func _cast() -> void:
 			_shoot_orb(aim.rotated(0.18))
 			_shoot_orb(aim.rotated(-0.18))
 		Move.LIGHTNING:
-			_strike_at(player.global_position)
+			# Aimed where you're HEADING, not where you are.
+			_strike_at(player.global_position + player.velocity * strike_delay * strike_lead)
+		Move.FAN:
+			for k in [-2, -1, 0, 1, 2]:
+				_shoot_orb(aim.rotated(k * 0.26))
+		Move.NOVA:
+			# Static all around HIM: get out of the ring!
+			ground_strike(global_position, nova_delay, nova_damage, "lightning", nova_radius)
+			Sfx.play("thunder", -6.0)
 		Move.STORM:
 			# The center, plus three around it: there are gaps between them.
 			var spin: float = randf() * TAU
 			_strike_at(player.global_position)
-			for k in 3:
-				_strike_at(player.global_position + Vector2.from_angle(spin + k * TAU / 3.0) * Vector2(150.0, 90.0))
+			for k in 4:
+				_strike_at(player.global_position + Vector2.from_angle(spin + k * TAU / 4.0) * Vector2(150.0, 90.0))
 		Move.STAFF:
 			staff_hitbox.start()
 			Sfx.play("enemy_swing")
@@ -273,3 +323,31 @@ func _blink() -> void:
 ## If he's interrupted mid-blink, don't leave him half-transparent.
 func _on_state_changed(_new_state: State) -> void:
 	visual.modulate.a = 1.0
+
+
+## RALLY: a reflected orb is about to hit him. Maybe he bats it back.
+func try_bat_orb(orb: Node) -> bool:
+	if state in [State.STAGGER, State.BROKEN, State.EXECUTED, State.DEAD, State.ENRAGE]:
+		return false
+	if orb.returns >= max_returns or not _player_alive():
+		return false
+	if randf() >= return_chance + (0.2 if enraged else 0.0):
+		return false
+	returns += 1
+	orb.bat_back(player)
+	_face_player()
+	staff.rotation = -2.2
+	create_tween().tween_property(staff, "rotation", 1.0, 0.12)
+	Sfx.play("deflect", 2.0)
+	GameFeel.spark(get_parent(), orb.global_position, Color(0.85, 0.6, 1.0), 44.0)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 20), "RETURNED!", Color(0.85, 0.6, 1.0), 22)
+	return true
+
+
+# ================= SECOND PHASE =================
+## Eye of the storm: he bats your orbs back more often (and longer rallies),
+## and lightning falls on you by itself every few seconds.
+func _on_second_phase() -> void:
+	return_chance = 0.6
+	max_returns = 3
+	storm_timer = 2.0

@@ -29,6 +29,7 @@ enum Move { CUT, LUNGE, FEINT, RIPOSTE, PIERCE, STEP }
 @export var lunge_damage: float = 22.0
 @export var riposte_damage: float = 26.0
 @export var riposte_windup: float = 0.45   # time to react after he parries you
+@export var riposte_windup_max: float = 0.95 # ...or as late as this (random each time)
 @export var pierce_damage: float = 30.0
 @export var step_time: float = 0.18
 @export var step_speed: float = 650.0
@@ -48,7 +49,18 @@ const HIT_ARC: float = 0.5
 @onready var cut_hitbox: Hitbox = $AimPivot/CutHitbox
 @onready var lunge_hitbox: Hitbox = $AimPivot/LungeHitbox
 
-var riposte_combo: Array = [[Move.RIPOSTE, 0.45]]
+## HIS ANSWERS when he parries you: picked at random, so you can't just
+## mash deflect the moment you recover. Read what he does!
+##   - a riposte, sometimes quick, sometimes held back  (deflect it)
+##   - a feint first, THEN the riposte                  (don't bite on the feint)
+##   - a red PIERCE                                      (dodge it!)
+## A windup of -1 means "random, between riposte_windup and riposte_windup_max".
+var riposte_answers: Array = [
+	[[Move.RIPOSTE, -1.0]],
+	[[Move.RIPOSTE, -1.0]],
+	[[Move.FEINT, 0.4], [Move.RIPOSTE, 0.32]],
+	[[Move.PIERCE, 0.6]],
+]
 var swing_side: float = 1.0
 var swing_hit_started: bool = false
 var deflected_this_swing: bool = false
@@ -58,6 +70,7 @@ var step_direction: Vector2 = Vector2.ZERO
 
 func _init() -> void:
 	display_name = "THE MIRROR DUELIST"
+	player_potions = 2
 	short_name = "DUELIST"
 	death_hint = "Don't swing into his guard. Strike right after his combos."
 	color_normal = Color(0.17, 0.16, 0.21)
@@ -83,6 +96,14 @@ func _init() -> void:
 		[[Move.STEP, 0.15], [Move.CUT, 0.3], [Move.STEP, 0.1], [Move.PIERCE, 0.45]],  # "Shadow fencing"
 	]
 	counter_combo = [[Move.RIPOSTE, 0.35]]   # hit too often while recovering: instant riposte
+	# ---- SECOND PHASE: "Shattered" ----
+	second_phase_name = "THE MIRROR DUELIST, SHATTERED"
+	second_phase_color = Color(0.3, 0.1, 0.34)
+	second_phase_aura = Color(0.85, 0.55, 1.0)
+	second_phase_combos = [
+		[[Move.STEP, 0.1], [Move.CUT, 0.25], [Move.STEP, 0.1], [Move.CUT, 0.22], [Move.STEP, 0.1], [Move.PIERCE, 0.4]],  # "Broken mirror"
+		[[Move.FEINT, 0.3], [Move.FEINT, 0.25], [Move.CUT, 0.2], [Move.FEINT, 0.2], [Move.LUNGE, 0.3], [Move.PIERCE, 0.45]],  # "Hall of mirrors"
+	]
 
 
 func _setup() -> void:
@@ -91,12 +112,12 @@ func _setup() -> void:
 	hitboxes = [cut_hitbox, lunge_hitbox]
 	for hb in hitboxes:
 		hb.hit_landed.connect(_on_hit_landed)
-	riposte_combo = [[Move.RIPOSTE, riposte_windup]]
 
 
 ## Is he "en garde" right now (= will he parry your swing)?
 func is_guarding() -> bool:
-	return state == State.IDLE
+	# Second phase: his guard comes back up a moment after his combos, too.
+	return state == State.IDLE or (second_phase and state == State.RECOVER and state_time >= 0.3)
 
 
 func _animate(delta: float) -> void:
@@ -134,7 +155,7 @@ func _parry(attack: Hitbox) -> void:
 	GameFeel.spark(get_parent(), aim_pivot.global_position + toward * 40.0, COLOR_GUARD, 40.0)
 	_face_player()
 	weapon_pivot.rotation = -1.6  # flick
-	_start_combo(riposte_combo)
+	_start_combo(_pick_riposte())
 
 
 # ================= WINDUP =================
@@ -302,3 +323,30 @@ func _start_step() -> void:
 	var query := PhysicsRayQueryParameters2D.create(global_position, global_position + step_direction * step_speed * step_time, 1)
 	if not get_world_2d().direct_space_state.intersect_ray(query).is_empty():
 		step_direction = -step_direction
+
+
+## One of his answers to a parry, with the riposte's timing rolled fresh.
+func _pick_riposte() -> Array:
+	var pool: Array = riposte_answers.duplicate()
+	if enraged:
+		pool.append([[Move.STEP, 0.1], [Move.RIPOSTE, 0.3]])   # slips around you first
+	var answer: Array = []
+	for hit in pool.pick_random():
+		var windup: float = hit[1]
+		if windup < 0.0:
+			windup = randf_range(riposte_windup, riposte_windup_max)
+		answer.append([hit[0], windup])
+	return answer
+
+
+func is_unblockable_move() -> bool:
+	return current_move in [Move.PIERCE]
+
+
+# ================= SECOND PHASE =================
+## Shattered: quicker answers to your mistakes (and more red piercings),
+## and his guard returns partway through his rest after a combo.
+func _on_second_phase() -> void:
+	riposte_windup_max = 0.75
+	riposte_answers.append([[Move.PIERCE, 0.45]])
+	riposte_answers.append([[Move.FEINT, 0.3], [Move.PIERCE, 0.35]])

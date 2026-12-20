@@ -74,6 +74,7 @@ const END_ANGLE: float = 1.5    # where a sweep ends, on the other side
 @onready var visual: Node2D = $Visual
 @onready var body: Polygon2D = $Visual/Body
 @onready var aim_pivot: Node2D = $AimPivot
+var weapon_outlines: Array[Line2D] = []
 @onready var weapon_pivot: Node2D = $AimPivot/WeaponPivot
 @onready var hitbox: Hitbox = $AimPivot/Hitbox
 @onready var health_bar: Bar = $HealthBar
@@ -107,12 +108,14 @@ func _ready() -> void:
 	hitbox.hit_landed.connect(_on_hit_landed)
 	critical_mark.visible = false
 	_update_bars()
+	weapon_outlines = WeaponLook.make_vivid(aim_pivot)
 
 
 func _physics_process(delta: float) -> void:
 	state_time += delta
 	if player == null:
 		player = get_tree().get_first_node_in_group("player")
+	_update_weapon_cue()
 
 	# Posture slowly recovers when you stop pressuring the dummy.
 	if state != State.BROKEN and state != State.EXECUTED:
@@ -385,3 +388,18 @@ func _add_posture(amount: float) -> void:
 func _update_bars() -> void:
 	health_bar.set_ratio(health / max_health)
 	posture_bar.set_ratio(posture / max_posture)
+
+
+## Same cue as the bosses: the weapon's outline flashes WHITE in the last
+## moment before the hit (deflect now!), RED if it can't be deflected.
+func _update_weapon_cue() -> void:
+	var color: Color = WeaponLook.OUTLINE_COLOR
+	var width: float = 2.0
+	if state == State.WINDUP or state == State.ATTACK:
+		var t: float = time_until_impact()
+		if t >= 0.0 and t <= BossBase.DEFLECT_CUE:
+			color = BossBase.CUE_COLOR_UNBLOCKABLE if hitbox.unblockable else BossBase.CUE_COLOR
+			width = 4.0
+	for line in weapon_outlines:
+		line.default_color = color
+		line.width = width
