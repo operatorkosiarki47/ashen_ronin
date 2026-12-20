@@ -97,7 +97,7 @@ var death_fall_time: float = 0.6
 var walk_bob_speed: float = 9.0
 var walk_bob_height: float = 4.0
 var aura_color: Color = Color(1.0, 0.8, 0.65)   # the faint light around it
-var player_potions: int = 2   # potions the platypus starts this fight with (set per boss)
+var player_potions: int = 2   # potions the player starts this fight with (set per boss)
 ## The second phase: set by each boss in _init().
 var second_phase_name: String = ""      # e.g. "THE IRON WARDEN, UNCHAINED"
 var second_phase_color: Color = Color(0.5, 0.08, 0.08)

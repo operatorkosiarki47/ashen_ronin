@@ -200,7 +200,7 @@ func _start_charge() -> void:
 	var to_player: float = global_position.distance_to(player.global_position) if player != null else 300.0
 	charge_left = to_player + charge_overshoot
 	skidding = false
-	collision_mask = WORLD_MASK   # runs THROUGH the platypus (the horn hurts, the body doesn't block)
+	collision_mask = WORLD_MASK   # runs THROUGH the player (the horn hurts, the body doesn't block)
 	charge_hitbox.start()
 	Sfx.play("thrust", 3.0, 0.0)
 

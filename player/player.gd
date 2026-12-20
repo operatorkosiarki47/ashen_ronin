@@ -496,7 +496,7 @@ func is_in_deflect_window() -> bool:
 
 
 func _on_deflect_success(attacker_direction: Vector2) -> void:
-	wink_left = 0.3   # cheeky wink after a perfect deflect
+	eye_flare = 1.0   # the eye under the hat flares
 	var spark_pos: Vector2 = global_position + Vector2(0.0, -aim_height) + attacker_direction * 40.0
 	GameFeel.spark(get_parent(), spark_pos, Color(1.0, 0.95, 0.6))
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "DEFLECT!", Color(1.0, 0.9, 0.3), 22)
@@ -834,44 +834,70 @@ func _update_facing_look() -> void:
 		move_child(aim_pivot, visual.get_index())
 
 
-# ================= STYLE: the swagger =================
+# ================= STYLE: cloth, breath and the glowing eye =================
 var style_time: float = 0.0
-var wink_timer: float = 3.0
-var wink_left: float = 0.0
+var eye_flare: float = 0.0   # 1 right after a perfect deflect, fades out
 
-## The scarf, coat tails and hat feather flow behind him: a gentle sway
-## standing still, streaming out when he runs or dodges.
+## The scarf, cloak, coat tails and hat cord flow behind the ronin: a gentle
+## sway standing still, streaming out when running or dodging.
 func _animate_style(delta: float) -> void:
 	style_time += delta
 	var scarf: Node2D = visual.get_node_or_null("ScarfTail")
-	var coat: Node2D = visual.get_node_or_null("CoatTail")
-	var feather: Node2D = visual.get_node_or_null("Hat/Feather")
 	if scarf == null:
 		return
 	var run: float = clampf(velocity.length() / speed, 0.0, 1.6)   # 0 standing, 1 running, more when dodging
 	var t: float = 1.0 - exp(-10.0 * delta)
-	scarf.rotation = lerpf(scarf.rotation, -0.35 * run + sin(style_time * (4.0 + 6.0 * run)) * (0.08 + 0.1 * run), t)
-	scarf.scale.x = lerpf(scarf.scale.x, 1.0 + 0.25 * run, t)
+	scarf.rotation = lerpf(scarf.rotation, -0.3 * run + sin(style_time * (3.0 + 6.0 * run)) * (0.07 + 0.1 * run), t)
+	scarf.scale.x = lerpf(scarf.scale.x, 1.0 + 0.3 * run, t)
+	var cape: Node2D = visual.get_node_or_null("Tail")
+	if cape != null:
+		cape.rotation = lerpf(cape.rotation, 0.32 * run + sin(style_time * (1.8 + 5.0 * run)) * (0.04 + 0.06 * run), t)
+	var coat: Node2D = visual.get_node_or_null("CoatTail")
 	if coat != null:
-		coat.rotation = lerpf(coat.rotation, -0.3 * run + sin(style_time * (2.5 + 5.0 * run)) * (0.04 + 0.07 * run), t)
-	if feather != null:
-		feather.rotation = lerpf(feather.rotation, -0.15 * run + sin(style_time * 3.0 + 1.0) * 0.06, t)
-	# The big flat platypus tail swishes; standing still, a little hip sway.
-	var tail: Node2D = visual.get_node_or_null("Tail")
-	if tail != null:
-		tail.rotation = sin(style_time * (2.2 + 6.0 * run)) * (0.12 + 0.1 * run)
-	visual.skew = lerpf(visual.skew, sin(style_time * 2.2) * 0.05 * (1.0 - minf(run, 1.0)), t)
-	# A wink now and then (and right after a perfect deflect).
-	wink_timer -= delta
-	if wink_timer <= 0.0:
-		wink_timer = randf_range(3.0, 6.0)
-		wink_left = 0.22
-	wink_left = maxf(wink_left - delta, 0.0)
-	var winking: bool = wink_left > 0.0
-	for part in ["EyeWhite", "EyeIris", "EyePupil", "EyeShine", "Lid", "Lashes"]:
-		var n: CanvasItem = eye.get_node_or_null(part)
-		if n != null:
-			n.visible = not winking
-	var wink_line: CanvasItem = eye.get_node_or_null("WinkLine")
-	if wink_line != null:
-		wink_line.visible = winking
+		coat.rotation = lerpf(coat.rotation, 0.3 * run + sin(style_time * (2.5 + 5.0 * run) + 0.7) * (0.04 + 0.07 * run), t)
+	var cord: Node2D = visual.get_node_or_null("Hat/Feather")
+	if cord != null:
+		cord.rotation = lerpf(cord.rotation, 0.4 * run + sin(style_time * 3.0 + 1.0) * 0.12, t)
+	# Breathing: a slow, slight rise and fall while standing.
+	visual.skew = lerpf(visual.skew, sin(style_time * 1.6) * 0.02 * (1.0 - minf(run, 1.0)), t)
+	# The eye glows softly, and FLARES after a perfect deflect.
+	eye_flare = maxf(eye_flare - delta * 2.5, 0.0)
+	var halo: Node2D = eye.get_node_or_null("EyeHalo")
+	if halo != null:
+		var pulse: float = 0.85 + 0.15 * sin(style_time * 2.4)
+		halo.scale = Vector2.ONE * (pulse + 0.7 * eye_flare)
+		halo.modulate.a = 0.8 + 0.9 * eye_flare
+	_update_arm()
+
+
+## The sword arm: shoulder -> bent elbow -> hand on the grip, every frame,
+## so the ronin really holds the sword through every swing.
+const SHOULDER := Vector2(5.5, -46.0)   # in the Visual's drawing
+const ARM_SEGMENT := 12.5               # upper arm = forearm length
+
+func _update_arm() -> void:
+	var arm: Line2D = aim_pivot.get_node_or_null("Arm")
+	if arm == null:
+		return
+	var shoulder: Vector2 = visual.to_global(SHOULDER)
+	var hand: Vector2 = sword.to_global(Vector2(9.0, 0.0))
+	var reach: Vector2 = hand - shoulder
+	var elbow: Vector2 = shoulder + reach * 0.5
+	var half: float = reach.length() * 0.5
+	if half < ARM_SEGMENT and half > 0.01:
+		var bend: Vector2 = reach.orthogonal().normalized()
+		if bend.y < 0.0:
+			bend = -bend   # elbows bend downward
+		elbow += bend * sqrt(ARM_SEGMENT * ARM_SEGMENT - half * half)
+	var pts := PackedVector2Array([aim_pivot.to_local(shoulder), aim_pivot.to_local(elbow), aim_pivot.to_local(hand)])
+	arm.points = pts
+	var outline: Line2D = aim_pivot.get_node("ArmOutline")
+	outline.points = pts
+	var hand_node: Node2D = aim_pivot.get_node("Hand")
+	hand_node.position = pts[2]
+	var wrist: Vector2 = pts[2].lerp(pts[1], 0.28)
+	var across: Vector2 = (pts[2] - pts[1]).orthogonal().normalized() * 1.6
+	(aim_pivot.get_node("Bracelet") as Line2D).points = PackedVector2Array([wrist - across, wrist + across])
+	# Hurt flashes and dodge fading apply to the arm too.
+	for n in [arm, outline, hand_node, aim_pivot.get_node("Bracelet")]:
+		n.modulate = visual.modulate

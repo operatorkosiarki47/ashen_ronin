@@ -77,6 +77,8 @@ func run() -> void:
 		# The body drawing vs the hurtbox.
 		var body_node: Node2D = fighter.get_node("Visual/Body")
 		var body: Rect2 = poly_rect(body_node, fighter)
+		if fighter.has_node("Visual/Head") and nm == "Player":
+			body = body.merge(poly_rect(fighter.get_node("Visual/Head"), fighter))   # her head is its own shape
 		var hurt: Rect2 = hurt_rect(fighter)
 		var overlap: float = iou(body, hurt)
 		check("%s: body drawing covers its hurtbox (overlap %d%%, body %s, hurtbox %s)" % [nm, int(overlap * 100), str(body), str(hurt)], overlap >= 0.75)
