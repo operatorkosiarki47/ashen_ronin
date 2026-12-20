@@ -86,6 +86,164 @@ static func floating_text(parent: Node, where: Vector2, text: String, color: Col
 	tween.chain().tween_callback(label.queue_free)
 
 
+# ======================= IMPACTS: the "weight" of a blow =======================
+## A blow lands: a white-hot FLASH at the point of contact, STREAKS flying
+## out along the blow, and SPARKS that spray, fall and bounce on the floor.
+##   dir      - the way the blow travels (sparks fly that way); ZERO = all around
+##   strength - 1 = a normal hit, 2 = a critical, 0.5 = a glancing touch
+static func impact(parent: Node, where: Vector2, dir: Vector2, color: Color, strength: float = 1.0) -> void:
+	# 1) The flash: a bright disc that pops and vanishes in a tenth of a second.
+	var flash := Polygon2D.new()
+	flash.polygon = _circle(Vector2.ZERO, 22.0 * strength, 14)
+	flash.color = Color(1.0, 1.0, 1.0, 0.95)
+	flash.z_index = 60
+	flash.material = unshaded()
+	parent.add_child(flash)
+	flash.global_position = where
+	var t := flash.create_tween().set_parallel(true)
+	t.tween_property(flash, "scale", Vector2.ONE * 0.2, 0.1).from(Vector2.ONE * 1.3)
+	t.tween_property(flash, "modulate", Color(color.r, color.g, color.b, 0.0), 0.1)
+	t.chain().tween_callback(flash.queue_free)
+	# 2) Streaks: thin lines shooting out, like the air splitting.
+	var count: int = int(5 + 4 * strength)
+	for i in count:
+		var a: float = randf() * TAU if dir == Vector2.ZERO else dir.angle() + randf_range(-0.9, 0.9)
+		var line := Line2D.new()
+		var length: float = randf_range(18.0, 42.0) * strength
+		line.points = PackedVector2Array([Vector2.ZERO, Vector2(length, 0)])
+		line.width = randf_range(2.0, 3.5) * minf(strength, 1.5)
+		line.default_color = color.lightened(0.4)
+		line.z_index = 59
+		line.material = unshaded()
+		parent.add_child(line)
+		line.global_position = where
+		line.rotation = a
+		var dist: float = randf_range(30.0, 70.0) * strength
+		var lt := line.create_tween().set_parallel(true)
+		lt.tween_property(line, "global_position", where + Vector2.from_angle(a) * dist, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		lt.tween_property(line, "scale:x", 0.1, 0.16).from(1.0)
+		lt.tween_property(line, "modulate:a", 0.0, 0.16)
+		lt.chain().tween_callback(line.queue_free)
+	# 3) Sparks: hot bits that spray out, then fall under gravity.
+	var sparks := CPUParticles2D.new()
+	sparks.one_shot = true
+	sparks.explosiveness = 1.0
+	sparks.amount = int(10 + 10 * strength)
+	sparks.lifetime = 0.5
+	sparks.local_coords = false
+	sparks.direction = Vector2.UP if dir == Vector2.ZERO else dir
+	sparks.spread = 180.0 if dir == Vector2.ZERO else 55.0
+	sparks.initial_velocity_min = 180.0 * strength
+	sparks.initial_velocity_max = 520.0 * strength
+	sparks.gravity = Vector2(0, 1100)
+	sparks.damping_min = 80.0
+	sparks.damping_max = 200.0
+	sparks.scale_amount_min = 2.0
+	sparks.scale_amount_max = 3.5
+	sparks.particle_flag_align_y = true
+	sparks.texture = _spark_texture()
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
+	ramp.colors = PackedColorArray([Color(1, 1, 1, 1), color, Color(color.r, color.g * 0.4, color.b * 0.2, 0.0)])
+	sparks.color_ramp = ramp
+	sparks.z_index = 58
+	sparks.material = unshaded()
+	parent.add_child(sparks)
+	sparks.global_position = where
+	sparks.emitting = true
+	sparks.finished.connect(sparks.queue_free)
+
+
+## BLOOD: dark drops spraying from a wound (they fall, and leave a stain on
+## the floor that slowly fades away).
+static func blood(parent: Node, where: Vector2, feet: Vector2, dir: Vector2, amount: float = 1.0) -> void:
+	var drops := CPUParticles2D.new()
+	drops.one_shot = true
+	drops.explosiveness = 0.9
+	drops.amount = int(12 * amount) + 4
+	drops.lifetime = 0.6
+	drops.local_coords = false
+	drops.direction = dir if dir != Vector2.ZERO else Vector2.UP
+	drops.spread = 40.0
+	drops.initial_velocity_min = 120.0
+	drops.initial_velocity_max = 380.0
+	drops.gravity = Vector2(0, 1300)
+	drops.scale_amount_min = 2.0
+	drops.scale_amount_max = 4.5
+	drops.color = Color(0.55, 0.02, 0.04)
+	drops.z_index = 57
+	parent.add_child(drops)
+	drops.global_position = where
+	drops.emitting = true
+	drops.finished.connect(drops.queue_free)
+	# The stain: a few dark blots on the floor, a little way along the blow.
+	var stain := Node2D.new()
+	stain.z_index = -4
+	for i in int(2 + 2 * amount):
+		var blot := Polygon2D.new()
+		var r: float = randf_range(3.0, 8.0) * amount
+		blot.polygon = _circle(Vector2.ZERO, r, 10)
+		blot.scale = Vector2(1.0, 0.5)
+		blot.position = Vector2(dir.x, dir.y * 0.5) * randf_range(10.0, 55.0) + Vector2(randf_range(-10, 10), randf_range(-5, 5))
+		blot.color = Color(0.32, 0.02, 0.03, 0.85)
+		stain.add_child(blot)
+	parent.add_child(stain)
+	stain.global_position = feet
+	var st := stain.create_tween()
+	st.tween_interval(3.0)
+	st.tween_property(stain, "modulate:a", 0.0, 2.0)
+	st.tween_callback(stain.queue_free)
+
+
+## The whole SCREEN reacts to a big blow: colors split apart for an
+## instant (chromatic aberration), the picture flares and kicks inward.
+## `hurt` > 0 also bleeds red into the edges (when YOU get hit).
+static var screen_material: ShaderMaterial = null   # set by the arena (ArenaDecor)
+
+static func screen_pulse(node: Node, amount: float, hurt: float = 0.0) -> void:
+	if screen_material == null or not is_instance_valid(node) or not node.is_inside_tree():
+		return
+	var tween := node.get_tree().create_tween().set_parallel(true)
+	tween.set_ignore_time_scale(true)   # (hitstop slows time; the flash shouldn't)
+	tween.tween_method(func(v): screen_material.set_shader_parameter("impact", v), amount, 0.0, 0.28).set_ease(Tween.EASE_OUT)
+	if hurt > 0.0:
+		tween.tween_method(func(v): screen_material.set_shader_parameter("hurt", v), hurt, 0.0, 0.55).set_ease(Tween.EASE_OUT)
+
+
+## A SILHOUETTE: draws anything as one flat glowing color (keeping its
+## shape and transparency). Used for the dodge's ghosts.
+static var _silhouette: ShaderMaterial = null
+
+static func silhouette_material() -> ShaderMaterial:
+	if _silhouette == null:
+		var shader := Shader.new()
+		shader.code = "shader_type canvas_item;\nrender_mode unshaded;\nuniform vec4 tint : source_color = vec4(0.55, 0.85, 1.0, 1.0);\nvoid fragment() { COLOR = vec4(tint.rgb, COLOR.a * texture(TEXTURE, UV).a * tint.a); }\n"
+		_silhouette = ShaderMaterial.new()
+		_silhouette.shader = shader
+	return _silhouette
+
+
+## A soft round dot, stretched by the particles into a streak of light.
+static var _spark_tex: Texture2D = null
+
+static func _spark_texture() -> Texture2D:
+	if _spark_tex == null:
+		var img := Image.create(4, 12, false, Image.FORMAT_RGBA8)
+		for y in 12:
+			for x in 4:
+				var a: float = (1.0 - absf(x - 1.5) / 2.0) * (1.0 - absf(y - 5.5) / 6.0)
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(a * 1.6, 0.0, 1.0)))
+		_spark_tex = ImageTexture.create_from_image(img)
+	return _spark_tex
+
+
+static func _circle(center: Vector2, r: float, n: int) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in n:
+		pts.append(center + Vector2.from_angle(TAU * i / n) * r)
+	return pts
+
+
 ## Effects and warnings must stay bright in the dark arenas.
 static var _unshaded: CanvasItemMaterial = null
 

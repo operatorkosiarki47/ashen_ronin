@@ -400,6 +400,9 @@ func _take_damage(damage: float) -> void:
 	GameFeel.floating_text(get_parent(), global_position + Vector2(randf_range(-20, 20), -head_height), str(int(damage)), Color.WHITE)
 	visual.modulate = Color(2.5, 2.5, 2.5)
 	create_tween().tween_property(visual, "modulate", Color.WHITE, 0.15)
+	# FLINCH: the body jerks (leans) for an instant, then snaps back.
+	visual.skew = randf_range(0.12, 0.2) * (1.0 if randf() < 0.5 else -1.0)
+	create_tween().tween_property(visual, "skew", 0.0, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	if health <= 0.0:
 		_die()
 	elif not enraged and health <= max_health * 0.5:
@@ -417,6 +420,13 @@ func _add_posture(amount: float) -> void:
 		Sfx.play("stance_break")
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 30), "STANCE BROKEN!", Color(1.0, 0.6, 0.2), 26)
 		GameFeel.hitstop(self, 0.15)
+		# The big moment: a burst of sparks, the screen flares, the camera leans in.
+		GameFeel.impact(get_parent(), global_position + Vector2(0, -body_center), Vector2.ZERO, Color(1.0, 0.6, 0.2), 1.8)
+		GameFeel.shockwave(get_parent(), global_position, Color(1.0, 0.6, 0.25, 0.9), 150.0)
+		GameFeel.screen_pulse(self, 0.8)
+		if player != null and player.has_method("punch_zoom"):
+			player.punch_zoom(0.08)
+			player.shake(6.0, 0.25)
 
 
 func _die() -> void:
@@ -510,6 +520,8 @@ func _become_second_phase() -> void:
 		aura.energy = 0.9
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 60), "...AND RISES AGAIN", Color(1.0, 0.2, 0.15), 32)
 	GameFeel.shockwave(get_parent(), global_position, second_phase_aura, 200.0)
+	GameFeel.screen_pulse(self, 0.9)
+	GameFeel.impact(get_parent(), global_position + Vector2(0, -body_center), Vector2.ZERO, second_phase_aura, 1.6)
 	Sfx.play("slam", 4.0, 0.0)
 	if player != null and player.has_method("shake"):
 		player.shake(10.0, 0.6)

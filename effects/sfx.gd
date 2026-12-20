@@ -5,19 +5,35 @@ extends Node
 ## script can use it by name:  Sfx.play("deflect")
 ## (Project > Project Settings > Globals > Autoload shows it.)
 ##
-## Each sound is SYNTHESIZED when the game starts, like on old game consoles:
+## Each sound is SYNTHESIZED when the game starts, like on old game consoles,
+## from a few building blocks, LAYERED like a real sound designer would:
 ##   - TONES: sine waves (pure pitches). Several inharmonic tones that fade
 ##     at different speeds = a metallic CLANG. A tone sliding down = a THUD.
+##     Two tones a few Hz apart "beat" against each other: a shimmering ring.
 ##   - NOISE: random values = "shhh". Filtered (only some frequencies kept)
 ##     it becomes a WHOOSH, a CRUNCH or a BOOM.
-##   - ENVELOPES: how loud the sound is over time (quick attack, fade out).
+##   - CLICKS: a tiny sharp spike at the very start: the "attack" that makes
+##     an impact feel instant and hard.
+##   - SATURATION: squashing the loud parts (like an overdriven amp) makes a
+##     sound fatter and punchier.
+##   - REVERB: the sound bouncing off stone walls, fading out. It's what makes
+##     a clang sound like it happened in a big dark hall.
+##   - VARIANTS: the sounds you hear most (hits, deflects, swings) are built
+##     several times with small random differences, and one is picked at
+##     random each time, so repeats never sound robotic.
 ##
 ## Later you can replace any of these with real recorded sounds: put a .wav
 ## or .ogg file in the project and set sounds["deflect"] = load("res://...").
 
-const RATE: int = 22050  # samples per second
+const RATE: int = 32000  # samples per second
+## Building every sound takes a second or two, so the first time they're
+## SAVED (in the user folder) and loaded from there next time. Change any
+## sound? Bump this number and they're rebuilt once.
+const SOUND_VERSION: int = 2
+const CACHE_DIR: String = "user://sfx_cache"
 
-var sounds: Dictionary = {}           # name -> AudioStreamWAV
+var sounds: Dictionary = {}           # name -> AudioStreamWAV (the first variant)
+var variants: Dictionary = {}         # name -> [AudioStreamWAV, ...]
 var history: Array[String] = []       # recently played (tests read this)
 var _players: Array[AudioStreamPlayer] = []
 var _next_player: int = 0
@@ -25,17 +41,20 @@ var _next_player: int = 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	# Several players, so sounds can overlap (a swing AND a clang at once).
-	for i in 12:
+	# Several players, so sounds can overlap (a swing AND a clang AND a boom).
+	for i in 16:
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"  # the "Sound effects" volume slider controls this bus
 		add_child(p)
 		_players.append(p)
-	_build_sounds()
+	if not _load_cache():
+		_build_sounds()
+		_save_cache()
 
 
-## Play a sound by name. A little random pitch keeps repeats from sounding robotic.
-func play(sound_name: String, volume_db: float = 0.0, pitch_variation: float = 0.06) -> void:
+## Play a sound by name. A little random pitch keeps repeats from sounding
+## robotic. `pitch` shifts the whole sound (1.5 = higher, 0.7 = deeper).
+func play(sound_name: String, volume_db: float = 0.0, pitch_variation: float = 0.06, pitch: float = 1.0) -> void:
 	if not sounds.has(sound_name):
 		push_warning("Sfx: no sound called '%s'" % sound_name)
 		return
@@ -44,154 +63,250 @@ func play(sound_name: String, volume_db: float = 0.0, pitch_variation: float = 0
 		history.pop_front()
 	var p: AudioStreamPlayer = _players[_next_player]
 	_next_player = (_next_player + 1) % _players.size()
-	p.stream = sounds[sound_name]
+	var choices: Array = variants.get(sound_name, [])
+	p.stream = choices.pick_random() if choices.size() > 1 else sounds[sound_name]
 	p.volume_db = volume_db
-	p.pitch_scale = randf_range(1.0 - pitch_variation, 1.0 + pitch_variation)
+	p.pitch_scale = maxf(pitch * randf_range(1.0 - pitch_variation, 1.0 + pitch_variation), 0.05)
 	p.play()
+
+
+func _add(sound_name: String, wav: AudioStreamWAV) -> void:
+	if not variants.has(sound_name):
+		variants[sound_name] = []
+		sounds[sound_name] = wav
+	variants[sound_name].append(wav)
+
+
+# ======================= THE CACHE =======================
+func _save_cache() -> void:
+	DirAccess.make_dir_recursive_absolute(CACHE_DIR)
+	var manifest := {"version": SOUND_VERSION, "rate": RATE, "counts": {}}
+	for sound_name in variants:
+		var list: Array = variants[sound_name]
+		manifest.counts[sound_name] = list.size()
+		for i in list.size():
+			ResourceSaver.save(list[i], "%s/%s_%d.res" % [CACHE_DIR, sound_name, i])
+	var file := FileAccess.open(CACHE_DIR + "/manifest.dat", FileAccess.WRITE)
+	if file != null:
+		file.store_var(manifest)
+
+
+## True if every sound came back from the cache (same version).
+func _load_cache() -> bool:
+	var file := FileAccess.open(CACHE_DIR + "/manifest.dat", FileAccess.READ)
+	if file == null:
+		return false
+	var manifest = file.get_var()
+	if not manifest is Dictionary or manifest.get("version") != SOUND_VERSION or manifest.get("rate") != RATE:
+		return false
+	var loaded_sounds := {}
+	var loaded_variants := {}
+	for sound_name in manifest.counts:
+		var list: Array = []
+		for i in manifest.counts[sound_name]:
+			var wav = ResourceLoader.load("%s/%s_%d.res" % [CACHE_DIR, sound_name, i], "", ResourceLoader.CACHE_MODE_IGNORE)
+			if not wav is AudioStreamWAV:
+				return false
+			list.append(wav)
+		loaded_variants[sound_name] = list
+		loaded_sounds[sound_name] = list[0]
+	sounds = loaded_sounds
+	variants = loaded_variants
+	return true
 
 
 # ======================= THE SOUNDS =======================
 func _build_sounds() -> void:
 	var b: PackedFloat32Array
 
-	# Player sword swing: a quick airy whoosh.
-	b = _buffer(0.18)
-	_noise(b, 0.0, 0.18, 1.0, 0.06, 900.0, 3500.0, 300.0, 1200.0)
-	sounds["swing"] = _to_wav(b, 0.5)
+	for v in 3:
+		var r: float = randf_range(0.9, 1.1)   # each variant a little different
+		# Player sword swing: a sharp airy whoosh that rises, then a thin "shing".
+		b = _buffer(0.22)
+		_noise(b, 0.0, 0.2, 1.0, 0.05, 1200.0 * r, 5200.0 * r, 500.0, 1800.0)
+		_noise(b, 0.04, 0.12, 0.35, 0.02, 9000.0, 7000.0, 4500.0 * r, 4000.0)
+		_tone(b, 0.0, 0.16, 240.0 * r, 160.0 * r, 0.18, 14.0)
+		_add("swing", _to_wav(_reverb(b, 0.12, 0.5), 0.5))
 
-	# Sword hits flesh/armor: short thud + crunch.
-	b = _buffer(0.2)
-	_tone(b, 0.0, 0.2, 220.0, 70.0, 1.0, 22.0)
-	_noise(b, 0.0, 0.06, 0.8, 0.002, 2500.0, 1200.0, 200.0, 200.0)
-	sounds["hit"] = _to_wav(b, 0.7)
+		# Sword HITS flesh/armor: a hard click, a fat body thump, a wet crunch,
+		# and a short ringing slice on top. Saturated: it should feel HEAVY.
+		b = _buffer(0.3)
+		_click(b, 0.0, 1.0)
+		_tone(b, 0.0, 0.25, 190.0 * r, 48.0, 1.3, 16.0)
+		_tone(b, 0.0, 0.12, 95.0, 40.0, 0.9, 18.0)                         # sub punch
+		_noise(b, 0.0, 0.09, 1.0, 0.001, 3200.0 * r, 900.0, 250.0, 150.0)  # crunch
+		_noise(b, 0.0, 0.05, 0.5, 0.001, 9000.0, 6000.0, 3500.0, 3000.0)  # slice
+		_saturate(b, 2.2)
+		_add("hit", _to_wav(_reverb(b, 0.14, 0.6), 0.85))
 
-	# Player gets hurt: lower, heavier thud.
-	b = _buffer(0.28)
-	_tone(b, 0.0, 0.28, 160.0, 45.0, 1.0, 14.0)
-	_noise(b, 0.0, 0.1, 0.9, 0.002, 3000.0, 800.0, 150.0, 150.0)
-	sounds["hurt"] = _to_wav(b, 0.8)
+		# DEFLECT: a bright metallic CLANG in a stone hall. Inharmonic partials
+		# (ratios that aren't whole numbers) make metal sound like metal; each
+		# partial is doubled a few Hz apart, so the ring SHIMMERS as it fades.
+		# Under it: a hard click and a low thump (the force of the blow).
+		b = _buffer(0.6)
+		var f: float = 1250.0 * r
+		for partial in [[1.0, 1.0, 5.0], [1.51, 0.55, 7.0], [2.76, 0.45, 9.0], [5.4, 0.25, 14.0], [0.5, 0.35, 8.0], [3.93, 0.2, 12.0]]:
+			_tone(b, 0.0, 0.6, f * partial[0], f * partial[0], partial[1], partial[2])
+			_tone(b, 0.0, 0.6, f * partial[0] + 3.5, f * partial[0] + 3.5, partial[1] * 0.6, partial[2])
+		_click(b, 0.0, 1.6)
+		_noise(b, 0.0, 0.03, 1.3, 0.0005, 12000.0, 7000.0, 3000.0, 3000.0)   # the spark "tsss"
+		_tone(b, 0.0, 0.14, 210.0, 70.0, 0.9, 20.0)                            # the weight behind it
+		_saturate(b, 1.4)
+		_add("deflect", _to_wav(_reverb(b, 0.32, 0.9, 0.9), 0.85))
 
-	# DEFLECT: a bright metallic CLANG. Inharmonic partials (ratios that
-	# aren't whole numbers) are what makes metal sound like metal.
-	b = _buffer(0.75)
-	for partial in [[1250.0, 1.0, 6.0], [1250.0 * 1.51, 0.5, 8.0], [1250.0 * 2.76, 0.45, 10.0], [1250.0 * 5.4, 0.25, 16.0], [620.0, 0.3, 9.0]]:
-		_tone(b, 0.0, 0.75, partial[0], partial[0], partial[1], partial[2])
-	_noise(b, 0.0, 0.025, 1.2, 0.001, 9000.0, 6000.0, 2500.0, 2500.0)
-	sounds["deflect"] = _to_wav(b, 0.8)
+		# Enemy swing: a deeper swish.
+		b = _buffer(0.26)
+		_noise(b, 0.0, 0.25, 1.0, 0.08, 600.0 * r, 2600.0 * r, 150.0, 700.0)
+		_tone(b, 0.03, 0.2, 120.0 * r, 170.0 * r, 0.2, 8.0)
+		_add("enemy_swing", _to_wav(_reverb(b, 0.12, 0.6), 0.6))
+
+		# Player gets hurt: a heavy body blow, a crack, a low groan of pain.
+		b = _buffer(0.35)
+		_click(b, 0.0, 0.9)
+		_tone(b, 0.0, 0.32, 150.0 * r, 40.0, 1.2, 11.0)
+		_tone(b, 0.0, 0.2, 70.0, 35.0, 1.0, 12.0)
+		_noise(b, 0.0, 0.12, 1.0, 0.002, 3500.0, 700.0, 150.0, 120.0)
+		_tone(b, 0.03, 0.25, 260.0 * r, 190.0 * r, 0.25, 9.0)   # the "uhh"
+		_saturate(b, 2.5)
+		_add("hurt", _to_wav(_reverb(b, 0.12, 0.5), 0.85))
 
 	# LATE deflect: a dull, short clink. Not as satisfying, on purpose.
-	b = _buffer(0.25)
+	b = _buffer(0.3)
 	_tone(b, 0.0, 0.25, 700.0, 680.0, 1.0, 22.0)
 	_tone(b, 0.0, 0.25, 1890.0, 1850.0, 0.4, 30.0)
+	_click(b, 0.0, 0.6)
 	_noise(b, 0.0, 0.04, 0.8, 0.001, 3000.0, 2000.0, 400.0, 400.0)
-	sounds["late_deflect"] = _to_wav(b, 0.6)
+	_add("late_deflect", _to_wav(_reverb(b, 0.15, 0.5), 0.6))
 
-	# Enemy swing: a deeper swish.
-	b = _buffer(0.22)
-	_noise(b, 0.0, 0.22, 1.0, 0.08, 500.0, 2200.0, 150.0, 600.0)
-	sounds["enemy_swing"] = _to_wav(b, 0.55)
+	# Boss swing: big, slow, heavy whoosh with a rumble under it.
+	b = _buffer(0.4)
+	_noise(b, 0.0, 0.38, 1.0, 0.12, 350.0, 1700.0, 70.0, 300.0)
+	_tone(b, 0.05, 0.3, 80.0, 140.0, 0.35, 5.0)
+	_noise(b, 0.08, 0.25, 0.3, 0.05, 4000.0, 2500.0, 1500.0, 1200.0)
+	_add("heavy_swing", _to_wav(_reverb(b, 0.18, 0.7), 0.75))
 
-	# Boss swing: big, slow, heavy whoosh.
+	# DODGE: a quick cloth-and-air "fwip".
+	b = _buffer(0.2)
+	_noise(b, 0.0, 0.18, 1.0, 0.01, 4000.0, 1200.0, 900.0, 300.0)
+	_noise(b, 0.0, 0.08, 0.4, 0.005, 8000.0, 6000.0, 3000.0, 2500.0)
+	_add("dodge", _to_wav(b, 0.45))
+
+	# SLAM: a deep BOOM you can feel, a crack on top, and debris raining down.
+	b = _buffer(0.8)
+	_click(b, 0.0, 1.0)
+	_tone(b, 0.0, 0.8, 90.0, 28.0, 1.3, 5.0)
+	_tone(b, 0.0, 0.3, 55.0, 30.0, 1.0, 8.0)
+	_noise(b, 0.0, 0.4, 1.0, 0.002, 800.0, 180.0, 30.0, 30.0)
+	_noise(b, 0.0, 0.05, 0.8, 0.001, 6000.0, 3000.0, 800.0, 800.0)
+	_crackle(b, 0.05, 0.55, 14, 0.35)
+	_saturate(b, 2.0)
+	_add("slam", _to_wav(_reverb(b, 0.25, 0.9), 0.95))
+
+	# THRUST: a piercing whoosh that rises in pitch, ending in a hiss.
 	b = _buffer(0.34)
-	_noise(b, 0.0, 0.34, 1.0, 0.12, 300.0, 1400.0, 80.0, 300.0)
-	_tone(b, 0.05, 0.25, 90.0, 140.0, 0.25, 6.0)
-	sounds["heavy_swing"] = _to_wav(b, 0.7)
+	_noise(b, 0.0, 0.32, 1.0, 0.04, 700.0, 7000.0, 400.0, 3000.0)
+	_tone(b, 0.0, 0.3, 300.0, 600.0, 0.15, 6.0)
+	_add("thrust", _to_wav(_reverb(b, 0.12, 0.6), 0.72))
 
-	# SLAM: a deep BOOM with a crack on top.
-	b = _buffer(0.7)
-	_tone(b, 0.0, 0.7, 95.0, 32.0, 1.0, 6.0)
-	_noise(b, 0.0, 0.35, 0.9, 0.002, 700.0, 200.0, 30.0, 30.0)
-	_noise(b, 0.0, 0.04, 0.7, 0.001, 5000.0, 3000.0, 800.0, 800.0)
-	sounds["slam"] = _to_wav(b, 0.95)
-
-	# THRUST: a piercing whoosh that rises in pitch.
-	b = _buffer(0.32)
-	_noise(b, 0.0, 0.32, 1.0, 0.04, 700.0, 6000.0, 400.0, 2500.0)
-	sounds["thrust"] = _to_wav(b, 0.7)
-
-	# PERIL warning (the red "!!"): two sharp high pings. Means: DODGE.
-	b = _buffer(0.24)
+	# PERIL warning (the red "!!"): two sharp, slightly sour pings. Means: DODGE.
+	b = _buffer(0.26)
 	_tone(b, 0.0, 0.09, 1600.0, 1600.0, 1.0, 25.0)
+	_tone(b, 0.0, 0.09, 1695.0, 1695.0, 0.5, 25.0)
 	_tone(b, 0.12, 0.12, 2100.0, 2100.0, 1.0, 25.0)
-	sounds["peril"] = _to_wav(b, 0.55)
+	_tone(b, 0.12, 0.12, 2225.0, 2225.0, 0.5, 25.0)
+	_add("peril", _to_wav(_reverb(b, 0.2, 0.6), 0.55))
 
-	# STANCE BROKEN: a falling, crumbling tone.
-	b = _buffer(0.5)
-	_tone(b, 0.0, 0.5, 520.0, 110.0, 1.0, 5.0)
-	_tone(b, 0.0, 0.5, 780.0, 165.0, 0.4, 7.0)
-	_noise(b, 0.0, 0.3, 0.5, 0.01, 1800.0, 400.0, 100.0, 100.0)
-	sounds["stance_break"] = _to_wav(b, 0.75)
+	# STANCE BROKEN: something SHATTERS (glassy high shards), a falling groan, a boom.
+	b = _buffer(0.7)
+	_click(b, 0.0, 1.0)
+	for k in 14:
+		var at: float = randf_range(0.0, 0.18)
+		var shard: float = randf_range(2500.0, 7500.0)
+		_tone(b, at, 0.15, shard, shard * 0.97, randf_range(0.2, 0.45), 30.0)
+	_tone(b, 0.0, 0.6, 520.0, 90.0, 0.9, 4.0)
+	_tone(b, 0.0, 0.5, 100.0, 35.0, 1.0, 6.0)
+	_noise(b, 0.0, 0.3, 0.6, 0.002, 4000.0, 600.0, 200.0, 100.0)
+	_saturate(b, 1.6)
+	_add("stance_break", _to_wav(_reverb(b, 0.3, 0.9), 0.8))
 
-	# CRITICAL HIT: a huge low clang + boom.
+	# CRITICAL HIT: a huge low clang + boom, ringing through the hall.
 	b = _buffer(1.0)
-	for partial in [[700.0, 1.0, 4.0], [700.0 * 1.51, 0.5, 6.0], [700.0 * 2.76, 0.4, 8.0]]:
+	for partial in [[700.0, 1.0, 4.0], [700.0 * 1.51, 0.5, 6.0], [700.0 * 2.76, 0.4, 8.0], [703.0, 0.6, 4.0]]:
 		_tone(b, 0.0, 1.0, partial[0], partial[0], partial[1], partial[2])
-	_tone(b, 0.0, 0.6, 120.0, 40.0, 1.3, 7.0)
-	_noise(b, 0.0, 0.08, 1.2, 0.001, 6000.0, 1500.0, 300.0, 300.0)
-	sounds["critical"] = _to_wav(b, 0.95)
+	_click(b, 0.0, 1.5)
+	_tone(b, 0.0, 0.7, 120.0, 32.0, 1.5, 6.0)
+	_tone(b, 0.0, 0.4, 60.0, 28.0, 1.2, 7.0)
+	_noise(b, 0.0, 0.1, 1.2, 0.001, 7000.0, 1500.0, 300.0, 300.0)
+	_saturate(b, 2.0)
+	_add("critical", _to_wav(_reverb(b, 0.35, 1.0, 1.0), 0.95))
 
 	# Bow being drawn: a creaky rising squeak.
 	b = _buffer(0.35)
 	_noise(b, 0.0, 0.35, 0.6, 0.15, 900.0, 1800.0, 600.0, 1300.0)
 	_tone(b, 0.0, 0.35, 180.0, 260.0, 0.25, 2.0)
-	sounds["bow_draw"] = _to_wav(b, 0.35)
+	_add("bow_draw", _to_wav(b, 0.35))
 
 	# Bow release: a plucked string TWANG + the arrow's hiss.
 	b = _buffer(0.35)
 	_tone(b, 0.0, 0.35, 196.0, 190.0, 1.0, 14.0)
 	_tone(b, 0.0, 0.35, 392.0, 380.0, 0.5, 18.0)
+	_click(b, 0.0, 0.5)
 	_noise(b, 0.0, 0.2, 0.6, 0.01, 6000.0, 3000.0, 1500.0, 1500.0)
-	sounds["bow_release"] = _to_wav(b, 0.6)
+	_add("bow_release", _to_wav(_reverb(b, 0.12, 0.6), 0.6))
 
 	# Arrow thunks into a wall or pillar.
-	b = _buffer(0.15)
+	b = _buffer(0.16)
+	_click(b, 0.0, 0.8)
 	_tone(b, 0.0, 0.15, 300.0, 120.0, 1.0, 30.0)
 	_noise(b, 0.0, 0.03, 0.8, 0.001, 3000.0, 2000.0, 300.0, 300.0)
-	sounds["arrow_thunk"] = _to_wav(b, 0.5)
+	_add("arrow_thunk", _to_wav(_reverb(b, 0.12, 0.5), 0.55))
 
-	# The archer's leap: a quick airy swoosh.
+	# A leap: a quick airy swoosh.
 	b = _buffer(0.3)
 	_noise(b, 0.0, 0.3, 1.0, 0.03, 2500.0, 900.0, 500.0, 200.0)
-	sounds["leap"] = _to_wav(b, 0.5)
+	_add("leap", _to_wav(b, 0.5))
 
 	# Potion: three little gulps...
 	b = _buffer(0.4)
 	for i in 3:
 		_tone(b, i * 0.13, 0.1, 320.0, 190.0, 1.0, 30.0)
-	sounds["potion"] = _to_wav(b, 0.5)
+	_add("potion", _to_wav(b, 0.5))
 
-	# ...and the healing chime (a rising major chord).
+	# ...and the healing chime (a rising major chord, sparkling).
 	b = _buffer(0.6)
 	_tone(b, 0.0, 0.6, 660.0, 660.0, 0.7, 6.0)
 	_tone(b, 0.07, 0.53, 830.0, 830.0, 0.6, 6.0)
 	_tone(b, 0.14, 0.46, 990.0, 990.0, 0.6, 6.0)
-	sounds["heal"] = _to_wav(b, 0.5)
+	_tone(b, 0.2, 0.4, 1980.0, 1980.0, 0.2, 8.0)
+	_add("heal", _to_wav(_reverb(b, 0.3, 0.8), 0.5))
 
 	# Potion refilled: a brighter two-note chime.
 	b = _buffer(0.5)
 	_tone(b, 0.0, 0.5, 1320.0, 1320.0, 0.8, 8.0)
 	_tone(b, 0.1, 0.4, 1760.0, 1760.0, 0.8, 8.0)
-	sounds["refill"] = _to_wav(b, 0.5)
+	_add("refill", _to_wav(_reverb(b, 0.3, 0.8), 0.5))
 
 	# Magic ORB cast: a wobbly rising hum (two close tones "beat" together).
 	b = _buffer(0.5)
 	_tone(b, 0.0, 0.5, 300.0, 520.0, 0.8, 4.0)
 	_tone(b, 0.0, 0.5, 306.0, 530.0, 0.8, 4.0)
 	_noise(b, 0.0, 0.4, 0.3, 0.1, 3000.0, 5000.0, 1500.0, 2500.0)
-	sounds["orb"] = _to_wav(b, 0.5)
+	_add("orb", _to_wav(_reverb(b, 0.25, 0.8), 0.5))
 
-	# THUNDER: a sharp crack, then a low rumble.
-	b = _buffer(0.9)
+	# THUNDER: a sharp crack, then a low rumble rolling away.
+	b = _buffer(1.1)
+	_click(b, 0.0, 1.2)
 	_noise(b, 0.0, 0.08, 1.5, 0.001, 12000.0, 6000.0, 1500.0, 800.0)
-	_noise(b, 0.03, 0.85, 1.0, 0.02, 400.0, 150.0, 30.0, 30.0)
-	_tone(b, 0.0, 0.6, 90.0, 40.0, 0.7, 5.0)
-	sounds["thunder"] = _to_wav(b, 0.9)
+	_noise(b, 0.03, 1.0, 1.1, 0.02, 400.0, 120.0, 30.0, 25.0)
+	_tone(b, 0.0, 0.7, 90.0, 35.0, 0.8, 4.0)
+	_saturate(b, 1.5)
+	_add("thunder", _to_wav(_reverb(b, 0.3, 1.0), 0.9))
 
 	# VANISH: a soft "poof" of smoke, falling in pitch.
 	b = _buffer(0.35)
 	_noise(b, 0.0, 0.35, 1.0, 0.01, 5000.0, 800.0, 600.0, 100.0)
 	_tone(b, 0.0, 0.3, 900.0, 300.0, 0.3, 10.0)
-	sounds["vanish"] = _to_wav(b, 0.5)
+	_add("vanish", _to_wav(_reverb(b, 0.25, 0.8), 0.5))
 
 	# CHAIN: rattling metal links (many tiny clinks in a row).
 	b = _buffer(0.4)
@@ -199,7 +314,7 @@ func _build_sounds() -> void:
 		var at: float = k * 0.04 + randf_range(0.0, 0.01)
 		_tone(b, at, 0.08, 2400.0 + k * 90.0, 2300.0, 0.4, 45.0)
 		_noise(b, at, 0.02, 0.5, 0.001, 9000.0, 7000.0, 3000.0, 3000.0)
-	sounds["chain"] = _to_wav(b, 0.55)
+	_add("chain", _to_wav(_reverb(b, 0.15, 0.6), 0.55))
 
 
 # ======================= SYNTH TOOLS =======================
@@ -242,6 +357,85 @@ func _noise(b: PackedFloat32Array, start: float, duration: float, volume: float,
 		var band: float = lp_high - lp_low  # what's left between the two cutoffs
 		var envelope: float = minf(t / maxf(attack, 0.0001), 1.0) * (1.0 - p) * (1.0 - p)
 		b[first + i] += band * volume * envelope * 2.0
+
+
+## A CLICK: a tiny, very sharp spike (a few milliseconds). It's the hard
+## "attack" at the start of an impact: our ears read it as "it hit NOW".
+func _click(b: PackedFloat32Array, start: float, volume: float) -> void:
+	var first: int = int(start * RATE)
+	var count: int = mini(int(0.004 * RATE), b.size() - first)
+	for i in count:
+		var p: float = float(i) / count
+		b[first + i] += randf_range(-1.0, 1.0) * volume * (1.0 - p) * (1.0 - p) * 1.5
+
+
+## CRACKLE: many tiny random pops spread over time (debris, gravel).
+func _crackle(b: PackedFloat32Array, start: float, duration: float, pops: int, volume: float) -> void:
+	for k in pops:
+		var at: float = start + randf() * duration
+		_noise(b, at, 0.015, volume * randf_range(0.4, 1.0), 0.0005, 6000.0, 3000.0, 800.0, 800.0)
+
+
+## SATURATION: a soft clip (tanh), like an overdriven amplifier. Loud parts
+## get squashed, quiet parts come up: the sound gets fatter and punchier.
+func _saturate(b: PackedFloat32Array, drive: float) -> void:
+	var loudest: float = 0.0001
+	for v in b:
+		loudest = maxf(loudest, absf(v))
+	for i in b.size():
+		b[i] = tanh(b[i] / loudest * drive)
+
+
+## REVERB: the sound echoing in a stone hall. A few "comb" echoes (the sound
+## bouncing back and forth between walls), each a bit duller than the last,
+## smeared by two "all-pass" filters, then mixed under the original.
+## Adds `tail` seconds at the end so the echo can fade out.
+##   wet  - how much echo (0 = none, 0.3 = a big hall)
+##   size - how long the echo rings (0.5 = small room, 1.0 = cathedral)
+func _reverb(b: PackedFloat32Array, wet: float, size: float, tail: float = 0.6) -> PackedFloat32Array:
+	var dry_count: int = b.size()
+	var out := PackedFloat32Array()
+	out.resize(dry_count + int(tail * size * RATE))
+	out.fill(0.0)
+	for i in dry_count:
+		out[i] = b[i]
+	var scale: float = float(RATE) / 44100.0
+	var feedback: float = 0.7 + 0.14 * size
+	var wet_mix := PackedFloat32Array()
+	wet_mix.resize(out.size())
+	wet_mix.fill(0.0)
+	for delay_44k in [1116, 1277, 1422, 1557]:
+		var delay: int = int(delay_44k * scale * (0.6 + 0.6 * size))
+		var line := PackedFloat32Array()
+		line.resize(delay)
+		line.fill(0.0)
+		var pos: int = 0
+		var damp: float = 0.0
+		for i in out.size():
+			var echoed: float = line[pos]
+			damp += 0.45 * (echoed - damp)   # each bounce loses some highs
+			line[pos] = out[i] + damp * feedback
+			wet_mix[i] += echoed
+			pos += 1
+			if pos == delay:
+				pos = 0
+	for delay_44k in [556, 341]:
+		var delay: int = int(delay_44k * scale)
+		var line := PackedFloat32Array()
+		line.resize(delay)
+		line.fill(0.0)
+		var pos: int = 0
+		for i in wet_mix.size():
+			var buffered: float = line[pos]
+			var x: float = wet_mix[i]
+			line[pos] = x + buffered * 0.5
+			wet_mix[i] = buffered - x * 0.5
+			pos += 1
+			if pos == delay:
+				pos = 0
+	for i in out.size():
+		out[i] += wet_mix[i] * wet * 0.25
+	return out
 
 
 ## Turn the numbers into a playable sound, scaled so its loudest point = peak.

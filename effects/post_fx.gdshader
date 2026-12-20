@@ -12,13 +12,21 @@ uniform float contrast = 1.12;
 uniform float vignette = 0.7;        // how dark the corners get
 uniform float vignette_size = 0.7;   // how far in the darkness creeps
 uniform float grain = 0.045;
+uniform float impact = 0.0;         // a big blow: colors split, the picture flares (0..1)
+uniform float hurt = 0.0;           // YOU were hit: red bleeds into the edges (0..1)
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
 void fragment() {
-	vec3 c = texture(screen_tex, SCREEN_UV).rgb;
+	// IMPACT: the picture punches inward a hair, and red, green and blue
+	// are pulled apart toward the edges (chromatic aberration).
+	vec2 from_center = SCREEN_UV - 0.5;
+	vec2 uv = 0.5 + from_center * (1.0 - 0.025 * impact);
+	vec2 split = from_center * 0.018 * impact;
+	vec3 c = vec3(texture(screen_tex, uv + split).r, texture(screen_tex, uv).g, texture(screen_tex, uv - split).b);
+	c += impact * 0.12;
 	float grey = dot(c, vec3(0.299, 0.587, 0.114));
 	c = mix(vec3(grey), c, saturation);
 	c = (c - 0.5) * contrast + 0.5;
@@ -27,6 +35,7 @@ void fragment() {
 	vec2 d = (SCREEN_UV - 0.5) * vec2(1.0, 0.85);
 	float v = smoothstep(vignette_size, vignette_size * 0.35, length(d) * 1.4);
 	c *= mix(1.0 - vignette, 1.0, v);
+	c = mix(c, vec3(0.6, 0.02, 0.02), hurt * (1.0 - v) * (1.0 - v) * 0.55);
 	// Grain: changes every frame.
 	float n = hash(SCREEN_UV * 900.0 + fract(TIME * 13.7) * 100.0) - 0.5;
 	c += n * grain;

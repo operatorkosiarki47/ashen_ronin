@@ -473,6 +473,7 @@ func _add_post_fx() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://effects/post_fx.gdshader")
 	mat.set_shader_parameter("tint", cfg.tint)
+	GameFeel.screen_material = mat   # big blows make the screen pulse (GameFeel.screen_pulse)
 	rect.material = mat
 	layer.add_child(rect)
 	add_child(layer)

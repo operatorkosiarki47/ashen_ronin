@@ -141,6 +141,25 @@ var shake_strength: float = 0.0         # screen shake (see shake())
 var shake_time_left: float = 0.0
 var shake_duration: float = 0.0
 
+## THE LIVING CAMERA: it leans toward the boss (so you see more of the
+## fight), pulls back a little when he's far, and JOLTS on big blows.
+const CAMERA_HOME := Vector2(0, -30)
+@export var camera_lead: float = 0.22        # how far it leans toward the boss (0 = never)
+@export var camera_lead_max: float = 170.0
+@export var camera_far_zoom: float = 0.9      # zoom when the boss is far away (1 = never pulls back)
+## A CHAIN of quick deflects rings higher and hits harder each time.
+const DEFLECT_CHAIN_TIME: float = 1.4
+var deflect_chain: int = 0
+var deflect_chain_timer: float = 0.0
+## Dodging leaves fading ghosts of you behind.
+const AFTERIMAGE_EVERY: float = 0.035
+var afterimage_timer: float = 0.0
+
+var camera_kick: Vector2 = Vector2.ZERO        # a jolt, springing back (see kick())
+var zoom_punch: float = 0.0                    # a quick zoom-in, fading (see punch_zoom())
+var camera_zoom: float = 1.0
+var _camera_boss: Node2D = null
+
 
 func _ready() -> void:
 	health = max_health
@@ -168,6 +187,7 @@ func _physics_process(delta: float) -> void:
 	deflect_flash_timer = maxf(deflect_flash_timer - delta, 0.0)
 	late_deflect_timer = maxf(late_deflect_timer - delta, 0.0)
 	deflect_spam_timer = maxf(deflect_spam_timer - delta, 0.0)
+	deflect_chain_timer = maxf(deflect_chain_timer - delta, 0.0)
 	if late_deflect_timer > 0.0 and Input.is_action_just_pressed("deflect"):
 		_late_deflect()
 
@@ -226,20 +246,54 @@ func _physics_process(delta: float) -> void:
 # _process runs every drawn frame (not tied to physics). Good for pure visuals.
 func _process(delta: float) -> void:
 	_animate_style(delta)
-	# SCREEN SHAKE: nudge the camera randomly, fading out over time.
-	if shake_time_left > 0.0:
-		shake_time_left = maxf(shake_time_left - delta, 0.0)
-		var fade: float = shake_time_left / shake_duration
-		camera.offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake_strength * fade
-	else:
-		camera.offset = Vector2.ZERO
+	_update_camera(delta)
 
 
 ## Shake the screen. strength = pixels, duration = seconds.
 func shake(strength: float, duration: float) -> void:
+	# A weaker shake never cuts a stronger one short.
+	var current: float = shake_strength * (shake_time_left / shake_duration) if shake_time_left > 0.0 else 0.0
+	if strength < current:
+		return
 	shake_strength = strength
 	shake_duration = duration
 	shake_time_left = duration
+
+
+## JOLT the camera: it's knocked `amount` pixels along `direction`, then
+## springs back. (Directional: you feel WHERE the blow came from.)
+func kick(direction: Vector2, amount: float) -> void:
+	camera_kick += direction.normalized() * amount
+
+
+## A quick zoom-in on a big moment (0.05 = 5% closer), easing back out.
+func punch_zoom(amount: float) -> void:
+	zoom_punch = maxf(zoom_punch, amount)
+
+
+func _update_camera(delta: float) -> void:
+	# Lean toward the boss, and pull back a bit when he's far away.
+	if _camera_boss == null or not is_instance_valid(_camera_boss):
+		_camera_boss = get_tree().get_first_node_in_group("boss") as Node2D
+	var lead := Vector2.ZERO
+	var target_zoom: float = 1.0
+	if _camera_boss != null and _camera_boss.get("health") != null and _camera_boss.health > 0.0:
+		var to_boss: Vector2 = _camera_boss.global_position - global_position
+		lead = (to_boss * camera_lead).limit_length(camera_lead_max)
+		target_zoom = lerpf(1.0, camera_far_zoom, clampf((to_boss.length() - 350.0) / 600.0, 0.0, 1.0))
+	camera.position = camera.position.lerp(CAMERA_HOME + lead, 1.0 - exp(-3.0 * delta))
+	camera_zoom = lerpf(camera_zoom, target_zoom, 1.0 - exp(-2.0 * delta))
+	# Jolts spring back, zoom punches fade.
+	camera_kick = camera_kick.lerp(Vector2.ZERO, 1.0 - exp(-14.0 * delta))
+	zoom_punch = move_toward(zoom_punch, 0.0, delta * 0.5)
+	camera.zoom = Vector2.ONE * camera_zoom * (1.0 + zoom_punch)
+	# SCREEN SHAKE: nudge the camera randomly, fading out over time.
+	var wobble := Vector2.ZERO
+	if shake_time_left > 0.0:
+		shake_time_left = maxf(shake_time_left - delta, 0.0)
+		var fade: float = shake_time_left / shake_duration
+		wobble = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake_strength * fade
+	camera.offset = wobble + camera_kick
 
 
 ## Switch to another state. Cleans up whatever the old state left behind.
@@ -315,13 +369,19 @@ func _start_dodge(input_direction: Vector2) -> void:
 	is_invincible = true
 	_set_pass_through_enemies(true)  # slip through enemies (walls still stop us)
 
+	Sfx.play("dodge", -2.0)
+	afterimage_timer = 0.0
 	# Placeholder "animation": squash down and turn see-through while invincible.
 	visual.scale.y = 0.75
 	visual.modulate.a = 0.45
 
 
-func _state_dodge(_delta: float) -> void:
+func _state_dodge(delta: float) -> void:
 	var progress: float = state_time / dodge_duration  # goes 0 -> 1 during the dodge
+	afterimage_timer -= delta
+	if afterimage_timer <= 0.0 and progress < 0.8:
+		afterimage_timer = AFTERIMAGE_EVERY
+		_leave_afterimage()
 
 	# Start fast, ease down to walking speed (feels snappy, not robotic).
 	velocity = dodge_direction * lerpf(dodge_speed, speed, minf(progress * progress, 1.0))
@@ -335,6 +395,23 @@ func _state_dodge(_delta: float) -> void:
 	if state_time >= dodge_duration:
 		_change_state(State.MOVE)
 		dodge_cooldown_timer = dodge_cooldown
+
+
+## A ghost of the body, left behind where we were: pale blue, fading fast.
+func _leave_afterimage() -> void:
+	var ghost: Node2D = visual.duplicate(0)   # (0 = copy the drawing only, no scripts or signals)
+	ghost.modulate = Color(1, 1, 1, 0.4)
+	ghost.material = GameFeel.silhouette_material()   # one flat pale-blue shape
+	for child in ghost.find_children("*", "CanvasItem", true, false):
+		child.use_parent_material = true
+		if child is Light2D:
+			child.queue_free()
+	ghost.z_index = -1
+	get_parent().add_child(ghost)
+	ghost.global_position = visual.global_position
+	var tween := ghost.create_tween()
+	tween.tween_property(ghost, "modulate:a", 0.0, 0.22)
+	tween.tween_callback(ghost.queue_free)
 
 
 ## Turn "ghost mode" against enemy bodies on or off. Both sides must ignore
@@ -426,10 +503,21 @@ func _state_attack(delta: float) -> void:
 		_change_state(State.MOVE)
 
 
-func _on_sword_hit_landed(_target: Node, result: String) -> void:
+func _on_sword_hit_landed(target: Node, result: String) -> void:
 	if result == "hit":
 		Sfx.play("hit")
-		GameFeel.hitstop(self, 0.04)  # tiny freeze: makes hits feel solid
+		GameFeel.hitstop(self, 0.05)  # tiny freeze: makes hits feel solid
+		# The blow lands: a flash and sparks where the blade bit, blood, and
+		# the camera knocked along the swing.
+		if target is Node2D:
+			var center: float = target.get("body_center") if target.get("body_center") != null else 40.0
+			var chest: Vector2 = target.global_position + Vector2(0, -center)
+			var contact: Vector2 = chest - attack_direction * 14.0
+			GameFeel.impact(get_parent(), contact, attack_direction, Color(1.0, 0.8, 0.55), 0.9)
+			GameFeel.blood(get_parent(), contact, target.global_position, attack_direction, 1.0)
+		kick(attack_direction, 6.0)
+		shake(3.0, 0.1)
+		GameFeel.screen_pulse(self, 0.25)
 	elif result == "deflected":
 		_sword_parried()
 
@@ -440,6 +528,9 @@ func _sword_parried() -> void:
 	hitbox.stop()
 	Sfx.play("deflect", 0.0, 0.15)
 	GameFeel.spark(get_parent(), global_position + Vector2(0, -aim_height) + attack_direction * 50.0, Color(0.6, 0.85, 1.0))
+	GameFeel.impact(get_parent(), global_position + Vector2(0, -aim_height) + attack_direction * 50.0, -attack_direction, Color(0.6, 0.85, 1.0), 1.0)
+	kick(-attack_direction, 10.0)
+	GameFeel.screen_pulse(self, 0.4)
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "PARRIED!", Color(0.55, 0.8, 1.0), 20)
 	_change_state(State.HURT)
 	velocity = -attack_direction * parried_recoil
@@ -498,11 +589,21 @@ func is_in_deflect_window() -> bool:
 func _on_deflect_success(attacker_direction: Vector2) -> void:
 	eye_flare = 1.0   # the eye under the hat flares
 	var spark_pos: Vector2 = global_position + Vector2(0.0, -aim_height) + attacker_direction * 40.0
-	GameFeel.spark(get_parent(), spark_pos, Color(1.0, 0.95, 0.6))
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "DEFLECT!", Color(1.0, 0.9, 0.3), 22)
+	# A CHAIN of deflects (one after another, fast) builds up: every clang
+	# rings a little higher and the blows hit the screen a little harder.
+	deflect_chain = deflect_chain + 1 if deflect_chain_timer > 0.0 else 1
+	deflect_chain_timer = DEFLECT_CHAIN_TIME
+	var chain: float = minf(deflect_chain - 1, 5.0)
+	GameFeel.spark(get_parent(), spark_pos, Color(1.0, 0.95, 0.6), 30.0 + chain * 4.0)
+	GameFeel.impact(get_parent(), spark_pos, Vector2.ZERO, Color(1.0, 0.8, 0.35), 1.1 + chain * 0.12)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "DEFLECT!" if deflect_chain < 3 else "DEFLECT x%d!" % deflect_chain, Color(1.0, 0.9, 0.3), 22 + int(chain) * 2)
 	GameFeel.hitstop(self, 0.09)
+	GameFeel.screen_pulse(self, 0.45 + chain * 0.08)
+	kick(-attacker_direction, 9.0)
+	punch_zoom(0.03 + chain * 0.008)
+	shake(4.0, 0.12)
 	deflect_flash_timer = deflect_flash_time  # sword glows bright red
-	Sfx.play("deflect")
+	Sfx.play("deflect", 0.0, 0.03, 1.0 + chain * 0.05)
 	deflect_spam = 0          # a real deflect is never "mashing"
 	deflect_spam_timer = 0.0
 	_charge_potion()
@@ -521,6 +622,7 @@ func _late_deflect() -> void:
 	health_bar.set_ratio(health / max_health)
 	Sfx.play("late_deflect")
 	GameFeel.spark(get_parent(), global_position + Vector2(0, -aim_height) + facing * 30.0, Color(1.0, 0.65, 0.3), 18.0)
+	GameFeel.impact(get_parent(), global_position + Vector2(0, -aim_height) + facing * 30.0, facing, Color(1.0, 0.6, 0.3), 0.5)
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "LATE! +%d" % int(late_deflect_refund), Color(1.0, 0.65, 0.3), 18)
 
 
@@ -662,6 +764,13 @@ func _state_critical(delta: float) -> void:
 			if is_instance_valid(critical_target):
 				critical_target.receive_critical(critical_damage)
 				Sfx.play("critical")
+				var chest: Vector2 = critical_target.global_position + Vector2(0, -40)
+				var dir: Vector2 = (critical_target.global_position - global_position).normalized()
+				GameFeel.impact(get_parent(), chest, dir, Color(1.0, 0.35, 0.2), 2.2)
+				GameFeel.blood(get_parent(), chest, critical_target.global_position, dir, 2.5)
+				kick(dir, 16.0)
+				punch_zoom(0.12)
+				GameFeel.screen_pulse(self, 1.0)
 				_charge_potion()  # a critical hit counts as 1 potion charge, like a deflect
 			GameFeel.hitstop(self, 0.2, 0.03)
 			shake(9.0, 0.35)
@@ -737,6 +846,13 @@ func _heal_through_hit(amount: float, knockback_direction: Vector2) -> void:
 func _take_damage(amount: float, knockback_direction: Vector2) -> void:
 	health -= amount
 	Sfx.play("hurt")
+	# You get hit: blood, a red flash at the edges, the camera knocked away.
+	var chest: Vector2 = global_position + Vector2(0, -aim_height)
+	GameFeel.impact(get_parent(), chest, knockback_direction, Color(1.0, 0.3, 0.25), 0.7)
+	GameFeel.blood(get_parent(), chest, global_position, knockback_direction, 1.2)
+	GameFeel.screen_pulse(self, 0.35, 0.7)
+	kick(knockback_direction, 12.0)
+	shake(7.0, 0.25)
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "-" + str(int(amount)), Color(1.0, 0.35, 0.3))
 	GameFeel.hitstop(self, 0.06)
 
