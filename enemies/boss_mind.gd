@@ -41,6 +41,7 @@ const TACTICS := {
 	"mercy":  {"on": 0.5,  "off": -1.0, "text": "SHOWS NO MERCY"},
 	"lead":   {"on": 0.5,  "off": 0.3,  "text": "READS YOUR FOOTWORK"},
 	"knives": {"on": 0.5, "off": -1.0, "text": "SWATS YOUR KNIVES"},
+	"arms":   {"on": 0.5, "off": -1.0, "text": "READS YOUR WEAPON"},
 }
 ## Tips for the YOU DIED screen: what it adapted to, and how to beat that.
 const TIPS := {
@@ -51,6 +52,15 @@ const TIPS := {
 	"mercy": "It rushes you when you drink. Heal right after you stagger it, or from far away.",
 	"lead": "It aims where you're GOING, not where you are. Stop and deflect, or change direction as it strikes.",
 	"knives": "It learned to swat your knives away. Throw them while it attacks or staggers, not while it waits.",
+}
+## IT READS YOUR WEAPON (player/weapons.gd): after a while (or at once, if it
+## has fought that weapon before) it fights the way that weapon hates.
+##   [the text over its head, the YOU DIED tip]
+const ARMS := {
+	"odachi": ["STEPS INSIDE YOUR SWINGS", "It learned the Ōdachi is slow: it strikes fast and early. Swing less, deflect the first blow, then punish."],
+	"daggers": ["CORNERS YOUR DANCE", "It learned you dodge: its strings are longer and it holds strikes for your second dodge. Parry the last blow, or dodge THROUGH it."],
+	"yari": ["SLIPS PAST YOUR SPEAR", "It learned your reach: it closes in fast. Lunge as it comes, or step back and thrust."],
+	"talisman": ["CHARGES THROUGH THE FIRE", "It learned your fire: it rushes you. Deflect to win embers back, and cast when it recovers."],
 }
 
 var boss: Node        # the BossBase this mind belongs to
@@ -66,6 +76,8 @@ var strafe: float = 0.0       # how much you sidestep while it winds up (0..1)
 var blows_seen: int = 0      # its blows that reached you (hit, deflected or dodged)
 var potions_seen: int = 0
 var knives_seen: int = 0
+var weapon_kind: String = ""      # what you carry this fight
+var arms_known: Dictionary = {}   # weapons it has learned (remembered between fights)
 
 # ---- What it does about it ----
 var tactics: Dictionary = {}           # tactic name -> true while it's on
@@ -95,6 +107,8 @@ func watch(p: Node) -> void:
 	if p.has_signal("attack_resolved"):
 		p.attack_resolved.connect(_on_attack_resolved)
 		p.action_started.connect(_on_action)
+	weapon_kind = str(p.weapon_id) if "weapon_id" in p else ""
+	_check_arms()
 
 
 func has(tactic: String) -> bool:
@@ -196,7 +210,19 @@ func _think() -> void:
 	_switch("greed", maxf(greed, aggression * 0.8), _clock > 6.0)
 	_switch("hunt", distance * (1.0 - aggression), _clock > 8.0)
 	_switch("lead", strafe, sure or _clock > 10.0)
+	_check_arms()
 	_apply_speed()
+
+
+## READS YOUR WEAPON: on after watching it a while, or at once if it knows it.
+func _check_arms() -> void:
+	if not ARMS.has(weapon_kind) or has("arms"):
+		return
+	if arms_known.has(weapon_kind) or _clock > 15.0 or blows_seen >= SURE + 3:
+		tactics["arms"] = true
+		arms_known[weapon_kind] = true
+		adapted.emit("arms", ARMS[weapon_kind][0])
+		_apply_speed()
 
 
 func _switch(tactic: String, score: float, sure: bool) -> void:
@@ -211,7 +237,7 @@ func _switch(tactic: String, score: float, sure: bool) -> void:
 ## HUNT: it walks faster. Changes move_speed by a ratio, so other changes
 ## (like the second phase) are kept.
 func _apply_speed() -> void:
-	var want: float = 1.3 if has("hunt") else 1.0
+	var want: float = 1.3 if has("hunt") or (has("arms") and weapon_kind in ["yari", "talisman"]) else 1.0
 	if rush_time > 0.0:
 		want = maxf(want, 1.5)
 	if not is_equal_approx(want, _speed_factor):
@@ -229,6 +255,8 @@ func tempo() -> float:
 		t *= 0.7
 	if has("hunt"):
 		t *= 0.75
+	if has("arms") and weapon_kind in ["yari", "talisman", "odachi"]:
+		t *= 0.8
 	return t
 
 
@@ -274,11 +302,13 @@ func summary() -> String:
 			parts.append(TACTICS[tactic].text)
 	if remembers_combo:
 		parts.append("REMEMBERS WHAT HURTS YOU")
-	return "  ·  ".join(parts)
+	return "  Â·  ".join(parts)
 
 
 ## For the YOU DIED screen: what it adapted to, and how to beat that.
 func death_tip() -> String:
+	if has("arms") and ARMS.has(weapon_kind):
+		return ARMS[weapon_kind][1]
 	for tactic in ["timing", "dodge", "lead", "knives", "greed", "mercy", "hunt"]:
 		if has(tactic):
 			return TIPS[tactic]
@@ -295,9 +325,17 @@ func to_state() -> Dictionary:
 		"blows_seen": blows_seen, "potions_seen": potions_seen,
 		"knives_seen": knives_seen,
 		"strafe": strafe,
-		"tactics": tactics.duplicate(), "combo_scores": combo_scores.duplicate(),
+		"tactics": _tactics_to_keep(), "combo_scores": combo_scores.duplicate(),
+		"arms_known": arms_known.duplicate(),
 		"remembers_combo": remembers_combo,
 	}
+
+
+## (READS YOUR WEAPON is about THIS fight's weapon: it's kept as arms_known instead.)
+func _tactics_to_keep() -> Dictionary:
+	var t: Dictionary = tactics.duplicate()
+	t.erase("arms")
+	return t
 
 
 func restore(state: Dictionary) -> void:
@@ -317,6 +355,10 @@ func restore(state: Dictionary) -> void:
 	var c = state.get("combo_scores", {})
 	combo_scores = c.duplicate() if c is Dictionary else {}
 	remembers_combo = bool(state.get("remembers_combo", false))
+	var a = state.get("arms_known", {})
+	arms_known = a.duplicate() if a is Dictionary else {}
+	tactics.erase("arms")
+	_check_arms()
 	_apply_speed()
 
 
@@ -338,7 +380,7 @@ func familiarity() -> int:
 var _shapes: Dictionary = {}
 
 func _style_bias(combo: Array) -> float:
-	if blows_seen < SURE or combo.is_empty():
+	if combo.is_empty() or (blows_seen < SURE and not has("arms")):
 		return 1.0
 	var shape: Dictionary = _shape(combo)
 	var w: float = 1.0
@@ -356,6 +398,18 @@ func _style_bias(combo: Array) -> float:
 			w *= 0.75   # you'd only dodge it
 	if maxf(greed, aggression) > 0.5 and shape.first < 0.4:
 		w *= 1.4
+	if has("arms"):
+		match weapon_kind:
+			"odachi":
+				if shape.fast:
+					w *= 1.6
+				if shape.first < 0.4:
+					w *= 1.4
+			"daggers":
+				if shape.hits >= 4:
+					w *= 1.5
+				if shape.held:
+					w *= 1.3
 	return w
 
 
