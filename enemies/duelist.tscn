@@ -39,6 +39,7 @@ broken_time = 3.0
 posture_regen_delay = 2.5
 posture_regen_rate = 9.0
 critical_multiplier = 1.5
+reckoning_parries = 4
 enrage_time = 1.0
 
 [node name="Shadow" type="Polygon2D" parent="."]

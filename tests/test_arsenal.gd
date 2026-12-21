@@ -242,8 +242,7 @@ func go() -> void:
 # ---------------- THE RECKONING ----------------
 func reckoning_checks() -> void:
 	var Qte = load("res://ui/qte.gd")
-	check("a trial waits (GET READY) before it starts: %.1f s" % Qte.ready_time, Qte.ready_time >= 0.5)
-	Qte.ready_time = 0.25   # (the checks below press right away)
+	check("the skill check shows only briefly before the needle moves: %.2f s" % Qte.ready_time, Qte.ready_time <= 0.3)
 	var arena: Node = await open("res://levels/warden_arena.tscn", Vector2(0, -80))
 	var boss: Node = arena.boss
 	var player: Node = arena.get_node("Player")
@@ -253,122 +252,83 @@ func reckoning_checks() -> void:
 	var fake := Hitbox.new()
 	boss.add_child(fake)
 	fake.attacker = boss
-	# Any phase: the LAST parry of a fully parried combo earns it, at once.
-	boss._start_combo([[0, 0.5], [0, 0.5], [0, 0.5]])
-	for i in 3:
-		boss.combo_index = i
-		boss._on_player_resolved("deflected", fake)
-	check("first phase: every hit parried -> RECKONING on the last parry", fired[0] == 1)
+	check("the warden wants %d parries in a row" % boss.reckoning_parries, boss.reckoning_parries == 3)
+	# N parries in a row (across combos) earn it, on the Nth parry.
+	boss._on_player_resolved("deflected", fake)
+	boss._on_player_resolved("deflected", fake)
+	check("two parries: not yet", fired[0] == 0)
+	boss._on_player_resolved("deflected", fake)
+	check("the third parry in a row -> RECKONING at once", fired[0] == 1 and boss.parry_chain == 0)
 	boss._reckon_timer = 0.0
-	boss._start_combo([[0, 0.5], [0, 0.5], [0, 0.5]])
-	boss._on_player_resolved("deflected", fake)
-	boss._on_player_resolved("dodged", fake)
-	boss.combo_index = 2
-	boss._on_player_resolved("deflected", fake)
-	check("dodging a blockable hit instead of parrying it earns nothing", fired[0] == 1)
-	fired[0] = 0
-	boss.second_phase = true
-	boss._start_combo([[0, 0.5], [0, 0.5], [0, 0.5]])
 	boss._on_player_resolved("deflected", fake)
 	boss._on_player_resolved("hit", fake)
 	boss._on_player_resolved("deflected", fake)
-	boss._change_state(3)
-	check("second phase: a combo that hit you once earns nothing", fired[0] == 0)
-	boss._start_combo([[0, 0.5], [0, 0.5], [0, 0.5]])
+	boss._on_player_resolved("deflected", fake)
+	check("getting hit starts the count over", fired[0] == 1 and boss.parry_chain == 2)
+	boss._on_player_resolved("dodged", fake)
+	check("dodging a blockable hit starts it over too", boss.parry_chain == 0)
+	fake.unblockable = true
+	boss._on_player_resolved("deflected", fake)
+	boss._on_player_resolved("dodged", fake)
+	check("dodging a red (unblockable) attack keeps the count", boss.parry_chain == 1)
+	fake.unblockable = false
+	boss._on_player_resolved("deflected", fake)
+	boss._on_player_resolved("deflected", fake)
+	check("second phase too: 3 in a row -> RECKONING", fired[0] == 2)
 	for i in 3:
 		boss._on_player_resolved("deflected", fake)
-	boss._change_state(3)
-	check("second phase: every hit deflected -> RECKONING", fired[0] == 1)
-	boss._start_combo([[0, 0.5], [0, 0.5], [0, 0.5]])
-	for i in 3:
-		boss._on_player_resolved("deflected", fake)
-	boss._change_state(3)
-	check("...but not again right away (cooldown)", fired[0] == 1)
+	check("...but not again right away (cooldown)", fired[0] == 2)
 
-	# The whole flow in the arena: slow-mo, a trial, the blow.
+	# The whole flow in the arena: slow-mo, the skill check, the blow.
 	run.reckonings_enabled = true
 	boss.state = 3
 	boss.posture = 0.0
 	var hp: float = boss.health
 	arena._on_combo_mastered()
 	var qte: Node = null
-	for i in 300:   # the beat to get ready, then the slow-down
+	for i in 300:
 		await process_frame
 		qte = arena.get_node_or_null("Reckoning")
 		if qte != null:
 			break
 	await frames(3)
-	check("time stands still: a trial appears", qte != null and paused)
+	check("time stands still: a skill check appears", qte != null and paused)
 	if qte != null:
 		qte._phase = "play"
 		qte._end(1.0, true)
 		await frames(140)
 	var crit: float = player.critical_damage * boss.critical_multiplier * 1.25
-	check("a PERFECT trial: a CRITICAL HIT through him (-%d of %d), and he reels" % [int(hp - boss.health), int(crit)], absf((hp - boss.health) - crit) < 1.0 and boss.state == 4 and arena.stats.reckonings == 1)
+	check("a GREAT check: a CRITICAL HIT through him (-%d of %d), and he reels" % [int(hp - boss.health), int(crit)], absf((hp - boss.health) - crit) < 1.0 and boss.state == 4 and arena.stats.reckonings == 1)
 	check("...and time runs normally again", not paused and Engine.time_scale == 1.0 and not arena.reckoning_active)
 	run.reckonings_enabled = false
 	await close(arena)
 
-	# Every boss has two trials, and every one of them runs and ends.
-	var keys := ["warden", "jailer", "rhino", "archer", "duelist", "monk", "widow", "shaman", "reaper", "fox", "toller"]
-	var all_two := true
+	# Every boss has his own skill check, and only skill checks.
+	var keys := ["warden", "jailer", "rhino", "archer", "duelist", "monk", "widow", "shaman", "reaper", "fox", "toller", "ronin"]
+	var ok := true
 	for k in keys:
-		all_two = all_two and Qte.SETS.has(k) and Qte.SETS[k].size() == 2
-	check("every boss has two trials of his own", all_two)
-	var kinds := {}
-	for k in keys:
-		for entry in Qte.SETS[k]:
-			kinds[entry[0] + "/" + entry[1]] = entry
-	var ended := 0
-	for name in kinds:
-		var q = Qte.new()
-		q.setup(kinds[name])
-		var got: Array = []
-		q.finished.connect(func(r): got.append(r))
-		root.add_child(q)
-		var t0: int = Time.get_ticks_msec()
-		while got.is_empty() and Time.get_ticks_msec() - t0 < 9000:
-			await process_frame
-		if got.is_empty():
-			print("      %s never ended" % name)
-			q.queue_free()
-		else:
-			ended += 1
-	check("all %d kinds of trial run and end on their own (%d)" % [kinds.size(), ended], ended == kinds.size())
+		ok = ok and Qte.SETS.has(k) and Qte.TUNE.has(k)
+		for entry in Qte.SETS.get(k, []):
+			ok = ok and entry[0] == "skill"
+	check("every boss has a tuned skill check (and nothing else)", ok)
 
-	# The bouncing needle: strike on the mark each time -> passed.
-	var sk = Qte.new()
-	sk.setup(["skill", "", "T", "t"])
-	var res: Array = []
-	sk.finished.connect(func(r): res.append(r))
-	root.add_child(sk)
-	await frames(30)
-	var dirs: Array = []
-	for i in 3:
-		dirs.append(sk._sk_dir)
-		sk._sk_angle = sk._sk_zone
-		sk.test_strike = true
-		await process_frame
-		await process_frame
-	await frames(60)
-	check("skill check: three strikes on the mark -> passed, perfect", not res.is_empty() and res[0].score == 1.0 and res[0].perfect)
-	check("...the needle bounced the other way each time", dirs.size() == 3 and dirs[0] != dirs[1] and dirs[1] != dirs[2])
-
-	# The clash: strike as each blow lands -> passed; never striking -> failed.
-	for strike in [true, false]:
-		var cl = Qte.new()
-		cl.setup(["clash", "", "T", "t"])
-		var out: Array = []
-		cl.finished.connect(func(r): out.append(r))
-		root.add_child(cl)
-		var t1: int = Time.get_ticks_msec()
-		while out.is_empty() and Time.get_ticks_msec() - t1 < 6000:
-			if strike and cl._phase == "play":
-				for b in cl._cl:
-					if b.state == 0 and absf(b.t - cl._cl_clock) < 0.03:
-						cl.test_strike = true
+	# Strike in the great part -> perfect; in the white zone -> good; outside -> missed; never -> missed.
+	for test in [["great", 0.3, 1.0], ["good", -1.0, 0.8], ["outside", -20.0, 0.0], ["never", 0.0, 0.0]]:
+		for v in ["", "fast_reverse"]:
+			var sk = Qte.new()
+			sk.setup(Qte.pick("fox"))
+			sk.variant = v
+			var res: Array = []
+			sk.finished.connect(func(r): res.append(r))
+			root.add_child(sk)
 			await process_frame
-		if strike:
-			check("clash: every blow met on time -> passed", not out.is_empty() and out[0].score >= Qte.PASS)
-		else:
-			check("clash: no guard at all -> failed", not out.is_empty() and out[0].score < Qte.PASS)
+			if test[0] != "never":
+				var at: float = sk._sk_zone + sk._sk_great * test[1] if test[0] == "great" else (sk._sk_zone + sk._sk_good * 0.6 if test[0] == "good" else sk._sk_zone - 0.6)
+				sk._phase = "play"
+				sk._sk_angle = at
+				sk.test_strike = true
+			var t0: int = Time.get_ticks_msec()
+			while res.is_empty() and Time.get_ticks_msec() - t0 < 5000:
+				await process_frame
+			var got: float = res[0].score if not res.is_empty() else -1.0
+			check("skill check (%s), %s -> %.1f" % [v if v != "" else "clockwise", test[0], got], absf(got - test[2]) < 0.01 and (res[0].perfect == (test[0] == "great")))

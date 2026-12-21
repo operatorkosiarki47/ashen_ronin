@@ -40,7 +40,7 @@ Keys can be changed in Settings > Controls.
 - **Parry streak**: every 4 deflects in a row give you a knife back.
 - **Perfect dodge**: dodge at the last instant and your next strike is a counter
   (the ring at your feet shows the window).
-- **The Reckoning**: in phase two, deflect a whole combo for a quick trial.
+- **The Reckoning**: parry 3-5 blows in a row (it depends on the boss) for a skill check; hit it and you land a critical hit.
 - **Taunts**: every boss trash-talks you (crude language; switch it off in Settings).
 - **Modifiers** (on the menu) make a fight harder for a better rank.
   ASHEN DEATH turns all of them on at once.

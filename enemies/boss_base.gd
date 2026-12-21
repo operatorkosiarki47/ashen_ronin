@@ -32,8 +32,8 @@ signal defeated
 signal fell
 ## Sent when it rises again for its second phase.
 signal risen
-## Second phase only: the player deflected this whole combo. The arena
-## starts a RECKONING (ui/qte.gd).
+## The player parried `reckoning_parries` of our blows in a row. The arena
+## starts a RECKONING skill check (ui/qte.gd).
 signal combo_mastered
 ## FATALITY (arena sets `awaits_fatality`): its last health is gone, but it
 ## doesn't fall: it kneels, beaten, waiting for the final blow (FINISH HIM).
@@ -119,10 +119,12 @@ var step_sound: String = ""   # "" = by size (step / step_heavy), "none" = it fl
 var awaits_fatality: bool = false   # set by the arena when finishers are on
 var dazed: bool = false             # kneeling, waiting for the fatality
 ## THE RECKONING: at most once every this many seconds.
-var reckoning_cooldown: float = 16.0
+var reckoning_cooldown: float = 6.0
+## Parries IN A ROW (this boss's attacks) that earn a Reckoning skill check.
+## Getting hit, or dodging an attack you could have parried, starts it over.
+@export var reckoning_parries: int = 3
+var parry_chain: int = 0
 var _reckon_timer: float = 0.0
-var _combo_deflects: int = 0     # this combo: hits the player deflected
-var _combo_clean: bool = true     # ...and none of it hit or was dodged
 var _watching_player: Node = null
 ## The second phase: set by each boss in _init().
 var second_phase_name: String = ""      # e.g. "THE IRON WARDEN, UNCHAINED"
@@ -285,8 +287,6 @@ func _idle_wait() -> float:
 
 func _start_combo(chosen: Array) -> void:
 	combo = chosen
-	_combo_deflects = 0
-	_combo_clean = true
 	last_combo = chosen
 	combo_index = 0
 	_on_combo_start()
@@ -328,8 +328,6 @@ func is_last_hit() -> bool:
 func _change_state(new_state: State) -> void:
 	for hb in hitboxes:
 		hb.stop()
-	if new_state == State.RECOVER and state != State.RECOVER:
-		_check_combo_mastered()
 	state = new_state
 	state_time = 0.0
 	visual.rotation = 0.0
@@ -774,27 +772,26 @@ func _on_player_resolved(result: String, attack: Hitbox) -> void:
 	if attack == null or attack.attacker != self:
 		return
 	if result == "deflected":
-		_combo_deflects += 1
-		if is_last_hit():
-			_check_combo_mastered()   # the last blow of the combo, parried: NOW
+		parry_chain += 1
+		_check_combo_mastered()
 	elif result == "dodged" and attack.unblockable:
-		pass   # dodging a red attack is the right answer: still clean
+		pass   # dodging a red attack is the right answer: the chain holds
 	else:
-		_combo_clean = false   # hit, or dodged instead of parried
+		parry_chain = 0   # hit, or dodged instead of parried
 
 
-## Every attack of the combo parried (any deflect counts, perfect or not):
-## the player has earned a Reckoning. Checked on the last parry (and when
-## the combo ends, for combos that end on a feint).
+## Enough parries in a row (any deflect counts): the player has earned a
+## Reckoning, right on that parry.
 func _check_combo_mastered() -> void:
-	if health <= 0.0 or _reckon_timer > 0.0 or not _combo_clean or _combo_deflects < 1:
+	if health <= 0.0 or _reckon_timer > 0.0 or parry_chain < reckoning_parries:
 		return
+	parry_chain = 0
 	_reckon_timer = reckoning_cooldown
 	combo_mastered.emit()
 
 
 ## The player passed a Reckoning: a CRITICAL HIT (as hard as a deathblow,
-## `score` 0..1 from the trial). A PERFECT one cuts a quarter deeper and
+## `score` 0..1 from the skill check). A PERFECT one cuts a quarter deeper and
 ## leaves us reeling longer.
 func receive_reckoning(score: float, perfect_run: bool) -> void:
 	if state == State.DEAD or state == State.REBORN or health <= 0.0:

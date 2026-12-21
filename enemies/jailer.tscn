@@ -46,6 +46,7 @@ broken_time = 3.0
 posture_regen_delay = 3.0
 posture_regen_rate = 8.0
 critical_multiplier = 2.2
+reckoning_parries = 3
 critical_stand_distance = 95.0
 enrage_time = 1.3
 

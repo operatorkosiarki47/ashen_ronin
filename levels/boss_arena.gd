@@ -60,7 +60,7 @@ func _ready() -> void:
 	# Phase two: tell the player what a perfect defence now earns.
 	boss.risen.connect(func():
 		if run != null and run.reckonings_enabled:
-			GameFeel.floating_text(self, player.global_position + Vector2(0, -130), "Deflect a whole combo to earn a RECKONING", Color(1.0, 0.8, 0.45), 18))
+			GameFeel.floating_text(self, player.global_position + Vector2(0, -130), "Parry %d blows in a row to earn a RECKONING" % boss.reckoning_parries, Color(1.0, 0.8, 0.45), 18))
 	if run != null and run.finishers_enabled:
 		boss.awaits_fatality = true
 		boss.fell.connect(_on_phase_break)
@@ -298,9 +298,9 @@ func _death_text() -> String:
 
 
 # ============================ THE RECKONING ============================
-## The player parried every blow of a combo (either phase, any deflect).
+## The player parried enough blows in a row (BossBase.reckoning_parries).
 ##   1. SLOW-MOTION: the world nearly stops, the camera leans in, a flash.
-##   2. TIME STANDS STILL: one of the boss's trials (ui/qte.gd).
+##   2. TIME STANDS STILL: the boss's skill check (ui/qte.gd).
 ##   3. Passed: the hero vanishes and reappears behind him in one huge
 ##      slash, in slow motion. Failed: the moment passes, he shoves you off.
 func _on_combo_mastered() -> void:
@@ -316,7 +316,7 @@ func _on_combo_mastered() -> void:
 	sfx.play("glint", 0.0, 0.0, 0.6)
 	GameFeel.floating_text(self, boss.global_position + Vector2(0, -boss.head_height - 60), "RECKONING", Color(1.0, 0.82, 0.4), 36)
 	GameFeel.glint(self, boss.global_position + Vector2(0, -boss.body_center), Color(1.0, 0.85, 0.45))
-	await get_tree().create_timer(0.27, true, false, true).timeout
+	await get_tree().create_timer(0.1, true, false, true).timeout
 	if fight_over or not is_inside_tree() or player.health <= 0.0 or boss.health <= 0.0:
 		_reckoning_done(hitstop_was)
 		return
@@ -326,7 +326,7 @@ func _on_combo_mastered() -> void:
 	GameFeel.screen_pulse(player, 1.0)
 	GameFeel.shockwave(self, boss.global_position, Color(1.0, 0.8, 0.4, 0.9), 220.0)
 	player.punch_zoom(0.18)
-	await get_tree().create_timer(0.35, true, false, true).timeout
+	await get_tree().create_timer(0.2, true, false, true).timeout
 	while get_tree().paused and not fight_over:   # the pause menu was opened: wait
 		await get_tree().process_frame
 	if fight_over or not is_inside_tree():

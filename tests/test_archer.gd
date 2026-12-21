@@ -69,7 +69,7 @@ func run() -> void:
 	await frames(5)
 
 	# ---------- 1) Stats ----------
-	check("archer: 240 health, 120 posture (lighter than the Warden's 400/200)", dummy.max_health == 240.0 and dummy.max_posture == 120.0)
+	check("archer: 360 health, 120 posture (lighter than the Warden's 600/200)", dummy.max_health == 360.0 and dummy.max_posture == 120.0)
 	check("boss bar shows his name: '%s'" % hud.name_label.text, hud.name_label.text == "THE WIND ARCHER")
 
 	# ---------- 2) Shooting ----------
