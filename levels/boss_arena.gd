@@ -3,6 +3,8 @@ extends Node2D
 ## group and connects the fight's ending to the end screen:
 ## the boss falls -> VICTORY, the player falls -> YOU DIED.
 
+const MainMenuScript = preload("res://ui/main_menu.gd")
+
 @onready var player: Node = $Player
 @onready var end_screen: CanvasLayer = $EndScreen
 var boss: Node
@@ -20,7 +22,7 @@ func _ready() -> void:
 			return
 		fight_over = true
 		_clear_attacks()
-		end_screen.show_result("VICTORY", Color(1.0, 0.85, 0.3), "%s has fallen." % boss.display_name.capitalize(), 2.0))
+		end_screen.show_result("VICTORY", Color(1.0, 0.85, 0.3), _victory_text(), 2.0))
 	player.died.connect(func():
 		if fight_over:
 			return
@@ -34,3 +36,19 @@ func _clear_attacks() -> void:
 	for group in ["ground_strike", "shock_ring", "arrow", "orb", "fox_shade"]:
 		for attack in get_tree().get_nodes_in_group(group):
 			attack.queue_free()
+
+
+## Victory: remember it (Progress), and if that opened the next boss on the
+## ladder, say so and offer to fight him right away.
+func _victory_text() -> String:
+	var text: String = "%s has fallen." % boss.display_name.capitalize()
+	var first_time: bool = Progress.mark_defeated(scene_file_path)
+	var next: Array = MainMenuScript.next_fight_after(scene_file_path)
+	if next.is_empty():
+		if MainMenuScript.slain_count() == MainMenuScript.boss_count():
+			text += "\nAll eleven have fallen. The path is yours."
+		return text
+	end_screen.offer_next(next[2], next[0])
+	if first_time:
+		text += "\nA new foe awaits:  %s" % next[0]
+	return text

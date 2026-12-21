@@ -163,7 +163,7 @@ func run() -> void:
 	await wait_until(func(): return dummy.time_until_impact() <= 0.07)
 	await tap("deflect")
 	await wait_until(func(): return end_screen.visible, 300)
-	check("killed by his own orb -> VICTORY: '%s'" % end_screen.subtitle.text, end_screen.visible and end_screen.subtitle.text == "The Storm Shaman has fallen.")
+	check("killed by his own orb -> VICTORY: '%s'" % end_screen.subtitle.text.get_slice("\n", 0), end_screen.visible and end_screen.subtitle.text.begins_with("The Storm Shaman has fallen."))
 	paused = false
 
 	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])

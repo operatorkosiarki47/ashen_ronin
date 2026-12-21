@@ -56,7 +56,7 @@ horizontal_alignment = 1
 [node name="Subtitle" type="Label" parent="Center/Box"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.75, 0.75, 1)
-text = "Choose your opponent"
+text = "Eleven foes, weakest to strongest. Each one you fell opens the next."
 horizontal_alignment = 1
 
 [node name="Spacer" type="Control" parent="Center/Box"]
@@ -64,7 +64,7 @@ custom_minimum_size = Vector2(0, 4)
 layout_mode = 2
 
 [node name="Buttons" type="VBoxContainer" parent="Center/Box"]
-custom_minimum_size = Vector2(860, 0)
+custom_minimum_size = Vector2(1000, 0)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/separation = 10
@@ -73,7 +73,7 @@ theme_override_constants/separation = 10
 layout_mode = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 8
-columns = 3
+columns = 4
 
 [node name="Row" type="HBoxContainer" parent="Center/Box/Buttons"]
 layout_mode = 2

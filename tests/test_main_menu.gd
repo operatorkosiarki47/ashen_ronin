@@ -55,6 +55,16 @@ func run() -> void:
 	await frames(1)
 	check("Back returns to the menu buttons", menu.buttons.visible and not menu.settings_panel.visible)
 
+	# Locks: on a fresh start only the first boss (and training) are open.
+	var progress = root.get_node("Progress")
+	check("a fresh game: the archer is LOCKED", menu.archer_button.is_locked())
+	menu.archer_button.pressed.emit()
+	await frames(10)
+	check("...pressing a locked boss does nothing", current_scene == menu)
+	for arena in ["res://levels/warden_arena.tscn", "res://levels/jailer_arena.tscn", "res://levels/rhino_arena.tscn"]:
+		progress.mark_defeated(arena)
+	check("beat the 3 bosses before him: the archer opens", not menu.archer_button.is_locked())
+
 	# Archer fight
 	menu.archer_button.pressed.emit()
 	check("'THE WIND ARCHER' loads his arena", await scene_is("res://levels/archer_arena.tscn"))

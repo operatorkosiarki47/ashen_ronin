@@ -134,7 +134,7 @@ func run() -> void:
 	dummy.health = 5.0
 	await tap("attack")
 	await wait_until(func(): return end_screen.visible, 300)
-	check("duelist defeated -> VICTORY: '%s'" % end_screen.subtitle.text, end_screen.visible and end_screen.subtitle.text == "The Mirror Duelist has fallen.")
+	check("duelist defeated -> VICTORY: '%s'" % end_screen.subtitle.text.get_slice("\n", 0), end_screen.visible and end_screen.subtitle.text.begins_with("The Mirror Duelist has fallen."))
 	paused = false
 
 	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])

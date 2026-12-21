@@ -158,7 +158,7 @@ func run() -> void:
 	dummy.health = 5.0
 	await tap("attack")
 	await wait_until(func(): return end_screen.visible, 300)
-	check("jailer defeated -> VICTORY: '%s'" % end_screen.subtitle.text, end_screen.visible and end_screen.subtitle.text == "The Hook Jailer has fallen.")
+	check("jailer defeated -> VICTORY: '%s'" % end_screen.subtitle.text.get_slice("\n", 0), end_screen.visible and end_screen.subtitle.text.begins_with("The Hook Jailer has fallen."))
 	paused = false
 
 	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])

@@ -236,7 +236,7 @@ func run() -> void:
 	await tap("attack")
 	await wait_until(func(): return dummy.state == 8, 60)
 	await wait_until(func(): return end_screen.visible, 240)
-	check("archer defeated -> VICTORY: '%s'" % end_screen.subtitle.text, end_screen.visible and end_screen.title.text == "VICTORY" and end_screen.subtitle.text == "The Wind Archer has fallen.")
+	check("archer defeated -> VICTORY: '%s'" % end_screen.subtitle.text.get_slice("\n", 0), end_screen.visible and end_screen.title.text == "VICTORY" and end_screen.subtitle.text.begins_with("The Wind Archer has fallen."))
 	paused = false
 
 	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])

@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 Settings="*res://effects/settings.gd"
 Sfx="*res://effects/sfx.gd"
+Progress="*res://effects/progress.gd"
 
 [display]
 
