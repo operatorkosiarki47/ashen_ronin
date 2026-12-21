@@ -74,6 +74,15 @@ func pick_fight(hard: bool) -> void:
 	intro_pending = true
 
 
+## The training room (levels/training.gd): no intro, nothing counts.
+func pick_training() -> void:
+	mode = "training"
+	intro_pending = false
+
+func is_training() -> bool:
+	return mode == "training"
+
+
 ## Start a BOSS RUSH. Returns the first arena.
 func start_rush() -> String:
 	mode = "rush"

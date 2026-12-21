@@ -26,6 +26,7 @@ var _rules: VBoxContainer
 var _equip: Button
 var _art: Node2D
 var _back: Button
+var _train: Button
 var _detail: VBoxContainer
 var _charm_view: VBoxContainer
 var _charm_buttons: Dictionary = {}
@@ -129,6 +130,12 @@ func _ready() -> void:
 	_equip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_equip.pressed.connect(func(): equip(shown))
 	buttons.add_child(_equip)
+	_train = Button.new()
+	_train.name = "TrainButton"
+	_train.text = "Train with it"
+	_train.custom_minimum_size = Vector2(220, 44)
+	_train.pressed.connect(train)
+	buttons.add_child(_train)
 	_back = Button.new()
 	_back.text = "Back"
 	_back.custom_minimum_size = Vector2(180, 44)
@@ -169,6 +176,7 @@ func _show(id: String) -> void:
 	_detail.visible = true
 	_charm_view.visible = false
 	_equip.visible = true
+	_train.visible = true
 	var w: Dictionary = Weapons.get_weapon(id)
 	var equipped: String = _progress().weapon
 	_name.text = w.name
@@ -270,6 +278,7 @@ func _show_charms() -> void:
 	_detail.visible = false
 	_charm_view.visible = true
 	_equip.visible = false
+	_train.visible = false
 	_refresh_charms()
 	_charm_text.text = "Wear up to %d charms with any weapon. Slay a boss to earn his charm." % Charms.SLOTS
 
@@ -320,3 +329,14 @@ func _toggle_charm(id: String, on: bool) -> void:
 	progress.save_progress()
 	_refresh_charms()
 	_describe_charm(id)
+
+
+## TRAIN: equip the weapon shown and go practise on a dummy (levels/training.gd).
+const TRAINING_ARENA: String = "res://levels/warden_arena.tscn"
+
+func train() -> void:
+	equip(shown)
+	var run: Node = get_node_or_null("/root/Run")
+	if run != null:
+		run.pick_training()
+	get_tree().change_scene_to_file(TRAINING_ARENA)

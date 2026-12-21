@@ -328,6 +328,37 @@ func run() -> void:
 	check("a win with the daggers: A Thousand Cuts, and Charmed Life (2 charms)", progress.has_achievement("thousand_cuts") and progress.has_achievement("charmed"))
 	check("the Warden's weapon trial is the Twin Fangs: TRIAL COMPLETE ('%s')" % arena._trial_line().strip_edges(), arena._trial_line().contains("Needle in the Forge") and "res://levels/warden_arena.tscn" in progress.totals.get("trials", []))
 	check("the end screen shows the loadout: '%s'" % arena._loadout_line(), arena._loadout_line().contains("Twin Fangs") and arena._loadout_line().contains("Blood Pact"))
+	# ---------- The training room ----------
+	var R: Node = root.get_node("Run")
+	var cp = load("res://ui/character_panel.gd").new()
+	root.add_child(cp)
+	await frames(1)
+	cp.shown = "daggers"
+	cp.train()
+	cp.queue_free()
+	await frames(12)
+	var room: Node = current_scene.get_node_or_null("Training")
+	check("Train with it: the training room, in the Warden's keep", room != null and R.is_training())
+	if room != null:
+		var dummy: Node = current_scene.boss
+		check("...he stands still (no fighting)", not dummy.is_physics_processing())
+		dummy.health -= 30.0
+		await frames(2)
+		dummy.health -= 20.0
+		await frames(2)
+		check("...it counts every hit: last %.0f, total %.0f, %.0f per second" % [room._last_hit, room._total, room.dps()], is_equal_approx(room._last_hit, 20.0) and is_equal_approx(room._total, 50.0) and is_equal_approx(room.dps(), 10.0))
+		dummy.health = dummy.max_health * 0.3
+		await frames(2)
+		check("...and he never dies (whole again below half)", dummy.health == dummy.max_health)
+		var key := InputEventKey.new()
+		key.physical_keycode = KEY_T
+		key.pressed = true
+		room._unhandled_input(key)
+		check("T: he fights back", room.fights_back and dummy.is_physics_processing())
+		room._unhandled_input(key)
+		check("...T again: he stands still", not room.fights_back and not dummy.is_physics_processing())
+	R.pick_fight(false)
+	R.intro_pending = false
 	root.get_node("Progress").charms = []
 	root.get_node("Progress").weapon = "katana"
 

@@ -107,6 +107,14 @@ func _ready() -> void:
 
 ## Hard mode and boss rush change the numbers before the fight starts.
 func _apply_mode() -> void:
+	if run.is_training():
+		var room = load("res://levels/training.gd").new()
+		room.name = "Training"
+		room.arena = self
+		room.boss = boss
+		room.player = player
+		add_child.call_deferred(room)
+		return
 	if run.is_hard():
 		boss.max_health *= run.HARD_BOSS_HEALTH
 		boss.health = boss.max_health
@@ -309,7 +317,7 @@ func _show_death() -> void:
 		end_screen.restart_as("Start the rush again", func(): get_tree().change_scene_to_file(run.start_rush()))
 		end_screen.show_result("YOU DIED", Color(0.85, 0.15, 0.15), text, 1.5)
 		return
-	end_screen.show_result("YOU DIED", Color(0.85, 0.15, 0.15), _death_text() + _mastery_line(false, "", false), 1.5)
+	end_screen.show_result("YOU DIED", Color(0.85, 0.15, 0.15), _death_text() + ("" if run != null and run.is_training() else _mastery_line(false, "", false)), 1.5)
 
 
 ## Boss rush: on to the next boss, potions carried over (plus one).
@@ -631,6 +639,8 @@ func _count_fatality() -> void:
 # ============================ TAUNTS ============================
 ## The boss spits a line at you (effects/taunts.gd). Returns it ("" if none).
 func _taunt(when: String) -> String:
+	if run != null and run.is_training():
+		return ""
 	if not get_node("/root/Settings").taunts or (run != null and not run.taunts_enabled):
 		return ""
 	var music: Node = get_node_or_null("/root/Music")
