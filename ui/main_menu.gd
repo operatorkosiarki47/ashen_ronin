@@ -57,6 +57,9 @@ func _ready() -> void:
 	_add_scout_note()
 	_add_divider()
 	_add_path_strip()
+	var sfx_node: Node = get_node_or_null("/root/Sfx")
+	if sfx_node != null and sfx_node.has_method("stop_ambience"):
+		sfx_node.stop_ambience(0.3)
 	# Coming back from a fight: make sure nothing is still frozen.
 	get_tree().paused = false
 	Engine.time_scale = 1.0

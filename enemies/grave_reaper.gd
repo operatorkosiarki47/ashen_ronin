@@ -66,6 +66,7 @@ func _init() -> void:
 	enrage_text_color = Color(0.5, 1.0, 0.8)
 	aura_color = Color(0.45, 1.0, 0.8)
 	head_height = 130.0
+	step_sound = "none"   # (he floats)
 	body_center = 50.0
 	spark_size = 56.0
 	walk_bob_speed = 4.0

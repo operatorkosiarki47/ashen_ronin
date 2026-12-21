@@ -1065,8 +1065,18 @@ var eye_flare: float = 0.0   # 1 right after a perfect deflect, fades out
 
 ## The scarf, cloak, coat tails and hat cord flow behind the ronin: a gentle
 ## sway standing still, streaming out when running or dodging.
+var _step_time: float = 0.0
+
 func _animate_style(delta: float) -> void:
 	style_time += delta
+	# Footsteps while walking.
+	if state == State.MOVE and velocity.length() > 40.0:
+		_step_time += delta * velocity.length() / speed
+		if _step_time >= 0.3:
+			_step_time = 0.0
+			Sfx.play("step", -17.0, 0.15)
+	else:
+		_step_time = 0.22   # the first step comes quickly
 	var scarf: Node2D = visual.get_node_or_null("ScarfTail")
 	if scarf == null:
 		return

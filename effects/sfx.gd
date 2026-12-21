@@ -29,7 +29,7 @@ const RATE: int = 32000  # samples per second
 ## Building every sound takes a second or two, so the first time they're
 ## SAVED (in the user folder) and loaded from there next time. Change any
 ## sound? Bump this number and they're rebuilt once.
-const SOUND_VERSION: int = 5
+const SOUND_VERSION: int = 6
 const CACHE_DIR: String = "user://sfx_cache"
 
 var sounds: Dictionary = {}           # name -> AudioStreamWAV (the first variant)
@@ -39,6 +39,8 @@ var _players: Array[AudioStreamPlayer] = []
 var _next_player: int = 0
 var _voice_players: Array[AudioStreamPlayer] = []   # taunts talk on their own channels
 var _next_voice: int = 0
+var _amb_player: AudioStreamPlayer       # the arena's background sound (wind, fire, rain...)
+var _amb_tween: Tween
 
 
 func _ready() -> void:
@@ -54,6 +56,10 @@ func _ready() -> void:
 		vp.bus = "SFX"
 		add_child(vp)
 		_voice_players.append(vp)
+	_amb_player = AudioStreamPlayer.new()
+	_amb_player.bus = "SFX"
+	_amb_player.volume_db = -60.0
+	add_child(_amb_player)
 	if not _load_cache():
 		_build_sounds()
 		_save_cache()
@@ -489,7 +495,128 @@ func _build_sounds() -> void:
 	_add("counter_ready", _to_wav(_reverb(b, 0.3, 0.7), 0.5))
 
 	_build_voices()
+	_build_ambience()
+	_build_steps()
 
+
+
+# ======================= AMBIENCE AND FOOTSTEPS =======================
+## Each arena breathes: a quiet loop under the fight (ArenaDecor.AMBIENCE).
+##   amb_wind   - gusts through ruins and over peaks
+##   amb_fire   - a forge: low roar and crackling embers
+##   amb_rain   - rain hiss and drops
+##   amb_cave   - a deep rumble and slow water drips (crypts, dungeons)
+##   amb_forest - soft wind and crickets
+const AMB_SECONDS: float = 7.0
+
+func _build_ambience() -> void:
+	for kind in ["wind", "fire", "rain", "cave", "forest"]:
+		var b := _ambience(kind)
+		var wav := _to_wav(b, 0.5)
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = b.size()
+		_add("amb_" + kind, wav)
+
+
+func _ambience(kind: String) -> PackedFloat32Array:
+	var n: int = int(AMB_SECONDS * RATE)
+	var fade: int = int(0.8 * RATE)
+	var b := _buffer(AMB_SECONDS + 0.8)
+	var lp: float = 0.0
+	var lp2: float = 0.0
+	var total: int = b.size()
+	for i in total:
+		var t: float = float(i) / RATE
+		var x: float = randf_range(-1.0, 1.0)
+		match kind:
+			"wind", "forest":
+				var gust: float = 0.55 + 0.45 * sin(t * 0.9) * sin(t * 0.37 + 1.0)
+				var cutoff: float = 250.0 + 650.0 * gust
+				lp += (1.0 - exp(-TAU * cutoff / RATE)) * (x - lp)
+				lp2 += (1.0 - exp(-TAU * 120.0 / RATE)) * (x - lp2)
+				b[i] = (lp - lp2 * 0.5) * gust * (0.6 if kind == "forest" else 1.0)
+			"fire":
+				lp += (1.0 - exp(-TAU * 260.0 / RATE)) * (x - lp)
+				b[i] = lp * (0.8 + 0.2 * sin(t * 3.1))
+			"rain":
+				lp += (1.0 - exp(-TAU * 1800.0 / RATE)) * (x - lp)
+				b[i] = (x - lp) * 0.35 + lp * 0.12
+			"cave":
+				lp += (1.0 - exp(-TAU * 140.0 / RATE)) * (x - lp)
+				b[i] = lp * 1.4
+	var dur: float = AMB_SECONDS + 0.8
+	match kind:
+		"fire":
+			_crackle(b, 0.0, dur, int(dur * 22), 0.25)
+		"rain":
+			for k in int(dur * 7):
+				var at: float = randf() * (dur - 0.1)
+				var f: float = randf_range(1800.0, 3600.0)
+				_tone(b, at, 0.05, f, f * 0.8, 0.06, 60.0)
+		"cave":
+			for k in int(dur * 0.8):
+				var at: float = randf() * (dur - 0.3)
+				_tone(b, at, 0.2, 1500.0, 850.0, 0.25, 18.0)
+		"forest":
+			var at: float = 0.2
+			while at < dur - 0.6:
+				for c in 3:   # a cricket: three quick chirps
+					_tone(b, at + c * 0.07, 0.04, 4600.0, 4500.0, 0.05, 40.0)
+				at += randf_range(0.35, 0.9)
+	if kind in ["cave", "fire"]:
+		b = _reverb(b, 0.3, 0.9, 0.0)
+	# Make it loop: the end fades into the beginning.
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		out[i] = b[i]
+	for i in fade:
+		var k: float = float(i) / fade
+		out[i] = b[i] * k + b[n + i] * (1.0 - k)
+	return out
+
+
+## Start the arena's ambience (fades in). "" = silence.
+func play_ambience(sound_name: String, volume_db: float = -14.0) -> void:
+	if _amb_player == null:
+		return
+	if _amb_tween != null:
+		_amb_tween.kill()
+	if sound_name == "" or not sounds.has(sound_name):
+		stop_ambience()
+		return
+	if _amb_player.stream != sounds[sound_name] or not _amb_player.playing:
+		_amb_player.stream = sounds[sound_name]
+		_amb_player.volume_db = -50.0
+		_amb_player.play()
+	_amb_tween = create_tween()
+	_amb_tween.tween_property(_amb_player, "volume_db", volume_db, 1.5)
+
+
+func stop_ambience(seconds: float = 0.6) -> void:
+	if _amb_player == null or not _amb_player.playing:
+		return
+	if _amb_tween != null:
+		_amb_tween.kill()
+	_amb_tween = create_tween()
+	_amb_tween.tween_property(_amb_player, "volume_db", -60.0, seconds)
+	_amb_tween.tween_callback(_amb_player.stop)
+
+
+## FOOTSTEPS: a soft scuff (the hero, light bosses) and a heavy thud (big ones).
+func _build_steps() -> void:
+	for v in 4:
+		var b := _buffer(0.12)
+		_noise(b, 0.0, 0.08, 0.6, 0.002, randf_range(2200.0, 3200.0), 900.0, 300.0, 250.0)
+		_tone(b, 0.0, 0.06, 140.0, 90.0, 0.25, 40.0)
+		_add("step", _to_wav(b, 0.4))
+	for v in 3:
+		var b := _buffer(0.45)
+		_tone(b, 0.0, 0.35, 75.0, 42.0, 1.0, 9.0)
+		_noise(b, 0.0, 0.25, 0.6, 0.004, 900.0, 300.0, 60.0, 40.0)
+		_crackle(b, 0.02, 0.2, 6, 0.3)
+		_add("step_heavy", _to_wav(_reverb(b, 0.18, 0.6), 0.6))
 
 
 # ======================= BOSS VOICES =======================

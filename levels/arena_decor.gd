@@ -299,6 +299,10 @@ func _ready() -> void:
 		_add_fog(6, 0.08)
 	_add_atmosphere()
 	_add_post_fx()
+	var sfx: Node = get_node_or_null("/root/Sfx")
+	if sfx != null and sfx.has_method("play_ambience"):
+		var amb: Array = AMBIENCE.get(theme, ["amb_wind", -16.0])
+		sfx.play_ambience(amb[0], amb[1])
 	var run: Node = get_node_or_null("/root/Run")
 	if run != null and run.hazards_enabled:
 		_add_dangers()
@@ -524,6 +528,22 @@ const ATMOS := {
 	"glacier": [0.14, 0.14, Color(0.8, 0.95, 1.0), 0.55], "belfry": [0.12, 0.16, Color(1.0, 0.85, 0.6), 0.3],
 	"peak": [0.16, 0.0, Color(1.0, 0.5, 0.4), 0.4],
 }
+
+## What the arena sounds like under the fight (effects/sfx.gd, play_ambience).
+const AMBIENCE := {
+	"keep": ["amb_fire", -13.0], "ruins": ["amb_wind", -15.0], "cathedral": ["amb_cave", -15.0],
+	"henge": ["amb_rain", -19.0], "quarry": ["amb_wind", -16.0], "forest": ["amb_forest", -13.0],
+	"oubliette": ["amb_cave", -13.0], "yard": ["amb_wind", -16.0], "shrine": ["amb_forest", -16.0],
+	"crypt": ["amb_cave", -13.0], "glacier": ["amb_wind", -12.0], "belfry": ["amb_wind", -14.0],
+	"peak": ["amb_wind", -11.0],
+}
+
+
+func _exit_tree() -> void:
+	var sfx: Node = get_node_or_null("/root/Sfx")
+	if sfx != null and sfx.has_method("stop_ambience"):
+		sfx.stop_ambience(0.4)
+
 
 func _add_atmosphere() -> void:
 	var a: Array = ATMOS.get(theme, [0.1, 0.0, Color.WHITE, 0.4])

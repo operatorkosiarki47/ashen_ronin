@@ -115,6 +115,7 @@ var signature_sound: String = ""
 var signature_color: Color = Color(1.0, 0.9, 0.6)
 var perils_shown: int = 0   # (tests)
 var signatures_shown: int = 0   # (tests)
+var step_sound: String = ""   # "" = by size (step / step_heavy), "none" = it floats
 var awaits_fatality: bool = false   # set by the arena when finishers are on
 var dazed: bool = false             # kneeling, waiting for the fatality
 ## THE RECKONING: at most once every this many seconds.
@@ -398,7 +399,12 @@ func _idle_footwork(speed: float, backpedal_speed: float, circle_speed: float) -
 ## The little hop of a walk cycle. Call after move_and_slide().
 func _walk_bob(delta: float) -> void:
 	if state == State.IDLE and velocity.length() > 20.0:
+		var before: int = int(walk_cycle / PI)
 		walk_cycle += delta * walk_bob_speed
+		if int(walk_cycle / PI) != before:   # a foot comes down
+			var heavy: bool = head_height >= 130.0 if step_sound == "" else step_sound == "step_heavy"
+			if step_sound != "none":
+				Sfx.play("step_heavy" if heavy else "step", -9.0 if heavy else -15.0, 0.12)
 		visual.position.y = -absf(sin(walk_cycle)) * walk_bob_height
 	else:
 		visual.position.y = 0.0
