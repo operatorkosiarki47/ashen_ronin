@@ -18,6 +18,8 @@ var save_path: String = "user://settings.cfg"
 var master_volume: float = 0.8   # 0.0 = silent, 1.0 = full
 var sfx_volume: float = 1.0
 var muted: bool = false
+## Gameplay: the ring around the hero that shows when to deflect (effects/deflect_cue.gd).
+var deflect_ring: bool = true
 
 
 func _ready() -> void:
@@ -66,6 +68,7 @@ func save_settings() -> void:
 	config.set_value("audio", "master_volume", master_volume)
 	config.set_value("audio", "sfx_volume", sfx_volume)
 	config.set_value("audio", "muted", muted)
+	config.set_value("gameplay", "deflect_ring", deflect_ring)
 	config.save(save_path)
 
 
@@ -76,6 +79,7 @@ func load_settings() -> void:
 	master_volume = config.get_value("audio", "master_volume", master_volume)
 	sfx_volume = config.get_value("audio", "sfx_volume", sfx_volume)
 	muted = config.get_value("audio", "muted", muted)
+	deflect_ring = config.get_value("gameplay", "deflect_ring", deflect_ring)
 
 
 ## F11: switch between fullscreen (1920x1080) and a window.

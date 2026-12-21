@@ -29,7 +29,7 @@ const RATE: int = 32000  # samples per second
 ## Building every sound takes a second or two, so the first time they're
 ## SAVED (in the user folder) and loaded from there next time. Change any
 ## sound? Bump this number and they're rebuilt once.
-const SOUND_VERSION: int = 2
+const SOUND_VERSION: int = 3
 const CACHE_DIR: String = "user://sfx_cache"
 
 var sounds: Dictionary = {}           # name -> AudioStreamWAV (the first variant)
@@ -285,6 +285,16 @@ func _build_sounds() -> void:
 	_tone(b, 0.0, 0.5, 1320.0, 1320.0, 0.8, 8.0)
 	_tone(b, 0.1, 0.4, 1760.0, 1760.0, 0.8, 8.0)
 	_add("refill", _to_wav(_reverb(b, 0.3, 0.8), 0.5))
+
+	# GLINT: the "shing!" of light on a blade: deflect NOW. Very high, very
+	# short, a bright metallic ping with a breath of shimmer.
+	b = _buffer(0.35)
+	_click(b, 0.0, 0.5)
+	_tone(b, 0.0, 0.3, 3150.0, 3300.0, 0.7, 14.0)
+	_tone(b, 0.0, 0.3, 4720.0, 4900.0, 0.35, 18.0)
+	_tone(b, 0.005, 0.25, 6300.0, 6500.0, 0.2, 22.0)
+	_noise(b, 0.0, 0.08, 0.35, 0.002, 9000.0, 12000.0, 4000.0, 6000.0)
+	_add("glint", _to_wav(_reverb(b, 0.2, 0.6), 0.6))
 
 	# Magic ORB cast: a wobbly rising hum (two close tones "beat" together).
 	b = _buffer(0.5)

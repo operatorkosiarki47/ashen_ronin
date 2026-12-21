@@ -1,5 +1,5 @@
 extends VBoxContainer
-## The audio settings panel: volume sliders and a mute switch.
+## The settings panel: volume sliders, a mute switch, the deflect ring.
 ## Changes are heard immediately and saved when you close the panel.
 
 signal closed
@@ -9,6 +9,7 @@ signal closed
 @onready var sfx_slider: HSlider = $SfxRow/Slider
 @onready var sfx_value: Label = $SfxRow/Value
 @onready var mute_box: CheckBox = $MuteBox
+@onready var ring_box: CheckBox = $RingBox   # the deflect timing ring around the hero
 @onready var back_button: Button = $BackButton
 
 var _last_preview_ms: int = -1000
@@ -31,6 +32,8 @@ func _ready() -> void:
 	mute_box.toggled.connect(func(on: bool):
 		Settings.set_muted(on)
 		_update_labels())
+	ring_box.button_pressed = Settings.deflect_ring
+	ring_box.toggled.connect(func(on: bool): Settings.deflect_ring = on)
 	back_button.pressed.connect(close)
 
 

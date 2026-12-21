@@ -142,6 +142,7 @@ var hit_streak_timer: float = 0.0
 var break_frees: int = 0          # how many times it broke free (stats, tests)
 var live_strikes: Array = []      # its red circles still waiting to strike
 var weapon_outlines: Array[Line2D] = []   # pale outlines of its weapon (they flash)
+var _cue_was_on: bool = false              # (the glint fires once, as the window opens)
 
 ## Its MIND: learns how you fight and adapts (see enemies/boss_mind.gd).
 var mind: BossMind
@@ -473,14 +474,37 @@ func _die() -> void:
 func _update_weapon_cue() -> void:
 	var color: Color = WeaponLook.OUTLINE_COLOR
 	var width: float = 2.0
+	var cue: bool = false
 	if state == State.WINDUP or state == State.ATTACK:
 		var t: float = time_until_impact()
 		if t >= 0.0 and t <= DEFLECT_CUE:
 			color = CUE_COLOR_UNBLOCKABLE if is_unblockable_move() else CUE_COLOR
 			width = 4.0
+			cue = true
+	# The moment the window OPENS: a star of light glints on the blade.
+	if cue and not _cue_was_on:
+		GameFeel.glint(get_parent(), _blade_tip(), CUE_COLOR_UNBLOCKABLE if is_unblockable_move() else Color(1.0, 0.95, 0.75))
+	_cue_was_on = cue
 	for line in weapon_outlines:
 		line.default_color = color
 		line.width = width
+
+
+## Where the glint shines: the point of the weapon farthest from the boss's
+## hand (its outline's tip). No weapon outline: at its hand.
+func _blade_tip() -> Vector2:
+	var best: Vector2 = aim_pivot.global_position
+	var best_d: float = -1.0
+	for line in weapon_outlines:
+		if not is_instance_valid(line) or not line.is_visible_in_tree():
+			continue
+		for p in line.points:
+			var g: Vector2 = line.to_global(p)
+			var d: float = g.distance_to(aim_pivot.global_position)
+			if d > best_d:
+				best_d = d
+				best = g
+	return best
 
 
 # ================= RISING AGAIN: the second phase =================

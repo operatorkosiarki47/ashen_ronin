@@ -247,6 +247,39 @@ static func _circle(center: Vector2, r: float, n: int) -> PackedVector2Array:
 ## Effects and warnings must stay bright in the dark arenas.
 static var _unshaded: CanvasItemMaterial = null
 
+## GLINT: a four-pointed star of light that pops and spins on a blade, the
+## instant you can deflect it (red when you can't: dodge).
+static func glint(parent: Node, where: Vector2, color: Color) -> void:
+	var root := Node2D.new()
+	root.z_index = 20
+	root.material = unshaded()
+	root.position = where
+	parent.add_child(root)
+	root.modulate = Color(3.0, 3.0, 3.0)   # brighter than white: it cuts through the arena's darkness
+	var glow := Sprite2D.new()
+	glow.texture = FlickerLight.soft_texture()
+	glow.scale = Vector2.ONE * 0.5
+	glow.modulate = Color(color, 0.55)
+	glow.use_parent_material = true
+	root.add_child(glow)
+	for long_arm in [true, false]:
+		var star := Polygon2D.new()
+		var a: float = 52.0 if long_arm else 26.0
+		var w: float = 5.0 if long_arm else 4.0
+		star.polygon = PackedVector2Array([Vector2(0, -a), Vector2(w, -w), Vector2(a, 0), Vector2(w, w), Vector2(0, a), Vector2(-w, w), Vector2(-a, 0), Vector2(-w, -w)])
+		star.color = Color(1, 1, 1) if long_arm else color
+		star.rotation = 0.0 if long_arm else PI / 4.0
+		star.use_parent_material = true
+		root.add_child(star)
+	root.scale = Vector2.ZERO
+	var tween := root.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(root, "scale", Vector2.ONE * 1.25, 0.06).set_ease(Tween.EASE_OUT)
+	tween.tween_property(root, "rotation", 0.8, 0.32)
+	tween.chain().tween_property(root, "scale", Vector2.ZERO, 0.3).set_ease(Tween.EASE_IN)
+	tween.chain().tween_callback(root.queue_free)
+
+
 ## WARM-UP: the first time the graphics card draws with a new shader it has
 ## to build it first, and that freezes the game for a moment (a stutter on the
 ## first dodge, for example). So while the arena loads, when nobody notices,
