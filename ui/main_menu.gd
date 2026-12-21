@@ -112,12 +112,11 @@ static func _progress() -> Node:
 	return (Engine.get_main_loop() as SceneTree).root.get_node("Progress")
 
 
-## Is fight number `index` open? The first boss always is; every other
-## boss opens once the boss before it has been beaten.
-static func is_unlocked(index: int) -> bool:
-	if index <= 0:
-		return true
-	return _progress().is_defeated(FIGHTS[index - 1][2])
+## Is fight number `index` open? Always: every boss can be fought, in any
+## order. (The CHALLENGES are what you unlock: a boss's hard mode once you
+## beat him, modifiers once you beat him, the rush once all eleven fall.)
+static func is_unlocked(_index: int) -> bool:
+	return true
 
 
 ## The fight that comes after `arena` on the ladder ([] if it's the last).
@@ -149,6 +148,8 @@ func refresh() -> void:
 		if not hard_toggle.visible:
 			hard_mode = false
 			hard_toggle.set_pressed_no_signal(false)
+	if modifier_button != null:
+		_refresh_mods()
 	if rush_button != null:
 		rush_button.disabled = slain_count() < boss_count()
 		rush_button.text = "Boss Rush" if not rush_button.disabled else "Boss Rush  (slay all eleven)"
@@ -168,10 +169,7 @@ func refresh() -> void:
 			else:
 				card.set_state(BossCardScript.State.OPEN)
 			continue
-		if not is_unlocked(i):
-			card.locked_hint = "Defeat %s" % FIGHTS[i - 1][0].trim_prefix("THE ").capitalize()
-			card.set_state(BossCardScript.State.LOCKED)
-		elif _progress().is_defeated(fight[2]):
+		if _progress().is_defeated(fight[2]):
 			card.set_state(BossCardScript.State.SLAIN)
 		elif not next_marked:
 			next_marked = true
@@ -231,7 +229,7 @@ func _scout_text(fight: Array) -> String:
 	if not best.is_empty():
 		text += "   Best: %s, rank %s." % [_progress().format_time(float(best.time)), best.rank]
 	if hard_mode:
-		text += "\nHard: faster attacks, a tougher foe that hits harder, one potion less."
+		text += "\nHard: faster attacks, a tougher foe that hits harder."
 	return text
 
 
@@ -451,7 +449,7 @@ func _add_mode_buttons() -> void:
 	hard_toggle.mouse_entered.connect(func():
 		scout_name.text = "HARD MODE"
 		scout_name.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
-		scout.text = "Fight the bosses you've beaten again: faster attacks, more health, harder hits, one potion less.")
+		scout.text = "Fight the bosses you've beaten again: faster attacks, more health, harder hits.")
 	row.add_child(hard_toggle)
 	row.move_child(hard_toggle, 0)
 	rush_button = Button.new()
@@ -552,7 +550,7 @@ func _add_modifier_panel() -> void:
 	modifier_button.mouse_entered.connect(func():
 		scout_name.text = "MODIFIERS"
 		scout_name.add_theme_color_override("font_color", Color(1.0, 0.6, 0.4))
-		scout.text = "No potions, one-hit death, frenzy... pick your poison. Each twist adds to your rank. All at once: %s." % run.ULTIMATE_NAME)
+		scout.text = "No potions, one-hit death, frenzy... pick your poison. Each twist adds to your rank. All at once: %s.\nModifiers only twist the bosses you have already slain." % run.ULTIMATE_NAME)
 	_refresh_mods()
 
 
@@ -565,6 +563,10 @@ func _refresh_mods() -> void:
 	_mod_total.text = "No modifiers." if n == 0 else "%s   ·   +%d rank" % [run.mod_names(), run.mod_bonus()]
 	modifier_button.text = "Modifiers" if n == 0 else ("%s" % run.ULTIMATE_NAME if run.is_ultimate() else "Modifiers (%d)" % n)
 	modifier_button.modulate = Color(1.0, 0.55, 0.5) if run.is_ultimate() else (Color(1.0, 0.85, 0.7) if n > 0 else Color.WHITE)
+	# A challenge: opens once you have slain a boss (and only twists the bosses you've slain).
+	modifier_button.disabled = slain_count() == 0
+	if modifier_button.disabled:
+		modifier_button.text = "Modifiers  (slay a boss)"
 
 
 # ============================ ACHIEVEMENTS ============================
@@ -661,6 +663,7 @@ func _add_secret_card() -> void:
 	_progress().changed.connect(_update_secret_card)
 
 
+## (Kept for the "every boss beaten on hard" check.)
 static func secret_unlocked() -> bool:
 	var p: Node = _progress()
 	if p == null:
@@ -674,7 +677,7 @@ static func secret_unlocked() -> bool:
 func _update_secret_card() -> void:
 	if secret_card == null:
 		return
-	secret_card.visible = secret_unlocked()
+	secret_card.visible = true   # (every boss is open, the secret one too)
 	var best: Dictionary = _progress().record(SECRET_FIGHT[2], false)
 	secret_card.text = "✦   %s   ✦" % SECRET_FIGHT[0] + ("" if best.is_empty() else "      best %s %s" % [_progress().format_time(float(best.time)), best.rank])
 

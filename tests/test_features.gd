@@ -44,7 +44,7 @@ func run() -> void:
 	check("he has his own theme", load("res://effects/music_composer.gd").THEMES.has("ronin"))
 	check("he's kept off the ladder (11 bosses)", menu_script.boss_count() == 11)
 	check("his Reckoning trials exist", load("res://ui/qte.gd").SETS.has("ronin"))
-	check("his card is hidden at first", not menu_script.secret_unlocked())
+	check("not beaten everything on hard yet", not menu_script.secret_unlocked())
 
 	# ---------- 2) The PERIL sign on an unblockable move ----------
 	var perils: int = dummy.perils_shown

@@ -48,13 +48,12 @@ func run() -> void:
 	check("the Bell Toller is the final boss", MainMenu.FIGHTS[MainMenu.boss_count() - 1][0] == "THE BELL TOLLER")
 	check("no training dummy in the menu", not str(MainMenu.FIGHTS).to_lower().contains("training"))
 
-	# ---------------- LOCKS ----------------
-	check("at the start: the first boss is open", MainMenu.is_unlocked(0))
-	var locked := 0
-	for i in range(1, MainMenu.boss_count()):
-		if not MainMenu.is_unlocked(i):
-			locked += 1
-	check("...and the other %d are locked" % locked, locked == MainMenu.boss_count() - 1)
+	# ---------------- EVERY BOSS OPEN, CHALLENGES LOCKED ----------------
+	var open := 0
+	for i in MainMenu.boss_count():
+		if MainMenu.is_unlocked(i):
+			open += 1
+	check("at the start: every boss is open (%d)" % open, open == MainMenu.boss_count())
 
 	var menu = load("res://ui/main_menu.tscn").instantiate()
 	root.add_child(menu)
@@ -62,11 +61,8 @@ func run() -> void:
 	await frames(3)
 	var cards: Array = menu.fights.get_children()
 	check("card I is NEXT and has focus", cards[0].state == Card.State.NEXT and cards[0].has_focus())
-	check("card II is LOCKED", cards[1].state == Card.State.LOCKED)
-	cards[2].pressed.emit()
-	await frames(5)
-	check("pressing a locked card: it shakes, nothing loads", cards[2]._shake > 0.0 and current_scene == menu)
-	check("...and the scout panel says it's locked", menu.scout_name.text == "LOCKED")
+	check("card II is open too", cards[1].state == Card.State.OPEN)
+	check("challenges are locked: no modifiers, no rush, no hard mode", menu.modifier_button.disabled and menu.rush_button.disabled and not menu.hard_toggle.visible)
 
 	# ---------------- WINNING UNLOCKS THE NEXT ----------------
 	menu.queue_free()
@@ -76,8 +72,6 @@ func run() -> void:
 	await frames(3)
 	arena.boss.defeated.emit()
 	check("beating the Warden is remembered", progress.is_defeated("res://levels/warden_arena.tscn"))
-	check("...which opens the Hook Jailer", MainMenu.is_unlocked(1))
-	check("...but not the one after", not MainMenu.is_unlocked(2))
 	await create_timer(2.3, true, false, true).timeout
 	var end = arena.get_node("EndScreen")
 	check("victory screen: a 'Next fight' button", end.visible and end.next_button.visible)

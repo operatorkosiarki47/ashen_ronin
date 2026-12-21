@@ -212,7 +212,7 @@ func _stats_line() -> String:
 		line += "   ·   Mikiri %d" % stats.mikiri
 	if stats.reckonings > 0:
 		line += "   ·   Reckonings %d" % stats.reckonings
-	if run != null and not run.modifiers.is_empty():
+	if run != null and not run.modifiers.is_empty() and not stats.get("mods_off", false):
 		line += "\n%s   (+%d rank)" % [run.mod_names(), run.mod_bonus()]
 	return line
 
@@ -473,6 +473,11 @@ func _start_fatality() -> void:
 
 ## The modifiers picked in the menu (effects/run.gd, MODIFIERS).
 func _apply_modifiers() -> void:
+	# A challenge: only for bosses you've already slain (a first fight is a fair one).
+	if not run.modifiers.is_empty() and not run.is_rush() and not Progress.is_defeated(scene_file_path):
+		stats["bonus"] = 0
+		stats["mods_off"] = true
+		return
 	stats["bonus"] = run.mod_bonus()
 	if run.has_mod("no_potions"):
 		player.max_potions = 0
