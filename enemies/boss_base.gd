@@ -803,12 +803,12 @@ func _check_combo_mastered() -> void:
 ## The player passed a Reckoning: a CRITICAL HIT (as hard as a deathblow,
 ## `score` 0..1 from the skill check). A PERFECT one cuts a quarter deeper and
 ## leaves us reeling longer.
-func receive_reckoning(score: float, perfect_run: bool) -> void:
+func receive_reckoning(score: float, perfect_run: bool, chain: float = 1.0) -> void:
 	if state == State.DEAD or state == State.REBORN or health <= 0.0:
 		return
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 40), "RECKONING!", Color(1.0, 0.8, 0.35), 34)
 	var crit: float = player.critical_damage if player != null and "critical_damage" in player else 50.0
-	var damage: float = crit * (0.85 + 0.15 * clampf(score, 0.0, 1.0)) * (RECKONING_PERFECT if perfect_run else 1.0)
+	var damage: float = crit * (0.85 + 0.15 * clampf(score, 0.0, 1.0)) * (RECKONING_PERFECT if perfect_run else 1.0) * chain
 	receive_critical(damage)
 	if health <= 0.0 or state == State.DEAD or state == State.REBORN:
 		return

@@ -21,6 +21,7 @@ const LIST: Array = [
 	["patience", "Patience of the Blade", "Land 10 counter strikes after perfect dodges."],
 	["reckoning_day", "Reckoning Day", "Pass a Reckoning with a PERFECT."],
 	["judge", "Judge of the Damned", "Pass 20 Reckonings."],
+	["chain_breaker", "Chain Breaker", "Win a Reckoning chain (a second check after a PERFECT)."],
 	["fireworks", "Fireworks", "Hurt a boss with an exploding barrel."],
 	["executioner", "Executioner", "Perform a fatality on all eleven bosses."],
 	["self_imposed", "Self-Imposed", "Win a fight with a modifier on."],

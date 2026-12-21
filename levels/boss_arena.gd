@@ -362,12 +362,27 @@ func _on_combo_mastered() -> void:
 	qte.speed = 1.15 if run.is_hard() else 1.0
 	add_child(qte)
 	var result: Dictionary = await qte.finished
+	# A PERFECT? The chain: a second, faster check for a bigger blow.
+	var chain: float = 1.0
+	if result.perfect and result.score >= QteScript.PASS and not fight_over:
+		var link = QteScript.new()
+		link.name = "ReckoningChain"
+		var again: Array = entry.duplicate()
+		again[1] = "fast_reverse" if not str(entry[1]).ends_with("reverse") else "fast"
+		again[2] = "RECKONING CHAIN"
+		link.setup(again)
+		link.speed = qte.speed * 1.35
+		link.accent = Color(1.0, 0.45, 0.3)
+		add_child(link)
+		var second: Dictionary = await link.finished
+		if second.score >= QteScript.PASS:
+			chain = CHAIN_PERFECT if second.perfect else CHAIN_GOOD
 	get_tree().paused = false
 	player.dodge_buffer_timer = 0.0   # presses made in the trial stay in the trial
 	player.attack_buffer_timer = 0.0
 	# 3. The blow (or the shove).
 	if result.score >= QteScript.PASS:
-		await _reckoning_strike(result.score, result.perfect)
+		await _reckoning_strike(result.score, result.perfect, chain)
 	else:
 		_reckoning_fail()
 	_reckoning_done(hitstop_was)
@@ -379,7 +394,11 @@ func _reckoning_done(hitstop_was: bool) -> void:
 	reckoning_active = false
 
 
-func _reckoning_strike(score: float, perfect: bool) -> void:
+## The chain's reward: the Reckoning hits this much harder.
+const CHAIN_GOOD: float = 1.5
+const CHAIN_PERFECT: float = 1.8
+
+func _reckoning_strike(score: float, perfect: bool, chain: float = 1.0) -> void:
 	stats.reckonings += 1
 	if perfect:
 		Progress.unlock("reckoning_day")
@@ -426,7 +445,10 @@ func _reckoning_strike(score: float, perfect: bool) -> void:
 	player.punch_zoom(0.2)
 	player.shake(12.0, 0.5)
 	GameFeel.screen_pulse(player, 1.0)
-	boss.receive_reckoning(score, perfect)
+	boss.receive_reckoning(score, perfect, chain)
+	if chain > 1.0:
+		GameFeel.floating_text(self, player.global_position + Vector2(0, -150), "CHAIN  x%.1f" % chain, Color(1.0, 0.5, 0.3), 30)
+		Progress.unlock("chain_breaker")
 	if perfect:
 		GameFeel.floating_text(self, player.global_position + Vector2(0, -120), "PERFECT RECKONING", Color(1.0, 0.9, 0.5), 26)
 	await get_tree().create_timer(0.55, true, false, true).timeout

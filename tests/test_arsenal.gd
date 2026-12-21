@@ -296,9 +296,20 @@ func reckoning_checks() -> void:
 	if qte != null:
 		qte._phase = "play"
 		qte._end(1.0, true)
+		var link: Node = null
+		for i in 200:
+			await process_frame
+			link = arena.get_node_or_null("ReckoningChain")
+			if link != null:
+				break
+		await frames(3)
+		check("a GREAT check: the CHAIN, a second faster check", link != null and paused and link.speed > 1.0)
+		if link != null:
+			link._phase = "play"
+			link._end(1.0, true)
 		await frames(140)
 	var crit: float = player.critical_damage * boss.critical_multiplier * 1.25
-	check("a GREAT check: a CRITICAL HIT through him (-%d of %d), and he reels" % [int(hp - boss.health), int(crit)], absf((hp - boss.health) - crit) < 1.0 and boss.state == 4 and arena.stats.reckonings == 1)
+	check("...won too: a CRITICAL HIT x1.8 through him (-%d of %d), and he reels" % [int(hp - boss.health), int(crit * 1.8)], absf((hp - boss.health) - crit * 1.8) < 1.0 and boss.state == 4 and arena.stats.reckonings == 1)
 	check("...and time runs normally again", not paused and Engine.time_scale == 1.0 and not arena.reckoning_active)
 	run.reckonings_enabled = false
 	await close(arena)
