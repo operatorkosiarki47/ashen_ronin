@@ -63,7 +63,7 @@ func run() -> void:
 	await frames(5)
 
 	# ---------- 1) Stats ----------
-	check("shaman: 240 health, 200 posture", dummy.max_health == 240.0 and dummy.max_posture == 200.0)
+	check("shaman: 360 health, 200 posture", dummy.max_health == 360.0 and dummy.max_posture == 200.0)
 	check("boss bar shows '%s'" % hud.name_label.text, hud.name_label.text == "THE STORM SHAMAN")
 
 	# ---------- 2) Orb ----------

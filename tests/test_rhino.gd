@@ -55,7 +55,7 @@ func run() -> void:
 	await frames(5)
 
 	# ---------- 1) Stats ----------
-	check("rhino: 400 health, 220 posture (the tankiest)", dummy.max_health == 400.0 and dummy.max_posture == 220.0)
+	check("rhino: 600 health, 220 posture (the tankiest)", dummy.max_health == 600.0 and dummy.max_posture == 220.0)
 	check("boss bar shows '%s'" % hud.name_label.text, hud.name_label.text == "THE STONE RHINO")
 
 	# ---------- 2) CHARGE: unblockable ----------

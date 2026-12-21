@@ -62,7 +62,7 @@ func run() -> void:
 	await frames(5)
 
 	# ---------- 1) Stats ----------
-	check("jailer: 400 health, 200 posture", dummy.max_health == 400.0 and dummy.max_posture == 200.0)
+	check("jailer: 600 health, 200 posture", dummy.max_health == 600.0 and dummy.max_posture == 200.0)
 	check("boss bar shows '%s'" % hud.name_label.text, hud.name_label.text == "THE HOOK JAILER")
 
 	# ---------- 2) HOOK catches you and drags you in ----------

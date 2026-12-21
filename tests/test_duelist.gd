@@ -49,7 +49,7 @@ func run() -> void:
 	await frames(5)
 
 	# ---------- 1) Stats ----------
-	check("duelist: 260 health, 140 posture", dummy.max_health == 260.0 and dummy.max_posture == 140.0)
+	check("duelist: 390 health, 140 posture", dummy.max_health == 390.0 and dummy.max_posture == 140.0)
 	check("boss bar shows '%s'" % hud.name_label.text, hud.name_label.text == "THE MIRROR DUELIST")
 
 	# ---------- 2) His guard PARRIES your swing ----------

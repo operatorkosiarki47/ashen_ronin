@@ -72,7 +72,7 @@ var perfect: bool = true
 var _ui: Control
 var _phase: String = "in"       # in -> play -> out
 ## Seconds the trial shows "GET READY" (frozen, counting down) before it starts.
-static var ready_time: float = 2.0
+static var ready_time: float = 0.7
 var _phase_t: float = 0.0
 var _t: float = 0.0
 var _stamp: String = ""

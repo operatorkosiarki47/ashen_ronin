@@ -60,7 +60,7 @@ func run() -> void:
 	await frames(5)
 
 	# ---------- 1) Stats ----------
-	check("fox: 220 health, 130 posture (fragile)", dummy.max_health == 220.0 and dummy.max_posture == 130.0)
+	check("fox: 330 health, 130 posture (fragile)", dummy.max_health == 330.0 and dummy.max_posture == 130.0)
 	check("boss bar shows '%s'" % hud.name_label.text, hud.name_label.text == "THE VEILED FOX")
 
 	# ---------- 2) VANISH and reappear BEHIND you ----------

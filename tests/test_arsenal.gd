@@ -242,7 +242,7 @@ func go() -> void:
 # ---------------- THE RECKONING ----------------
 func reckoning_checks() -> void:
 	var Qte = load("res://ui/qte.gd")
-	check("a trial waits (GET READY) before it starts: %.1f s" % Qte.ready_time, Qte.ready_time >= 1.0)
+	check("a trial waits (GET READY) before it starts: %.1f s" % Qte.ready_time, Qte.ready_time >= 0.5)
 	Qte.ready_time = 0.25   # (the checks below press right away)
 	var arena: Node = await open("res://levels/warden_arena.tscn", Vector2(0, -80))
 	var boss: Node = arena.boss
@@ -303,7 +303,8 @@ func reckoning_checks() -> void:
 		qte._phase = "play"
 		qte._end(1.0, true)
 		await frames(140)
-	check("a PERFECT trial: the hero strikes through him (-%d) and his stance breaks" % int(hp - boss.health), hp - boss.health > 10.0 and boss.state == 5 and arena.stats.reckonings == 1)
+	var crit: float = player.critical_damage * boss.critical_multiplier * 1.25
+	check("a PERFECT trial: a CRITICAL HIT through him (-%d of %d), and he reels" % [int(hp - boss.health), int(crit)], absf((hp - boss.health) - crit) < 1.0 and boss.state == 4 and arena.stats.reckonings == 1)
 	check("...and time runs normally again", not paused and Engine.time_scale == 1.0 and not arena.reckoning_active)
 	run.reckonings_enabled = false
 	await close(arena)

@@ -53,7 +53,7 @@ func run() -> void:
 	await frames(5)
 
 	# ---------- 1) TANKY ----------
-	check("boss: 400 health, 200 posture (dummy had 100/100)", dummy.max_health == 400.0 and dummy.max_posture == 200.0)
+	check("boss: 600 health, 200 posture (dummy had 100/100)", dummy.max_health == 600.0 and dummy.max_posture == 200.0)
 	check("boss HUD on screen", hud.visible)
 	var hp: float = dummy.health
 	await tap("attack")

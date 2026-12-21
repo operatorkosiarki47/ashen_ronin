@@ -60,7 +60,7 @@ const CUE_COLOR_UNBLOCKABLE := Color(1.0, 0.18, 0.1)
 @export var acceleration: float = 700.0
 
 @export_group("Health and Posture")
-@export var max_health: float = 300.0
+@export var max_health: float = 450.0
 @export var max_posture: float = 150.0
 @export var hit_posture_factor: float = 1.0      # how much posture your sword does to it
 @export var stagger_time: float = 0.7
@@ -793,22 +793,23 @@ func _check_combo_mastered() -> void:
 	combo_mastered.emit()
 
 
-## The player passed a Reckoning: a heavy blow. `score` 0..1; a PERFECT
-## one shatters our stance outright (finish it with a critical hit).
+## The player passed a Reckoning: a CRITICAL HIT (as hard as a deathblow,
+## `score` 0..1 from the trial). A PERFECT one cuts a quarter deeper and
+## leaves us reeling longer.
 func receive_reckoning(score: float, perfect_run: bool) -> void:
 	if state == State.DEAD or state == State.REBORN or health <= 0.0:
 		return
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 40), "RECKONING!", Color(1.0, 0.8, 0.35), 34)
-	_take_damage(max_health * (0.05 + 0.07 * score))
+	var crit: float = player.critical_damage if player != null and "critical_damage" in player else 50.0
+	var damage: float = crit * (0.85 + 0.15 * clampf(score, 0.0, 1.0)) * (RECKONING_PERFECT if perfect_run else 1.0)
+	receive_critical(damage)
 	if health <= 0.0 or state == State.DEAD or state == State.REBORN:
 		return
-	if perfect_run:
-		_add_posture(max_posture * 2.0)   # stance broken
-	else:
-		_add_posture(max_posture * (0.3 + 0.35 * score))
-		if state != State.BROKEN:
-			_change_state(State.STAGGER)
-			stagger_length = stagger_time + 0.8
+	posture = max_posture * 0.25   # (the critical wiped it: he comes back a little shaken)
+	_change_state(State.STAGGER)
+	stagger_length = stagger_time + (1.4 if perfect_run else 0.8)
+
+const RECKONING_PERFECT: float = 1.25
 
 
 # ================= PERIL AND SIGNATURE TELLS =================
