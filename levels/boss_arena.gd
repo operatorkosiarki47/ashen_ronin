@@ -316,7 +316,7 @@ func _on_combo_mastered() -> void:
 	sfx.play("glint", 0.0, 0.0, 0.6)
 	GameFeel.floating_text(self, boss.global_position + Vector2(0, -boss.head_height - 60), "RECKONING", Color(1.0, 0.82, 0.4), 36)
 	GameFeel.glint(self, boss.global_position + Vector2(0, -boss.body_center), Color(1.0, 0.85, 0.45))
-	await get_tree().create_timer(0.3, true, false, true).timeout
+	await get_tree().create_timer(0.8, true, false, true).timeout
 	if fight_over or not is_inside_tree() or player.health <= 0.0 or boss.health <= 0.0:
 		_reckoning_done(hitstop_was)
 		return

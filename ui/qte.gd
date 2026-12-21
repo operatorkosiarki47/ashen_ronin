@@ -71,6 +71,8 @@ var perfect: bool = true
 
 var _ui: Control
 var _phase: String = "in"       # in -> play -> out
+## Seconds the trial shows "GET READY" (frozen, counting down) before it starts.
+static var ready_time: float = 2.0
 var _phase_t: float = 0.0
 var _t: float = 0.0
 var _stamp: String = ""
@@ -121,7 +123,12 @@ func _process(delta: float) -> void:
 	_shake = maxf(_shake - delta * 5.0, 0.0)
 	match _phase:
 		"in":
-			if _phase_t >= 0.25:
+			var before: int = ceili(ready_time - _phase_t + delta)
+			var now: int = ceili(ready_time - _phase_t)
+			if now != before and now > 0:
+				_sfx("glint", -10.0, 0.0, 0.9 + 0.15 * (3 - now))   # a tick each second
+			if _phase_t >= ready_time:
+				_sfx("deflect", -6.0, 0.0, 1.3)   # GO
 				_phase = "play"
 				_phase_t = 0.0
 		"play":
@@ -839,6 +846,14 @@ func _draw_ui() -> void:
 	# A white flash on every good beat, and the result stamped across.
 	if _flash > 0.0:
 		_ui.draw_rect(Rect2(Vector2.ZERO, size), Color(1, 0.95, 0.85, 0.12 * _flash))
+	if _phase == "in" and ready_time > 0.3:
+		# GET READY, and a ring closing in: the trial starts when it shuts.
+		var left: float = clampf(1.0 - _phase_t / ready_time, 0.0, 1.0)
+		var ra: float = clampf(_phase_t / 0.2, 0.0, 1.0)
+		_ui.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.35 * ra))
+		_text("GET READY", center + Vector2(0, -16), 46, Color(GOLD, ra))
+		_text(str(ceili(ready_time - _phase_t)), center + Vector2(0, 46), 34, Color(1, 1, 1, ra * 0.9))
+		_ui.draw_arc(center + Vector2(0, 34), 40.0 + 90.0 * left, 0.0, TAU, 64, Color(accent, 0.7 * ra), 3.0)
 	if _phase == "out" and _stamp != "":
 		var good: bool = score >= PASS
 		var st: float = 1.6 - 0.6 * clampf(_phase_t / 0.15, 0.0, 1.0)

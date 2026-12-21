@@ -242,6 +242,8 @@ func go() -> void:
 # ---------------- THE RECKONING ----------------
 func reckoning_checks() -> void:
 	var Qte = load("res://ui/qte.gd")
+	check("a trial waits (GET READY) before it starts: %.1f s" % Qte.ready_time, Qte.ready_time >= 1.0)
+	Qte.ready_time = 0.25   # (the checks below press right away)
 	var arena: Node = await open("res://levels/warden_arena.tscn", Vector2(0, -80))
 	var boss: Node = arena.boss
 	var player: Node = arena.get_node("Player")
@@ -289,8 +291,13 @@ func reckoning_checks() -> void:
 	boss.posture = 0.0
 	var hp: float = boss.health
 	arena._on_combo_mastered()
-	await frames(50)
-	var qte: Node = arena.get_node_or_null("Reckoning")
+	var qte: Node = null
+	for i in 300:   # the beat to get ready, then the slow-down
+		await process_frame
+		qte = arena.get_node_or_null("Reckoning")
+		if qte != null:
+			break
+	await frames(3)
 	check("time stands still: a trial appears", qte != null and paused)
 	if qte != null:
 		qte._phase = "play"
