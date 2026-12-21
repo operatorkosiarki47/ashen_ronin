@@ -43,8 +43,9 @@ func _ready() -> void:
 	run = get_node_or_null("/root/Run")
 	# Potions for THIS fight (harder fights give a few more).
 	if "player_potions" in boss:
-		player.max_potions = boss.player_potions
-		player.potions = boss.player_potions
+		var extra: int = 1 if player.has_charm("extra_potion") else 0
+		player.max_potions = boss.player_potions + extra
+		player.potions = boss.player_potions + extra
 	if run != null:
 		_apply_mode()
 	_restore_mind()

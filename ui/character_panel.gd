@@ -8,6 +8,7 @@ signal closed
 
 const Weapons = preload("res://player/weapons.gd")
 const WeaponArt = preload("res://player/weapon_art.gd")
+const Charms = preload("res://player/charms.gd")
 const GOLD := Color(0.95, 0.8, 0.5)
 const DIM := Color(0.72, 0.68, 0.64)
 const BARS := [["damage", "Damage"], ["speed", "Speed"], ["reach", "Reach"], ["posture", "Stance break"], ["defence", "Deflect"], ["mobility", "Mobility"]]
@@ -23,6 +24,12 @@ var _rules: VBoxContainer
 var _equip: Button
 var _art: Node2D
 var _back: Button
+var _detail: VBoxContainer
+var _charm_view: VBoxContainer
+var _charm_buttons: Dictionary = {}
+var _charm_text: Label
+var _charm_worn: Label
+var _charms_button: Button
 
 
 func _ready() -> void:
@@ -58,7 +65,18 @@ func _ready() -> void:
 		b.mouse_entered.connect(func(): _show(id))
 		_list.add_child(b)
 		_buttons[id] = b
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 6)
+	_list.add_child(spacer)
+	_charms_button = Button.new()
+	_charms_button.name = "CharmsButton"
+	_charms_button.custom_minimum_size = Vector2(0, 56)
+	_charms_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_charms_button.pressed.connect(_show_charms)
+	_charms_button.focus_entered.connect(_show_charms)
+	_list.add_child(_charms_button)
 	var detail := VBoxContainer.new()
+	_detail = detail
 	detail.custom_minimum_size = Vector2(680, 0)
 	detail.add_theme_constant_override("separation", 8)
 	row.add_child(detail)
@@ -94,6 +112,7 @@ func _ready() -> void:
 	_rules = VBoxContainer.new()
 	_rules.add_theme_constant_override("separation", 4)
 	detail.add_child(_rules)
+	_build_charm_view(row)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
 	add_child(buttons)
@@ -115,6 +134,7 @@ func open() -> void:
 	visible = true
 	shown = _progress().weapon
 	_show(shown)
+	_refresh_charms()
 	_buttons.get(shown, _buttons[Weapons.DEFAULT]).grab_focus()
 
 
@@ -139,6 +159,9 @@ func _progress() -> Node:
 
 func _show(id: String) -> void:
 	shown = id
+	_detail.visible = true
+	_charm_view.visible = false
+	_equip.visible = true
 	var w: Dictionary = Weapons.get_weapon(id)
 	var equipped: String = _progress().weapon
 	_name.text = w.name
@@ -176,3 +199,96 @@ func _draw_bars() -> void:
 		for k in 5:
 			var r := Rect2(at + Vector2(130 + k * 36, 5), Vector2(30, 12))
 			_bars.draw_rect(r, GOLD if k < value else Color(0.25, 0.22, 0.2))
+
+
+# ============================ CHARMS ============================
+func _build_charm_view(row: HBoxContainer) -> void:
+	_charm_view = VBoxContainer.new()
+	_charm_view.name = "CharmView"
+	_charm_view.custom_minimum_size = Vector2(680, 0)
+	_charm_view.add_theme_constant_override("separation", 10)
+	_charm_view.visible = false
+	row.add_child(_charm_view)
+	var head := Label.new()
+	head.text = "Charms"
+	head.add_theme_font_size_override("font_size", 34)
+	head.add_theme_color_override("font_color", GOLD)
+	_charm_view.add_child(head)
+	_charm_worn = Label.new()
+	_charm_worn.modulate = DIM
+	_charm_view.add_child(_charm_worn)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	_charm_view.add_child(grid)
+	for id in Charms.ORDER:
+		var b := Button.new()
+		b.name = "Charm_" + id
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(220, 46)
+		b.toggled.connect(func(on: bool): _toggle_charm(id, on))
+		b.mouse_entered.connect(func(): _describe_charm(id))
+		b.focus_entered.connect(func(): _describe_charm(id))
+		grid.add_child(b)
+		_charm_buttons[id] = b
+	_charm_text = Label.new()
+	_charm_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_charm_text.custom_minimum_size = Vector2(660, 60)
+	_charm_view.add_child(_charm_text)
+
+
+func _show_charms() -> void:
+	_detail.visible = false
+	_charm_view.visible = true
+	_equip.visible = false
+	_refresh_charms()
+	_charm_text.text = "Wear up to %d charms with any weapon. Slay a boss to earn his charm." % Charms.SLOTS
+
+
+func _refresh_charms() -> void:
+	var progress: Node = _progress()
+	var worn: Array = progress.charms
+	for id in _charm_buttons:
+		var b: Button = _charm_buttons[id]
+		var c: Dictionary = Charms.get_charm(id)
+		var open: bool = Charms.is_unlocked(id, progress)
+		b.disabled = not open
+		b.text = c.name if open else "?  ?  ?"
+		b.set_pressed_no_signal(id in worn)
+		b.modulate = Color(1.0, 0.9, 0.6) if id in worn else Color.WHITE
+	var names: Array = []
+	for id in worn:
+		names.append(Charms.get_charm(str(id)).get("name", id))
+	_charm_worn.text = "Worn (%d/%d):  %s" % [worn.size(), Charms.SLOTS, ", ".join(names) if not names.is_empty() else "none"]
+	_charms_button.text = "  Charms\n  %d / %d worn" % [worn.size(), Charms.SLOTS]
+
+
+func _describe_charm(id: String) -> void:
+	var c: Dictionary = Charms.get_charm(id)
+	if Charms.is_unlocked(id, _progress()):
+		_charm_text.text = "%s:  %s" % [c.name, c.text]
+	else:
+		var boss_name: String = c.boss.get_file().get_basename().replace("_arena", "").capitalize()
+		_charm_text.text = "Locked. Slay the %s to earn this charm." % boss_name
+
+
+func _toggle_charm(id: String, on: bool) -> void:
+	var progress: Node = _progress()
+	var worn: Array = progress.charms.duplicate()
+	var sfx: Node = get_node_or_null("/root/Sfx")
+	if on and not id in worn:
+		if worn.size() >= Charms.SLOTS:
+			_charm_text.text = "You can only wear %d charms. Take one off first." % Charms.SLOTS
+			if sfx != null:
+				sfx.play("swing", -8.0, 0.0, 0.6)
+		else:
+			worn.append(id)
+			if sfx != null:
+				sfx.play("glint", -6.0, 0.0, 1.1)
+	elif not on:
+		worn.erase(id)
+	progress.charms = worn
+	progress.save_progress()
+	_refresh_charms()
+	_describe_charm(id)

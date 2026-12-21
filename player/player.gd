@@ -219,6 +219,8 @@ var _camera_boss: Node2D = null
 
 func _ready() -> void:
 	var progress: Node = get_node_or_null("/root/Progress")
+	if progress != null and "charms" in progress:
+		charms = progress.charms.duplicate()
 	equip(str(progress.weapon) if progress != null and "weapon" in progress else Weapons.DEFAULT)
 	health = max_health
 	potions = max_potions
@@ -916,6 +918,10 @@ func _state_critical(delta: float) -> void:
 			critical_landed = true
 			if is_instance_valid(critical_target):
 				critical_target.receive_critical(critical_damage)
+				if has_charm("reaper"):
+					health = minf(health + 15.0, max_health)
+					health_bar.set_ratio(health / max_health)
+					GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "+15", Color(0.5, 1.0, 0.6), 18)
 				Sfx.play("critical")
 				var chest: Vector2 = critical_target.global_position + Vector2(0, -40)
 				var dir: Vector2 = (critical_target.global_position - global_position).normalized()
@@ -973,6 +979,8 @@ func _resolve_hit(attack: Hitbox) -> String:
 		return "deflected"
 
 	var damage: float = attack.damage * damage_taken_scale
+	if has_charm("fragile"):
+		damage *= 1.1
 
 	# Hit while DRINKING, before the potion kicked in? The potion and the hit
 	# cancel out: heal - damage. Positive = you still heal that much.
@@ -1418,6 +1426,7 @@ const Weapons = preload("res://player/weapons.gd")
 const EmberBoltScript = preload("res://player/ember_bolt.gd")
 const AfflictionsScript = preload("res://player/afflictions.gd")
 const WeaponArtScript = preload("res://player/weapon_art.gd")
+const Charms = preload("res://player/charms.gd")
 
 ## The weapon changed (the HUD listens).
 signal weapon_changed
@@ -1439,6 +1448,8 @@ var _cast: String = ""            # the talisman's spell this swing: "", "bolt",
 var _cast_done: bool = false
 var _base_stats: Dictionary = {}  # the katana's numbers, to go back to
 var weapon_art: Node2D
+var charms: Array = []            # the charms worn (player/charms.gd)
+var _kindle: int = 0
 
 
 func equip(id: String) -> void:
@@ -1447,10 +1458,15 @@ func equip(id: String) -> void:
 			for k in w.stats:
 				if not _base_stats.has(k):
 					_base_stats[k] = get(k)
+		for c in Charms.CHARMS.values():
+			for m in c.mods:
+				if not _base_stats.has(m[0]):
+					_base_stats[m[0]] = get(m[0])
 	weapon_id = id if Weapons.WEAPONS.has(id) else Weapons.DEFAULT
 	weapon = Weapons.get_weapon(weapon_id)
 	for k in _base_stats:
 		set(k, weapon.stats.get(k, _base_stats[k]))
+	_apply_charms()
 	max_dodges = int(weapon.get("dodges", 1))
 	dodges_left = max_dodges
 	max_embers = int(weapon.get("embers", 0))
@@ -1577,6 +1593,10 @@ func _cast_spell() -> void:
 
 ## A cut landed: the weapon's own extra (bleed, a crushing charged blow).
 func _weapon_hit(target: Node) -> void:
+	if has_charm("kindling") and target is Node2D and target.has_method("can_take_status"):
+		_kindle += 1
+		if _kindle % 4 == 0:
+			AfflictionsScript.of(target).burn(4.0, 3.0)
 	if has_flag("bleed") and target is Node2D:
 		AfflictionsScript.of(target).add_bleed(float(weapon.get("bleed_per_hit", 14.0)) * (2.0 if counter_swing else 1.0), float(weapon.get("bleed_burst", 0.07)))
 	if charge_level > 0.0 and weapon.get("charge_kind") == "overhead" and target is Node2D:
@@ -1588,6 +1608,10 @@ func _weapon_hit(target: Node) -> void:
 
 ## We deflected a blow: the weapon's own extra.
 func _weapon_deflect(attacker: Node) -> void:
+	if has_charm("leech") and health > 0.0:
+		health = minf(health + 3.0, max_health)
+		health_bar.set_ratio(health / max_health)
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "+3", Color(0.5, 1.0, 0.6), 14)
 	if max_embers > 0:
 		embers = minf(embers + 1.0, float(max_embers))
 	if attacker == null or not is_instance_valid(attacker):
@@ -1620,3 +1644,27 @@ func _shadow_step(foe: Node2D) -> void:
 	mikiri_timer = maxf(mikiri_timer, 0.25)
 	get_node("/root/Sfx").play("vanish", -2.0, 0.0, 1.3)
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -130), "SHADOW STEP", Color(0.75, 0.6, 1.0), 20)
+
+
+# ================= CHARMS (player/charms.gd) =================
+## Bend the weapon's numbers with the charms worn (after equip()).
+func _apply_charms() -> void:
+	for id in charms:
+		var c: Dictionary = Charms.get_charm(str(id))
+		for m in c.get("mods", []):
+			var now = get(m[0])
+			var value: float = float(now) * float(m[2]) if m[1] == "mul" else float(now) + float(m[2])
+			set(m[0], int(round(value)) if typeof(now) == TYPE_INT else value)
+
+
+## Wear these charms (and re-equip, so their numbers apply).
+func wear_charms(ids: Array) -> void:
+	charms = ids.duplicate()
+	equip(weapon_id)
+
+
+func has_charm(flag: String) -> bool:
+	for id in charms:
+		if flag in Charms.get_charm(str(id)).get("flags", []):
+			return true
+	return false

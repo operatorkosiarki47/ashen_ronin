@@ -607,7 +607,8 @@ func _add_character_panel() -> void:
 
 func _refresh_character() -> void:
 	var w: Dictionary = (load("res://player/weapons.gd") as GDScript).get_weapon(_progress().weapon)
-	character_button.text = "Character:  %s" % w.name
+	var n: int = _progress().charms.size()
+	character_button.text = "Character:  %s%s" % [w.name, ("  +%d charm%s" % [n, "s" if n > 1 else ""]) if n > 0 else ""]
 
 
 # ============================ ACHIEVEMENTS ============================
