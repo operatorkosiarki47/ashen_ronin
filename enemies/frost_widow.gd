@@ -55,6 +55,9 @@ var swing_side: float = 1.0
 
 
 func _init() -> void:
+	signature_move = Move.SHARDS   # its own sound before it (BossBase._signature_tell)
+	signature_sound = "tell_widow"
+	signature_color = Color(0.6, 0.9, 1.0)
 	display_name = "THE FROST WIDOW"
 	short_name = "WIDOW"
 	player_potions = 2
@@ -303,8 +306,7 @@ func _on_combo_start() -> void:
 
 func _on_windup_start() -> void:
 	if current_move == Move.NOVA:
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 10), "!!", COLOR_PERIL, 36)
-		Sfx.play("peril")
+		pass   # (the PERIL warning comes from BossBase)
 
 
 func _on_state_changed(new_state: State) -> void:

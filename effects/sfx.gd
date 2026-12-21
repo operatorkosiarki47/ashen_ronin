@@ -29,7 +29,7 @@ const RATE: int = 32000  # samples per second
 ## Building every sound takes a second or two, so the first time they're
 ## SAVED (in the user folder) and loaded from there next time. Change any
 ## sound? Bump this number and they're rebuilt once.
-const SOUND_VERSION: int = 3
+const SOUND_VERSION: int = 4
 const CACHE_DIR: String = "user://sfx_cache"
 
 var sounds: Dictionary = {}           # name -> AudioStreamWAV (the first variant)
@@ -325,6 +325,146 @@ func _build_sounds() -> void:
 		_tone(b, at, 0.08, 2400.0 + k * 90.0, 2300.0, 0.4, 45.0)
 		_noise(b, at, 0.02, 0.5, 0.001, 9000.0, 7000.0, 3000.0, 3000.0)
 	_add("chain", _to_wav(_reverb(b, 0.15, 0.6), 0.55))
+
+	# ---------- SIGNATURE TELLS: every boss's own sound before its signature move ----------
+	# Warden: an anvil struck, ringing (his SLAM is coming).
+	b = _buffer(0.6)
+	_click(b, 0.0, 0.8)
+	for f in [523.0, 1307.0, 2093.0, 2980.0]:
+		_tone(b, 0.0, 0.6, f, f * 0.995, 0.5 * 523.0 / f + 0.1, 7.0 + f / 600.0)
+	_add("tell_warden", _to_wav(_reverb(b, 0.3, 0.8), 0.5))
+	# Jailer: chains dragged taut, faster and faster (CHAIN SLAM).
+	b = _buffer(0.5)
+	for k in 12:
+		var at: float = 0.4 * pow(k / 12.0, 0.7)
+		_tone(b, at, 0.06, 1800.0 + k * 120.0, 1700.0, 0.35, 50.0)
+		_noise(b, at, 0.02, 0.4, 0.001, 8000.0, 7000.0, 2500.0, 2500.0)
+	_add("tell_jailer", _to_wav(_reverb(b, 0.15, 0.6), 0.5))
+	# Rhino: a huge snort (STOMP).
+	b = _buffer(0.45)
+	_noise(b, 0.0, 0.18, 1.0, 0.01, 1800.0, 900.0, 120.0, 90.0)
+	_noise(b, 0.2, 0.22, 1.2, 0.005, 2200.0, 700.0, 150.0, 80.0)
+	_tone(b, 0.2, 0.2, 90.0, 60.0, 0.5, 8.0)
+	_add("tell_rhino", _to_wav(_reverb(b, 0.15, 0.6), 0.6))
+	# Archer: a bowstring creaking tight (POWER shot).
+	b = _buffer(0.55)
+	for k in 9:
+		_tone(b, k * 0.055, 0.05, 300.0 + k * 45.0, 340.0 + k * 45.0, 0.45, 30.0)
+		_noise(b, k * 0.055, 0.03, 0.25, 0.002, 2500.0, 2500.0, 600.0, 600.0)
+	_add("tell_archer", _to_wav(_reverb(b, 0.12, 0.5), 0.45))
+	# Duelist: the faintest "tsk" of a blade turning in his hand (the FEINT). Listen!
+	b = _buffer(0.25)
+	_tone(b, 0.0, 0.18, 3400.0, 3100.0, 0.5, 22.0)
+	_tone(b, 0.05, 0.15, 4600.0, 4400.0, 0.3, 26.0)
+	_noise(b, 0.0, 0.08, 0.3, 0.003, 10000.0, 9000.0, 5000.0, 5000.0)
+	_add("tell_duelist", _to_wav(_reverb(b, 0.2, 0.5), 0.35))
+	# Monk: a sharp breath in through the teeth (DASH).
+	b = _buffer(0.4)
+	_noise(b, 0.0, 0.35, 1.0, 0.25, 2500.0, 6500.0, 900.0, 2500.0)
+	_add("tell_monk", _to_wav(_reverb(b, 0.1, 0.4), 0.5))
+	# Widow: ice cracking and singing (SHARDS).
+	b = _buffer(0.6)
+	_crackle(b, 0.0, 0.25, 14, 0.8)
+	for f in [1760.0, 2637.0, 3520.0]:
+		_tone(b, 0.1, 0.5, f, f * 1.01, 0.3, 6.0)
+	_add("tell_widow", _to_wav(_reverb(b, 0.3, 0.8), 0.5))
+	# Shaman: electricity building, a rising buzz (LIGHTNING).
+	b = _buffer(0.55)
+	_tone(b, 0.0, 0.55, 110.0, 220.0, 0.6, 1.0)
+	_tone(b, 0.0, 0.55, 113.0, 226.0, 0.5, 1.0)
+	_crackle(b, 0.1, 0.4, 16, 0.6)
+	_saturate(b, 2.5)
+	_add("tell_shaman", _to_wav(_reverb(b, 0.15, 0.6), 0.45))
+	# Reaper: a ghostly whisper (ECHO).
+	b = _buffer(0.6)
+	_noise(b, 0.0, 0.55, 1.0, 0.2, 4200.0, 2500.0, 1800.0, 900.0)
+	_noise(b, 0.05, 0.5, 0.7, 0.2, 3500.0, 3000.0, 1400.0, 1200.0)
+	_tone(b, 0.0, 0.55, 440.0, 330.0, 0.12, 2.0)
+	_add("tell_reaper", _to_wav(_reverb(b, 0.4, 1.0), 0.45))
+	# Fox: an eerie two-note fox cry (SPLIT).
+	b = _buffer(0.45)
+	_tone(b, 0.0, 0.16, 1200.0, 1700.0, 0.6, 6.0)
+	_tone(b, 0.18, 0.24, 1700.0, 1100.0, 0.6, 7.0)
+	_add("tell_fox", _to_wav(_reverb(b, 0.35, 0.8), 0.45))
+	# Toller: a small high hand-bell (the TOLL).
+	b = _buffer(0.7)
+	for f in [1318.0, 3160.0, 4730.0]:
+		_tone(b, 0.0, 0.7, f, f, 0.5 * 1318.0 / f, 5.0 + f / 1500.0)
+	_add("tell_toller", _to_wav(_reverb(b, 0.35, 0.9), 0.45))
+	# Hollow Ronin (the secret boss): a blade drawn an inch from its scabbard.
+	b = _buffer(0.4)
+	_noise(b, 0.0, 0.25, 0.8, 0.05, 9000.0, 6000.0, 3000.0, 2000.0)
+	_tone(b, 0.22, 0.18, 2600.0, 2500.0, 0.6, 18.0)
+	_click(b, 0.22, 0.6)
+	_add("tell_ronin", _to_wav(_reverb(b, 0.2, 0.6), 0.45))
+
+	# ---------- PERIL: a deep war-drum hit under the pings ----------
+	b = _buffer(0.5)
+	_click(b, 0.0, 1.0)
+	_tone(b, 0.0, 0.45, 120.0, 55.0, 1.4, 7.0)
+	_noise(b, 0.0, 0.15, 0.6, 0.002, 2000.0, 600.0, 80.0, 60.0)
+	_saturate(b, 1.8)
+	_add("peril_drum", _to_wav(_reverb(b, 0.25, 0.8), 0.7))
+
+	# ---------- FINISHERS ----------
+	# A great temple GONG: deep, shimmering, long.
+	b = _buffer(2.6)
+	_click(b, 0.0, 0.6)
+	for f in [82.0, 164.5, 247.0, 333.0, 419.0, 523.0]:
+		_tone(b, 0.0, 2.6, f, f * 0.985, 0.55 * 82.0 / f + 0.08, 1.2 + f / 500.0)
+		_tone(b, 0.0, 2.6, f * 1.004, f * 0.99, 0.25 * 82.0 / f, 1.4 + f / 500.0)
+	_noise(b, 0.0, 0.3, 0.3, 0.002, 3000.0, 800.0, 100.0, 60.0)
+	_add("gong", _to_wav(_reverb(b, 0.4, 1.0, 1.0), 0.85))
+	# SHEATHE: steel sliding home, then the guard clicks shut.
+	b = _buffer(0.7)
+	_noise(b, 0.0, 0.5, 0.8, 0.08, 9000.0, 4000.0, 2500.0, 1500.0)
+	_tone(b, 0.0, 0.5, 1900.0, 1500.0, 0.15, 3.0)
+	_click(b, 0.52, 1.0)
+	_tone(b, 0.52, 0.15, 2800.0, 2800.0, 0.5, 30.0)
+	_tone(b, 0.52, 0.12, 900.0, 900.0, 0.4, 40.0)
+	_add("sheathe", _to_wav(_reverb(b, 0.25, 0.7), 0.6))
+	# BLOOD: a wet spray.
+	b = _buffer(0.6)
+	_noise(b, 0.0, 0.55, 1.0, 0.005, 3500.0, 1200.0, 300.0, 150.0)
+	_crackle(b, 0.05, 0.4, 20, 0.5)
+	_add("blood_spray", _to_wav(_reverb(b, 0.15, 0.5), 0.6))
+	# HEARTBEAT: two low thumps.
+	b = _buffer(0.6)
+	_tone(b, 0.0, 0.18, 70.0, 45.0, 1.4, 14.0)
+	_tone(b, 0.22, 0.2, 65.0, 40.0, 1.1, 12.0)
+	_saturate(b, 1.4)
+	_add("heartbeat", _to_wav(b, 0.8))
+	# A huge WHOOSH: a blade cutting the air in slow motion.
+	b = _buffer(0.8)
+	_noise(b, 0.0, 0.75, 1.0, 0.35, 600.0, 4500.0, 150.0, 900.0)
+	_tone(b, 0.0, 0.7, 120.0, 260.0, 0.25, 2.0)
+	_add("big_whoosh", _to_wav(_reverb(b, 0.3, 0.9), 0.6))
+	# Something heavy CRUMBLING / falling apart.
+	b = _buffer(1.2)
+	_tone(b, 0.0, 0.6, 70.0, 35.0, 1.0, 4.0)
+	_crackle(b, 0.0, 1.1, 60, 0.9)
+	_noise(b, 0.0, 1.1, 0.7, 0.02, 1200.0, 300.0, 60.0, 40.0)
+	_add("crumble", _to_wav(_reverb(b, 0.3, 0.9), 0.75))
+
+	# ---------- UI ----------
+	# ACHIEVEMENT: a bright rising three-note chime.
+	b = _buffer(0.9)
+	for k in 3:
+		var f: float = [784.0, 988.0, 1318.0][k]
+		_tone(b, k * 0.09, 0.8, f, f, 0.5, 4.5)
+		_tone(b, k * 0.09, 0.8, f * 2.0, f * 2.0, 0.15, 7.0)
+	_add("achievement", _to_wav(_reverb(b, 0.35, 0.9), 0.5))
+	# STREAK: a short bright tick that rises with the streak (pitch it up).
+	b = _buffer(0.2)
+	_tone(b, 0.0, 0.18, 1400.0, 1400.0, 0.6, 18.0)
+	_tone(b, 0.0, 0.18, 2800.0, 2800.0, 0.2, 25.0)
+	_add("streak", _to_wav(_reverb(b, 0.2, 0.5), 0.4))
+	# COUNTER window: a sharp shimmering "shing".
+	b = _buffer(0.45)
+	_noise(b, 0.0, 0.3, 0.6, 0.002, 12000.0, 8000.0, 5000.0, 4000.0)
+	_tone(b, 0.0, 0.4, 2200.0, 3300.0, 0.4, 6.0)
+	_tone(b, 0.0, 0.4, 2215.0, 3320.0, 0.3, 6.0)
+	_add("counter_ready", _to_wav(_reverb(b, 0.3, 0.7), 0.5))
 
 
 # ======================= SYNTH TOOLS =======================

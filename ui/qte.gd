@@ -49,6 +49,8 @@ const SETS := {
 		["lanterns", "candles", "THE LAST CANDLES", "Keep every candle burning: click one to refill it   [Click]"]],
 	"fox": [["targets", "decoy", "WHICH ONE IS REAL?", "Click the real ones as their rings close. NEVER the masks   [Click]"],
 		["soul", "bolts", "FOXFIRE", "Stay out of the foxfire   [W A S D]"]],
+	"ronin": [["skill", "fast", "MIRROR OF ASH", "Strike as the needle crosses the mark   [Space / Click]"],
+		["clash", "", "BLADE TO BLADE", "Strike as each blow meets your guard   [Space / Click]"]],
 	"toller": [["rhythm", "", "THE TOLLING", "Strike with the bell   [Space / Click]"],
 		["soul", "rings", "THE RINGING", "Slip through the gaps in the rings   [W A S D]"]],
 }

@@ -74,5 +74,13 @@ func _build_knife_panel() -> void:
 			knife_panel.draw_colored_polygon(PackedVector2Array([Vector2(x - 3, 40), Vector2(x, 14), Vector2(x + 3, 40)]), blade)
 			knife_panel.draw_line(Vector2(x - 5, 41), Vector2(x + 5, 41), grip, 2.0)
 			knife_panel.draw_rect(Rect2(x - 1.5, 42, 3, 10), grip)
-		knife_panel.draw_string(font, Vector2(14, 74), "[Ctrl]", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.72, 0.68, 1.0 if player.knives > 0 else 0.35)))
+		knife_panel.draw_string(font, Vector2(14, 74), "[Ctrl]", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.72, 0.68, 1.0 if player.knives > 0 else 0.35))
+		# The PARRY STREAK: deflects in a row, and the pips toward the next knife.
+		if player.parry_streak > 0:
+			var step: int = player.streak_step
+			knife_panel.draw_string_outline(font, Vector2(4, -10), "STREAK x%d" % player.parry_streak, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0))
+			knife_panel.draw_string(font, Vector2(4, -10), "STREAK x%d" % player.parry_streak, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.6, 0.88, 1.0))
+			for i in step:
+				var on: bool = i < player.parry_streak % step
+				knife_panel.draw_rect(Rect2(96 + i * 14, -20, 10, 6), Color(0.6, 0.88, 1.0) if on else Color(0.25, 0.25, 0.3, 0.9)))
 	$Root.add_child(knife_panel)

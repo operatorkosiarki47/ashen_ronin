@@ -35,6 +35,9 @@ signal risen
 ## Second phase only: the player deflected this whole combo. The arena
 ## starts a RECKONING (ui/qte.gd).
 signal combo_mastered
+## FATALITY (arena sets `awaits_fatality`): its last health is gone, but it
+## doesn't fall: it kneels, beaten, waiting for the final blow (FINISH HIM).
+signal finish_him
 
 const GROUND_STRIKE: PackedScene = preload("res://enemies/lightning_strike.tscn")
 ## The weapon outline flashes this long before a hit lands: deflect NOW.
@@ -106,6 +109,14 @@ var player_potions: int = 2   # potions the player starts this fight with (set p
 ## Hard mode: windups take this fraction of their usual time (1 = normal).
 var windup_scale: float = 1.0
 var mikiris_taken: int = 0   # (stats, tests)
+## SIGNATURE MOVE: one move per boss has its own sound before it (react by ear).
+var signature_move: int = -1
+var signature_sound: String = ""
+var signature_color: Color = Color(1.0, 0.9, 0.6)
+var perils_shown: int = 0   # (tests)
+var signatures_shown: int = 0   # (tests)
+var awaits_fatality: bool = false   # set by the arena when finishers are on
+var dazed: bool = false             # kneeling, waiting for the fatality
 ## THE RECKONING: at most once every this many seconds.
 var reckoning_cooldown: float = 16.0
 var _reckon_timer: float = 0.0
@@ -292,6 +303,11 @@ func _start_windup() -> void:
 	current_windup *= windup_scale
 	_on_windup_start()
 	_face_player()
+	# Can't be deflected? The big red PERIL warning. His signature? Its sound.
+	if is_unblockable_move():
+		_peril_warning()
+	elif current_move == signature_move and signature_sound != "":
+		_signature_tell()
 
 
 ## Call when a hit of the combo is finished: next hit, or catch its breath.
@@ -477,6 +493,9 @@ func _die() -> void:
 	if rises_again and not second_phase:
 		_fall_for_rebirth()
 		return
+	if awaits_fatality:
+		_kneel_for_fatality()
+		return
 	_change_state(State.DEAD)
 	body.color = color_broken
 	remove_from_group("enemy")
@@ -498,15 +517,15 @@ func _update_weapon_cue() -> void:
 	var color: Color = WeaponLook.OUTLINE_COLOR
 	var width: float = 2.0
 	var cue: bool = false
-	if state == State.WINDUP or state == State.ATTACK:
+	if (state == State.WINDUP or state == State.ATTACK) and not (Run.has_mod("no_tells") and not is_unblockable_move()):
 		var t: float = time_until_impact()
 		if t >= 0.0 and t <= DEFLECT_CUE:
-			color = CUE_COLOR_UNBLOCKABLE if is_unblockable_move() else CUE_COLOR
+			color = Settings.peril_color() if is_unblockable_move() else Settings.cue_color()
 			width = 4.0
 			cue = true
 	# The moment the window OPENS: a star of light glints on the blade.
 	if cue and not _cue_was_on:
-		GameFeel.glint(get_parent(), _blade_tip(), CUE_COLOR_UNBLOCKABLE if is_unblockable_move() else Color(1.0, 0.95, 0.75))
+		GameFeel.glint(get_parent(), _blade_tip(), Settings.peril_color() if is_unblockable_move() else (Color(1.0, 0.95, 0.75) if not Settings.colorblind else Settings.cue_color()))
 	_cue_was_on = cue
 	for line in weapon_outlines:
 		line.default_color = color
@@ -763,3 +782,63 @@ func receive_reckoning(score: float, perfect_run: bool) -> void:
 		if state != State.BROKEN:
 			_change_state(State.STAGGER)
 			stagger_length = stagger_time + 0.8
+
+
+# ================= PERIL AND SIGNATURE TELLS =================
+const PerilSign = preload("res://effects/peril_sign.gd")
+
+## An attack that can't be deflected is coming: the red 危 over its head,
+## a war drum, red at the edges of the screen.
+func _peril_warning() -> void:
+	perils_shown += 1
+	var sign := PerilSign.new()
+	sign.color = Settings.peril_color()
+	sign.position = Vector2(0, -head_height - 40)
+	add_child(sign)
+	var sfx: Node = get_node("/root/Sfx")
+	sfx.play("peril", 2.0, 0.0)
+	sfx.play("peril_drum", 0.0, 0.03)
+	GameFeel.screen_pulse(self, 0.15, 0.45)
+	if player != null and player.has_method("shake"):
+		player.shake(3.0, 0.15)
+
+
+## Its signature move: a sound all its own, and its body shimmers.
+func _signature_tell() -> void:
+	signatures_shown += 1
+	get_node("/root/Sfx").play(signature_sound, 1.0, 0.03)
+	visual.modulate = Color(1.0 + signature_color.r, 1.0 + signature_color.g, 1.0 + signature_color.b)
+	create_tween().tween_property(visual, "modulate", Color.WHITE, 0.35)
+	GameFeel.shockwave(get_parent(), global_position, Color(signature_color, 0.6), 70.0 + head_height * 0.3)
+
+
+# ================= FATALITY =================
+## Beaten for good, with finishers on: it sinks to one knee, its weapon
+## drooping, and waits. The arena plays the fatality, then calls
+## complete_fatality().
+func _kneel_for_fatality() -> void:
+	dazed = true
+	_change_state(State.DEAD)
+	body.color = color_broken
+	for hb in hitboxes:
+		hb.stop()
+	for strike in live_strikes:
+		if is_instance_valid(strike):
+			strike.queue_free()
+	critical_mark.visible = true
+	GameFeel.hitstop(self, 0.3, 0.06)
+	get_node("/root/Sfx").play("stance_break", 2.0, 0.0, 0.8)
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(visual, "scale:y", 0.8, 0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tween.tween_property(visual, "rotation", 0.14 * visual.scale.x, 0.4)
+	tween.tween_property(aim_pivot, "rotation", PI * 0.5, 0.5)
+	finish_him.emit()
+
+
+## The fatality is over (the arena's finisher): it's gone. The victory follows.
+func complete_fatality() -> void:
+	dazed = false
+	critical_mark.visible = false
+	remove_from_group("enemy")
+	$CollisionShape2D.set_deferred("disabled", true)
+	defeated.emit()

@@ -51,6 +51,9 @@ var punch_side: float = 1.0
 
 
 func _init() -> void:
+	signature_move = Move.DASH   # its own sound before it (BossBase._signature_tell)
+	signature_sound = "tell_monk"
+	signature_color = Color(1.0, 0.35, 0.3)
 	display_name = "THE BLOOD MONK"
 	short_name = "MONK"
 	player_potions = 2
@@ -263,8 +266,7 @@ func _on_combo_start() -> void:
 
 func _on_windup_start() -> void:
 	if current_move == Move.SWEEP:
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 10), "!!", COLOR_PERIL, 34)
-		Sfx.play("peril")
+		pass   # (the PERIL warning comes from BossBase)
 
 
 func _on_state_changed(new_state: State) -> void:

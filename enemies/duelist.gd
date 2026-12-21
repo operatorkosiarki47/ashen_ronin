@@ -69,6 +69,9 @@ var step_direction: Vector2 = Vector2.ZERO
 
 
 func _init() -> void:
+	signature_move = Move.FEINT   # its own sound before it (BossBase._signature_tell)
+	signature_sound = "tell_duelist"
+	signature_color = Color(0.6, 0.8, 1.0)
 	display_name = "THE MIRROR DUELIST"
 	player_potions = 2
 	short_name = "DUELIST"
@@ -263,8 +266,7 @@ func _on_combo_start() -> void:
 
 func _on_windup_start() -> void:
 	if current_move == Move.PIERCE:
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -125), "!!", COLOR_PERIL, 36)
-		Sfx.play("peril")
+		pass   # (the PERIL warning comes from BossBase)
 
 
 func _on_state_changed(_new_state: State) -> void:

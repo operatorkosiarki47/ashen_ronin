@@ -57,6 +57,7 @@ const THEMES: Dictionary = {
 	"reaper": ["Every Swing Echoes", "_reaper"],
 	"fox": ["Behind You", "_fox"],
 	"toller": ["The Last Toll", "_toller"],
+	"ronin": ["Duel with a Shadow", "_ronin"],   # the secret fight
 }
 
 
@@ -1062,3 +1063,33 @@ func _menu() -> void:
 	beat("main", "frame", 8, 16, "x.......x...x...", "d3", 0.18)
 	# The unused second layer: soft strings, so it is never empty.
 	chords("rise", "strings", 0, harmony, 0.1)
+
+
+## XII. THE HOLLOW RONIN (the secret fight) - "Duel with a Shadow"
+## The menu's own song ("Ash on the Wind"), turned dark: D minor at 100 bpm.
+## A lone shakuhachi and a koto answer each other like two blades testing;
+## then the taiko and the choir come in. Phase 2: everything at once, faster
+## drums, brass doubling the flute: the shadow stops holding back.
+func _ronin() -> void:
+	setup(100, 16, 24, 12)
+	var harmony := ["d3+a3+f4", "d3+a3+f4", "bb2+f3+d4", "c3+g3+e4", "d3+a3+f4", "g2+d3+bb3", "a2+e3+c#4", "a2+e3+c#4"]
+	harmony = harmony + harmony + ["g2+d3+bb3", "a2+e3+c4", "f2+c3+a3", "e2+b2+g3", "d3+a3+f4", "bb2+f3+d4", "a2+e3+c#4", "d3+a3+d4"]
+	var roots := roots_of(harmony)
+	ostinato("main", "bass", 0, roots, "x.......x...x...", 0.4)
+	chords("main", "ooh", 0, harmony, 0.18)
+	arp("main", "koto", 0, harmony, [0, 2, 1, 2, 0, 2, 1, 2, 0, 2, 1, 2, 3, 2, 1, 2], 0.3)
+	line("main", "shaku", 0, "d5:8 f5:4 e5:4 | d5:16 | f5:6 g5:2 a5:4 c6:4 | bb5:8 a5:8 | d5:8 f5:4 a5:4 | g5:12 f5:4 | e5:4 f5:4 g5:4 e5:4 | d5:16", 0.42)
+	line("main", "shaku", 8, "a5:8 c6:4 bb5:4 | a5:16 | f5:6 g5:2 a5:4 d6:4 | c6:8 bb5:8 | a5:4 g5:4 f5:4 d5:4 | bb4:12 d5:4 | c#5:4 e5:4 a5:4 c#6:4 | d6:16", 0.42)
+	beat("main", "taiko", 8, 24, "X.......x.....x.", "d2", 0.7)
+	beat("main", "tom", 8, 24, "....x.......x.x.", "a2", 0.35)
+	line("main", "solo", 16, "bb5:4 a5:4 g5:4 d5:4 | c6:4 bb5:4 a5:4 e5:4 | a5:4 g5:4 f5:4 c5:4 | g5:8 e5:8 | f5:4 e5:4 d5:4 a4:4 | bb4:4 d5:4 f5:4 bb5:4 | a5:8 c#6:8 | d6:16", 0.36)
+	chords("main", "choir", 16, harmony.slice(16), 0.2)
+	for b in [0, 8, 16]:
+		beat("main", "boom", b, b + 1, "X", "d1", 0.8)
+	roll("main", 15, 8, 0.5)
+	# --- the second phase
+	beat("rise", "taiko", 0, 24, "X...x...X...x.x.", "d2", 0.7)
+	beat("rise", "snare", 0, 24, "....X.......X..x", "c3", 0.3)
+	beat("rise", "frame", 0, 24, "xoxoxoxoxoxoxoxo", "d4", 0.25)
+	chords("rise", "choir", 0, harmony.slice(0, 16), 0.16)
+	line("rise", "brass", 0, "d4:8 f4:4 e4:4 | d4:16 | f4:6 g4:2 a4:4 c5:4 | bb4:8 a4:8 | d4:8 f4:4 a4:4 | g4:12 f4:4 | e4:4 f4:4 g4:4 e4:4 | d4:16", 0.26)

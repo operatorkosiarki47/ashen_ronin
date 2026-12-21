@@ -27,7 +27,14 @@
 - `player/knife.gd`: throwing knives (Ctrl, `throw` action). Player: `receive_blast()`, mikiri (`_try_mikiri`, dodge INTO a red attack), `damaged` signal. Boss: `receive_mikiri()`, `receive_blast()`, `windup_scale`.
 - `ui/qte.gd`: the RECKONING trials (skill, keys, clash, targets, rhythm, soul, lanterns; `SETS` = 2 per boss). Phase 2 only: `BossBase.combo_mastered` (whole combo deflected, cooldown 16 s) -> `boss_arena._on_combo_mastered` (slow-mo, pause, trial, `boss.receive_reckoning`). Off in tests (`Run.reckonings_enabled`); tests press with `qte.test_strike`.
 - `levels/barrel.gd`, `levels/hazard.gd` (vents / falling things): placed by `ArenaDecor._add_dangers()` (`DANGERS` table).
-- Autoloads: `Settings`, `Sfx` (synthesized sounds, cache `SOUND_VERSION`), `Progress`, `Music` (boss themes from `effects/music_composer.gd`, built in a background thread, cached in `user://music_cache`, bump `MUSIC_VERSION` when a theme changes).
+- `levels/finisher.gd`: phase-break cinematic (`play_phase_break`) and the FATALITY (`play_fatality`; `ENDS` = style + epitaph per boss). Boss: `awaits_fatality` -> `_kneel_for_fatality` -> `finish_him` signal -> arena waits for a click -> `complete_fatality()`. Off in tests (`Run.finishers_enabled`).
+- Boss tells: `BossBase._peril_warning()` (red 危 sign, `effects/peril_sign.gd`) on every unblockable windup; `signature_move` / `signature_sound` per boss.
+- Player: parry streak (`_add_to_streak`, knife every 4 deflects, 2 from 12), dodge counter (`_perfect_dodge`, `counter_timer`, `_begin_counter_swing`).
+- Modifiers: `Run.MODIFIERS` (+ ASHEN DEATH = all), applied in `boss_arena._apply_modifiers`, rank bonus. Achievements: `effects/achievements.gd` LIST, `Progress.unlock(id)` (auto-unlocks "legend"), toast `ui/achievement_toast.gd`.
+- Secret boss: `enemies/ronin.gd` (extends duelist.gd; knives, slip-dodge), `levels/ronin_arena.tscn` (theme "peak"), `MainMenu.SECRET_FIGHT` (NOT in FIGHTS; card shows after every boss beaten on hard). Music THEMES = bosses + menu + ronin.
+- Comfort: `Settings.shake_amount`, `flash_amount`, `colorblind` (`peril_color()`, `cue_color()`).
+- Build: `.github/workflows/build.yml` exports the .exe on GitHub (manual run or a `v*` tag makes a Release).
+- Autoloads: `Settings`, `Sfx` (synthesized sounds, cache `SOUND_VERSION`, bump it when a sound changes), `Progress`, `Music` (boss themes from `effects/music_composer.gd`, built in a background thread, cached in `user://music_cache`, bump `MUSIC_VERSION` when a theme changes).
 - `effects/game_feel.gd`: hitstop, shake, floating text, glints, shared unshaded material. `effects/deflect_cue.gd`: the timing ring.
 - `tests/fixtures/`: the training dummy (test equipment only; not in the game, and the export excludes `tests/*`).
 
@@ -35,5 +42,5 @@
 - Test scripts must not name autoloads or new `class_name`s at compile time. Use `root.get_node("Settings")`, `get_node("/root/Sfx")`, etc. Game scripts that tests preload must do the same (e.g. `main_menu.gd`, `deflect_cue.gd`).
 - `await process_frame` resumes before nodes process that frame. Wait 2–3 frames before checking.
 - Tests use per-process files (`user://test_settings_<pid>.cfg`, `user://test_progress_<pid>.cfg`) so parallel runs don't collide. Never touch the real settings or progress files. Progress and Music detect a test run (main loop has a script) and don't persist or build.
-- Tests: intros, hazards and barrels are OFF (`Run.intros_enabled`, `Run.hazards_enabled`); a test turns them on itself. Menu theme key is "menu" (THEMES has bosses + 1).
+- Tests: intros, hazards, barrels, reckonings and finishers are OFF (`Run.intros_enabled`, `Run.hazards_enabled`, `Run.finishers_enabled`); a test turns them on itself. Menu theme key is "menu" (THEMES has bosses + 1).
 - Packed arrays are passed by reference in Godot 4 (the synth relies on this).

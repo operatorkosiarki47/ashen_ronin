@@ -54,6 +54,9 @@ func _process(delta: float) -> void:
 
 func _enabled() -> bool:
 	var settings: Node = get_node_or_null("/root/Settings")
+	var run: Node = get_node_or_null("/root/Run")
+	if run != null and run.has_method("has_mod") and run.has_mod("no_tells"):
+		return false
 	return settings == null or not "deflect_ring" in settings or settings.deflect_ring
 
 
@@ -93,7 +96,9 @@ func _consider(t: float, unblockable: bool, from: Vector2) -> void:
 
 func _draw() -> void:
 	var t: float = clampf(threat_time / APPROACH, 0.0, 1.0) if threat_time < INF else 0.0
-	var color: Color = RED if threat_unblockable else GOLD
+	var settings: Node = get_node_or_null("/root/Settings")
+	var cb: bool = settings != null and "colorblind" in settings and settings.colorblind
+	var color: Color = (settings.peril_color() if cb else RED) if threat_unblockable else (settings.cue_color() if cb else GOLD)
 	# Flattened, like a circle lying on the floor around you.
 	var squash := Vector2(1.0, 0.62)
 	if in_window or _flash > 0.0:

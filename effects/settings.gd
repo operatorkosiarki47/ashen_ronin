@@ -22,6 +22,26 @@ var music_volume: float = 0.7
 var muted: bool = false
 ## Gameplay: the ring around the hero that shows when to deflect (effects/deflect_cue.gd).
 var deflect_ring: bool = true
+## Comfort: how strong the screen shake and the screen flashes are (0 = off, 1 = full).
+var shake_amount: float = 1.0
+var flash_amount: float = 1.0
+## Colour-blind friendly attack colours: magenta instead of red, cyan instead of white.
+var colorblind: bool = false
+
+const PERIL_RED := Color(1.0, 0.18, 0.1)
+const PERIL_CB := Color(1.0, 0.3, 1.0)
+const CUE_WHITE := Color(1.0, 1.0, 1.0)
+const CUE_CB := Color(0.45, 0.95, 1.0)
+
+
+## The colour of attacks you can't deflect (dodge!).
+func peril_color() -> Color:
+	return PERIL_CB if colorblind else PERIL_RED
+
+
+## The colour of the "deflect NOW" flash.
+func cue_color() -> Color:
+	return CUE_CB if colorblind else CUE_WHITE
 
 
 func _ready() -> void:
@@ -61,6 +81,8 @@ func set_muted(value: bool) -> void:
 
 ## Push the numbers to the audio buses.
 func apply() -> void:
+	GameFeel.shake_scale = shake_amount
+	GameFeel.flash_scale = flash_amount
 	_set_bus("Master", master_volume, muted)
 	_set_bus(SFX_BUS, sfx_volume, false)
 	_set_bus(MUSIC_BUS, music_volume, false)
@@ -81,6 +103,9 @@ func save_settings() -> void:
 	config.set_value("audio", "music_volume", music_volume)
 	config.set_value("audio", "muted", muted)
 	config.set_value("gameplay", "deflect_ring", deflect_ring)
+	config.set_value("comfort", "shake", shake_amount)
+	config.set_value("comfort", "flash", flash_amount)
+	config.set_value("comfort", "colorblind", colorblind)
 	config.save(save_path)
 
 
@@ -93,6 +118,9 @@ func load_settings() -> void:
 	music_volume = config.get_value("audio", "music_volume", music_volume)
 	muted = config.get_value("audio", "muted", muted)
 	deflect_ring = config.get_value("gameplay", "deflect_ring", deflect_ring)
+	shake_amount = config.get_value("comfort", "shake", shake_amount)
+	flash_amount = config.get_value("comfort", "flash", flash_amount)
+	colorblind = config.get_value("comfort", "colorblind", colorblind)
 
 
 ## F11: switch between fullscreen (1920x1080) and a window.

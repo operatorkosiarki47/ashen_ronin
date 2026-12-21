@@ -69,6 +69,9 @@ var storm_timer: float = 2.0
 
 
 func _init() -> void:
+	signature_move = Move.LIGHTNING   # its own sound before it (BossBase._signature_tell)
+	signature_sound = "tell_shaman"
+	signature_color = Color(0.75, 0.75, 1.0)
 	display_name = "THE STORM SHAMAN"
 	player_potions = 2
 	short_name = "SHAMAN"

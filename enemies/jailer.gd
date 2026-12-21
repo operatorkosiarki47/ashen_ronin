@@ -70,6 +70,9 @@ var deflected_this_swing: bool = false
 
 
 func _init() -> void:
+	signature_move = Move.CHAIN_SLAM   # its own sound before it (BossBase._signature_tell)
+	signature_sound = "tell_jailer"
+	signature_color = Color(0.8, 0.8, 0.85)
 	display_name = "THE HOOK JAILER"
 	player_potions = 3
 	short_name = "JAILER"

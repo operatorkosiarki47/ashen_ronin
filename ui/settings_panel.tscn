@@ -12,7 +12,7 @@ layout_mode = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 36
-text = "AUDIO"
+text = "SETTINGS"
 horizontal_alignment = 1
 
 [node name="MasterRow" type="HBoxContainer" parent="."]
@@ -88,6 +88,54 @@ text = "Mute all sound"
 [node name="RingBox" type="CheckBox" parent="."]
 layout_mode = 2
 text = "Deflect timing ring"
+
+[node name="ShakeRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Name" type="Label" parent="ShakeRow"]
+custom_minimum_size = Vector2(130, 0)
+layout_mode = 2
+text = "Screen shake"
+
+[node name="Slider" type="HSlider" parent="ShakeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+step = 10.0
+value = 100.0
+
+[node name="Value" type="Label" parent="ShakeRow"]
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 2
+
+[node name="FlashRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Name" type="Label" parent="FlashRow"]
+custom_minimum_size = Vector2(130, 0)
+layout_mode = 2
+text = "Screen flashes"
+
+[node name="Slider" type="HSlider" parent="FlashRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+step = 10.0
+value = 100.0
+
+[node name="Value" type="Label" parent="FlashRow"]
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 2
+
+[node name="ColorblindBox" type="CheckBox" parent="."]
+layout_mode = 2
+text = "Colour-blind attack colours"
 
 [node name="BackButton" type="Button" parent="."]
 custom_minimum_size = Vector2(0, 40)

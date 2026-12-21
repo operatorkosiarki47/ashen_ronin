@@ -11,6 +11,7 @@ const MainMenuScript = preload("res://ui/main_menu.gd")
 const BossIntroScript = preload("res://ui/boss_intro.gd")
 const CrosshairScript = preload("res://ui/crosshair.gd")
 const QteScript = preload("res://ui/qte.gd")
+const FinisherScript = preload("res://levels/finisher.gd")
 
 @onready var player: Node = $Player
 @onready var end_screen: CanvasLayer = $EndScreen
@@ -23,6 +24,13 @@ var intro: Node = null         # the boss intro, while it plays
 var stats: Dictionary = {"time": 0.0, "deflects": 0, "hits": 0, "potions": 0, "knives": 0, "mikiri": 0, "reckonings": 0}
 var reckoning_active: bool = false
 var _last_trial: String = ""
+## FINISHERS (levels/finisher.gd): the phase-break cinematic and the FATALITY.
+var fatality_pending: bool = false   # he kneels: FINISH HIM
+var fatality_playing: bool = false
+var _finisher: Node = null
+var _finish_wait: float = 0.0
+const FINISH_AUTO: float = 4.5        # no click? the hero does it anyway
+const FINISH_REACH: float = 340.0
 
 
 func _ready() -> void:
@@ -47,9 +55,15 @@ func _ready() -> void:
 	boss.risen.connect(func():
 		if run != null and run.reckonings_enabled:
 			GameFeel.floating_text(self, player.global_position + Vector2(0, -130), "Deflect a whole combo to earn a RECKONING", Color(1.0, 0.8, 0.45), 18))
+	if run != null and run.finishers_enabled:
+		boss.awaits_fatality = true
+		boss.fell.connect(_on_phase_break)
+		boss.finish_him.connect(_on_finish_him)
 	boss.defeated.connect(func():
-		if fight_over:
+		if fight_over and not fatality_pending:
 			return
+		fatality_pending = false
+		fatality_playing = false
 		fight_over = true
 		if music != null:
 			music.fade_out(3.0)
@@ -91,23 +105,41 @@ func _apply_mode() -> void:
 	elif run.is_rush():
 		player.max_potions = maxi(run.rush_potions, player.max_potions)
 		player.potions = run.rush_potions
+	_apply_modifiers()
 
 
 ## Count what happens in the fight.
 func _watch_player() -> void:
 	player.attack_resolved.connect(func(result: String, _attack):
 		if result == "deflected":
-			stats.deflects += 1)
+			stats.deflects += 1
+			if player.parry_streak >= 10:
+				Progress.unlock("wall_of_steel")
+			if player.parry_streak >= 25:
+				Progress.unlock("fortress"))
 	player.damaged.connect(func(_amount: float): stats.hits += 1)
 	player.action_started.connect(func(what: String):
 		if what == "potion":
 			stats.potions += 1
 		elif what == "knife":
 			stats.knives += 1)
-	player.mikiri_countered.connect(func(): stats.mikiri += 1)
+	player.mikiri_countered.connect(func():
+		stats.mikiri += 1
+		if stats.mikiri >= 5:
+			Progress.unlock("mikiri_master"))
+	player.counter_landed.connect(func():
+		stats["counters"] = stats.get("counters", 0) + 1
+		if Progress.add_total("counters") >= 10:
+			Progress.unlock("patience"))
 
 
 func _physics_process(delta: float) -> void:
+	# FINISH HIM: click near him (or wait) and the fatality begins.
+	if fatality_pending and not fatality_playing:
+		_finish_wait += delta
+		var near: bool = player.global_position.distance_to(boss.global_position) <= FINISH_REACH
+		if (near and Input.is_action_just_pressed("attack")) or _finish_wait >= FINISH_AUTO:
+			_start_fatality()
 	if not fight_over and (intro == null or not is_instance_valid(intro)):
 		stats.time += delta / maxf(Engine.time_scale, 0.01)   # (hitstop slow-motion doesn't count)
 
@@ -135,6 +167,8 @@ func _fight() -> Array:
 	for f in MainMenuScript.FIGHTS:
 		if f[2] == scene_file_path:
 			return f
+	if MainMenuScript.SECRET_FIGHT[2] == scene_file_path:
+		return MainMenuScript.SECRET_FIGHT
 	return []
 
 
@@ -148,7 +182,7 @@ func par_time() -> float:
 ## 100 points to start: hits taken and potions drunk cost points, deflects
 ## and mikiri counters earn some back, and every 2 s over par costs one.
 static func rank_for(s: Dictionary, par: float) -> String:
-	var score: float = 100.0 - s.hits * 9.0 - s.potions * 5.0 + minf(s.deflects, 30) * 0.6 + s.mikiri * 3.0 + s.get("reckonings", 0) * 4.0 - maxf(s.time - par, 0.0) * 0.5
+	var score: float = 100.0 - s.hits * 9.0 - s.potions * 5.0 + minf(s.deflects, 30) * 0.6 + s.mikiri * 3.0 + s.get("reckonings", 0) * 4.0 + s.get("bonus", 0) - maxf(s.time - par, 0.0) * 0.5
 	if score >= 90.0:
 		return "S"
 	if score >= 75.0:
@@ -169,6 +203,8 @@ func _stats_line() -> String:
 		line += "   ·   Mikiri %d" % stats.mikiri
 	if stats.reckonings > 0:
 		line += "   ·   Reckonings %d" % stats.reckonings
+	if run != null and not run.modifiers.is_empty():
+		line += "\n%s   (+%d rank)" % [run.mod_names(), run.mod_bonus()]
 	return line
 
 
@@ -191,16 +227,19 @@ func _show_victory() -> void:
 		text += "\nNEW BEST RANK"
 	if hard and best.first:
 		text += "\nHard mode conquered."
-	elif not hard and first_time:
+	elif not hard and first_time and scene_file_path != MainMenuScript.SECRET_FIGHT[2]:
 		text += "\nHard mode unlocked for this foe."
 	var next: Array = MainMenuScript.next_fight_after(scene_file_path)
-	if next.is_empty():
+	if scene_file_path == MainMenuScript.SECRET_FIGHT[2]:
+		text += "\nYour shadow lies still on the Ashen Peak."
+	elif next.is_empty():
 		if MainMenuScript.slain_count() == MainMenuScript.boss_count() and first_time:
 			text += "\nAll eleven have fallen. The path is yours.\nBOSS RUSH is open."
 	elif not hard:
 		end_screen.offer_next(next[2], next[0])
 		if first_time:
 			text += "\nA new foe awaits:  %s" % next[0]
+	_win_achievements(rank)
 	end_screen.show_rank(rank, RANK_COLORS[rank])
 	end_screen.show_result("VICTORY" if not hard else "VICTORY  (HARD)", Color(1.0, 0.85, 0.3), text, 2.0)
 
@@ -222,10 +261,12 @@ func _show_death() -> void:
 func _rush_victory() -> void:
 	var name_now: String = boss.display_name.capitalize()
 	var index: int = run.rush_index
+	_win_achievements(rank_for(stats, par_time()))
 	var next_arena: String = run.rush_won_fight(player.potions, stats.time, stats.hits)
 	var text: String = "%s has fallen.   (%d / %d)\n%s" % [name_now, index + 1, MainMenuScript.boss_count(), _stats_line()]
 	if next_arena == "":
 		var best: bool = Progress.submit_rush(MainMenuScript.boss_count(), run.rush_time)
+		Progress.unlock("unbroken_chain")
 		text = "All eleven, one after another.\nTotal time %s   ·   Hits taken %d" % [Progress.format_time(run.rush_time), run.rush_hits]
 		if best:
 			text += "\nNEW BEST RUSH"
@@ -304,6 +345,10 @@ func _reckoning_done(hitstop_was: bool) -> void:
 
 func _reckoning_strike(score: float, perfect: bool) -> void:
 	stats.reckonings += 1
+	if perfect:
+		Progress.unlock("reckoning_day")
+	if Progress.add_total("reckonings") >= 20:
+		Progress.unlock("judge")
 	var sfx: Node = get_node("/root/Sfx")
 	var from: Vector2 = player.global_position
 	var through: Vector2 = boss.global_position - from
@@ -359,3 +404,125 @@ func _reckoning_fail() -> void:
 	GameFeel.floating_text(self, player.global_position + Vector2(0, -110), "THE MOMENT PASSES", Color(0.85, 0.35, 0.3), 22)
 	get_node("/root/Sfx").play("heavy_swing", 0.0, 0.05, 0.8)
 	player.receive_blast(8.0, boss.global_position)
+
+
+# ============================ FINISHERS ============================
+## His first bar is gone: the phase-break cinematic (slow-motion, ink slash).
+func _on_phase_break() -> void:
+	if fight_over:
+		return
+	var f = FinisherScript.new()
+	f.name = "PhaseBreak"
+	f.mode = "phase"
+	f.arena = self
+	f.boss = boss
+	f.player = player
+	add_child(f)
+	f.play_phase_break()
+
+
+## His last bar is gone, but he kneels: FINISH HIM.
+func _on_finish_him() -> void:
+	if fight_over:
+		return
+	fight_over = true          # (the clock stops; nothing can kill you now)
+	fatality_pending = true
+	_finish_wait = 0.0
+	player.mikiri_timer = 1.0e6   # untouchable until it's over
+	_clear_attacks()
+	var music: Node = get_node_or_null("/root/Music")
+	if music != null:
+		music.fade_out(2.5)
+	_finisher = FinisherScript.new()
+	_finisher.name = "Fatality"
+	_finisher.mode = "fatality"
+	_finisher.arena = self
+	_finisher.boss = boss
+	_finisher.player = player
+	_finisher.boss_key = music.key_for_scene(scene_file_path) if music != null else "warden"
+	add_child(_finisher)
+	_finisher.show_finish_him()
+
+
+func _start_fatality() -> void:
+	fatality_playing = true
+	_count_fatality()
+	stats["fatality"] = true
+	_finisher.done.connect(func():
+		player.mikiri_timer = 0.0
+		boss.complete_fatality())
+	_finisher.play_fatality()
+
+
+## The modifiers picked in the menu (effects/run.gd, MODIFIERS).
+func _apply_modifiers() -> void:
+	stats["bonus"] = run.mod_bonus()
+	if run.has_mod("no_potions"):
+		player.max_potions = 0
+		player.potions = 0
+		player.can_refill_potion = false
+	if run.has_mod("one_hit"):
+		player.damage_taken_scale = 1000.0
+	if run.has_mod("frenzy"):
+		boss.windup_scale *= 0.67
+		boss.idle_time *= 0.6
+		boss.recover_time *= 0.6
+		boss.move_speed *= 1.5
+	if run.has_mod("no_knives"):
+		player.max_knives = 0
+		player.knives = 0
+	if run.has_mod("iron_stance"):
+		boss.max_posture *= 2.0
+
+
+# ============================ ACHIEVEMENTS ============================
+## A fight is won: everything that a win can unlock (effects/achievements.gd).
+func _win_achievements(rank: String) -> void:
+	var M = MainMenuScript
+	Progress.unlock("first_blood")
+	var slain: int = M.slain_count()
+	if slain >= 6:
+		Progress.unlock("halfway")
+	if slain >= M.boss_count():
+		Progress.unlock("the_path")
+	if run != null and run.is_hard():
+		Progress.unlock("tempered")
+	var all_hard := true
+	var all_s := true
+	for f in M.FIGHTS:
+		if not Progress.is_defeated_hard(f[2]):
+			all_hard = false
+		var s_normal: bool = str(Progress.record(f[2], false).get("rank", "")) == "S"
+		var s_hard: bool = str(Progress.record(f[2], true).get("rank", "")) == "S"
+		if not (s_normal or s_hard):
+			all_s = false
+	if all_hard:
+		Progress.unlock("ashen_steel")
+	if rank == "S":
+		Progress.unlock("flawless_form")
+	if all_s:
+		Progress.unlock("master")
+	if stats.hits == 0:
+		Progress.unlock("untouched")
+	if stats.potions == 0:
+		Progress.unlock("abstinent")
+	if stats.time < 60.0:
+		Progress.unlock("swift")
+	if run != null and not run.modifiers.is_empty():
+		Progress.unlock("self_imposed")
+		if run.is_ultimate():
+			Progress.unlock("ashen_death")
+	if scene_file_path == M.SECRET_FIGHT[2]:
+		Progress.unlock("shadow")
+
+
+func _count_fatality() -> void:
+	var music: Node = get_node_or_null("/root/Music")
+	if music == null:
+		return
+	Progress.add_to_list("fatalities", music.key_for_scene(scene_file_path))
+	var done: Array = Progress.totals.get("fatalities", [])
+	for f in MainMenuScript.FIGHTS:
+		if not music.key_for_scene(f[2]) in done:
+			return
+	Progress.unlock("executioner")

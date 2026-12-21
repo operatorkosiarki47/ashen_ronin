@@ -7,6 +7,7 @@ extends CanvasLayer
 
 ## One line per boss, by arena key (effects/music.gd key_for_scene).
 const LINES := {
+	"ronin": "\"You came all this way to fight yourself.\"",
 	"warden": "\"None leave the Keep. The forge has room for one more.\"",
 	"jailer": "\"Another prisoner... Come closer. Closer.\"",
 	"rhino": "(It paws at the stone. It has your scent.)",

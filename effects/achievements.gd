@@ -1,0 +1,39 @@
+extends RefCounted
+## ACHIEVEMENTS: every one, in the order the menu lists them.
+## [id, name, how to earn it]. Unlocked ones are saved by Progress
+## (effects/progress.gd: unlock(), totals). The last one needs all the others.
+
+const LIST: Array = [
+	["first_blood", "First Blood", "Defeat your first boss."],
+	["halfway", "Halfway Up the Path", "Defeat six bosses."],
+	["the_path", "The Path Is Yours", "Defeat all eleven bosses."],
+	["tempered", "Tempered", "Win a fight on hard mode."],
+	["ashen_steel", "Ashen Steel", "Defeat every boss on hard mode."],
+	["unbroken_chain", "Unbroken Chain", "Win the boss rush."],
+	["flawless_form", "Flawless Form", "Earn an S rank."],
+	["master", "Master of the Path", "Earn an S rank against all eleven bosses."],
+	["untouched", "Untouched", "Win a fight without taking a single hit."],
+	["abstinent", "Abstinent", "Win a fight without drinking a potion."],
+	["swift", "Swift Judgement", "Win a fight in under one minute."],
+	["wall_of_steel", "Wall of Steel", "Reach a parry streak of 10."],
+	["fortress", "Living Fortress", "Reach a parry streak of 25."],
+	["mikiri_master", "Mikiri Master", "Land 5 mikiri counters in one fight."],
+	["patience", "Patience of the Blade", "Land 10 counter strikes after perfect dodges."],
+	["reckoning_day", "Reckoning Day", "Pass a Reckoning with a PERFECT."],
+	["judge", "Judge of the Damned", "Pass 20 Reckonings."],
+	["fireworks", "Fireworks", "Hurt a boss with an exploding barrel."],
+	["executioner", "Executioner", "Perform a fatality on all eleven bosses."],
+	["self_imposed", "Self-Imposed", "Win a fight with a modifier on."],
+	["ashen_death", "Ashen Death", "Win a fight with every modifier at once."],
+	["shadow", "Face Your Shadow", "Defeat the Hollow Ronin."],
+	["legend", "Ashen Legend", "Unlock every other achievement."],
+]
+
+const LEGEND: String = "legend"
+
+
+static func find(id: String) -> Array:
+	for a in LIST:
+		if a[0] == id:
+			return a
+	return []

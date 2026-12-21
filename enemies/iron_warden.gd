@@ -76,6 +76,9 @@ var deflected_this_swing: bool = false
 
 
 func _init() -> void:
+	signature_move = Move.SLAM   # its own sound before it (BossBase._signature_tell)
+	signature_sound = "tell_warden"
+	signature_color = Color(1.0, 0.6, 0.25)
 	display_name = "THE IRON WARDEN"
 	player_potions = 3
 	short_name = "WARDEN"
@@ -307,8 +310,7 @@ func _on_windup_start() -> void:
 	windup_from = weapon_pivot.rotation
 	if current_move == Move.THRUST or current_move == Move.GRAB:
 		# The PERIL warning: this one can't be deflected!
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -170), "!!", COLOR_PERIL, 40)
-		Sfx.play("peril")
+		pass   # (the PERIL warning comes from BossBase)
 	elif combo_index == 0:
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -165), "!", COLOR_WINDUP, 30)
 

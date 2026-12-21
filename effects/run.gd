@@ -33,6 +33,21 @@ var rush_hits: int = 0
 var intros_enabled: bool = true
 var hazards_enabled: bool = true
 var reckonings_enabled: bool = true
+var finishers_enabled: bool = true   # phase-break cinematic + FATALITY
+
+## MODIFIERS: optional twists picked in the menu before a fight; each adds
+## to the rank score. All of them at once is ASHEN DEATH (an extra bonus).
+const MODIFIERS: Dictionary = {
+	"no_potions": ["No potions", "You start with no potions, and deflects never refill one.", 10],
+	"one_hit": ["One-hit death", "Any blow that lands kills you.", 20],
+	"frenzy": ["Frenzy", "He strikes, recovers and moves half again as fast.", 12],
+	"no_knives": ["Empty sheath", "No throwing knives.", 5],
+	"iron_stance": ["Iron stance", "His posture is twice as hard to break.", 8],
+	"no_tells": ["No tells", "No deflect ring and no white flash: read his body.", 10],
+}
+const ULTIMATE_NAME: String = "ASHEN DEATH"
+const ULTIMATE_BONUS: int = 15
+var modifiers: Array = []
 
 
 func _ready() -> void:
@@ -40,6 +55,7 @@ func _ready() -> void:
 		intros_enabled = false
 		hazards_enabled = false
 		reckonings_enabled = false
+		finishers_enabled = false
 
 
 func is_hard() -> bool:
@@ -86,3 +102,46 @@ func rush_won_fight(potions_left: int, fight_time: float, hits: int) -> String:
 	rush_potions = potions_left + RUSH_POTION_PER_WIN
 	intro_pending = true
 	return rush_arena()
+
+
+# ================= MODIFIERS =================
+func has_mod(key: String) -> bool:
+	return key in modifiers
+
+
+func toggle_mod(key: String, on: bool) -> void:
+	if on and not key in modifiers:
+		modifiers.append(key)
+	elif not on:
+		modifiers.erase(key)
+
+
+## Every modifier at once: ASHEN DEATH.
+func is_ultimate() -> bool:
+	for key in MODIFIERS:
+		if not key in modifiers:
+			return false
+	return true
+
+
+func set_ultimate(on: bool) -> void:
+	modifiers = MODIFIERS.keys() if on else []
+
+
+## The rank points the chosen modifiers are worth.
+func mod_bonus() -> int:
+	var total: int = 0
+	for key in modifiers:
+		total += MODIFIERS[key][2]
+	if is_ultimate():
+		total += ULTIMATE_BONUS
+	return total
+
+
+func mod_names() -> String:
+	if is_ultimate():
+		return ULTIMATE_NAME
+	var names: Array = []
+	for key in modifiers:
+		names.append(MODIFIERS[key][0])
+	return ", ".join(names)

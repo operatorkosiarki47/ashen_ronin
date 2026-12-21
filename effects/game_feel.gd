@@ -5,6 +5,9 @@ extends RefCounted
 
 ## Tests switch this off so slow-motion doesn't mess up their timing.
 static var hitstop_enabled: bool = true
+## Comfort settings (effects/settings.gd): screen shake and flash strength.
+static var shake_scale: float = 1.0
+static var flash_scale: float = 1.0
 
 
 ## HITSTOP: freeze the game for a split second at an important moment.
@@ -201,6 +204,8 @@ static func blood(parent: Node, where: Vector2, feet: Vector2, dir: Vector2, amo
 static var screen_material: ShaderMaterial = null   # set by the arena (ArenaDecor)
 
 static func screen_pulse(node: Node, amount: float, hurt: float = 0.0) -> void:
+	amount *= flash_scale
+	hurt *= flash_scale
 	if screen_material == null or not is_instance_valid(node) or not node.is_inside_tree():
 		return
 	var tween := node.get_tree().create_tween().set_parallel(true)

@@ -4,3 +4,8 @@
 
 # Exported game builds (made from the project, no need to save them in Git)
 /build/
+
+# Temporary files
+*.tmp
+tests/_*.gd
+tests/_*.gd.uid

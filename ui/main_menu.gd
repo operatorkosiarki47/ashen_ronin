@@ -28,6 +28,10 @@ const FIGHTS: Array = [
 	["THE BELL TOLLER", "the Belfry", "res://levels/toller_arena.tscn", 3, 5],
 ]
 
+## THE SECRET FIGHT: not on the ladder. It opens once every boss has fallen on HARD.
+const SECRET_FIGHT: Array = ["THE HOLLOW RONIN", "the Ashen Peak", "res://levels/ronin_arena.tscn", 3, 5]
+const AchievementList = preload("res://effects/achievements.gd")
+
 const BossCardScript = preload("res://ui/boss_card.gd")
 
 @onready var buttons: VBoxContainer = $Center/Box/Buttons
@@ -74,6 +78,9 @@ func _ready() -> void:
 		fights.add_child(card)
 		fight_buttons[fight[2]] = card
 	_add_mode_buttons()
+	_add_modifier_panel()
+	_add_achievement_panel()
+	_add_secret_card()
 	warden_button = fight_buttons[WARDEN_ARENA]
 	archer_button = fight_buttons[ARCHER_ARENA]
 	refresh()
@@ -463,3 +470,202 @@ func _show_rush_scout() -> void:
 	var best: Dictionary = _progress().record("rush")
 	if not best.is_empty():
 		scout.text += "\nBest: %d / %d bosses, %s." % [int(best.bosses), boss_count(), _progress().format_time(float(best.time))]
+
+
+# ============================ MODIFIERS ============================
+var modifier_button: Button
+var modifier_panel: VBoxContainer
+var _mod_boxes: Dictionary = {}
+var _ultimate_box: CheckBox
+var _mod_total: Label
+
+## A button in the row, and a panel of switches (effects/run.gd, MODIFIERS).
+func _add_modifier_panel() -> void:
+	var run: Node = get_node("/root/Run")
+	var row: HBoxContainer = settings_button.get_parent()
+	modifier_button = Button.new()
+	modifier_button.name = "ModifierButton"
+	modifier_button.custom_minimum_size = Vector2(0, 40)
+	modifier_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(modifier_button)
+	row.move_child(modifier_button, 2)
+	modifier_panel = VBoxContainer.new()
+	modifier_panel.name = "ModifierPanel"
+	modifier_panel.custom_minimum_size = Vector2(560, 0)
+	modifier_panel.add_theme_constant_override("separation", 8)
+	modifier_panel.visible = false
+	settings_panel.get_parent().add_child(modifier_panel)
+	var title := Label.new()
+	title.text = "MODIFIERS"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 36)
+	modifier_panel.add_child(title)
+	var sub := Label.new()
+	sub.text = "Twists for your next fights. Each one raises your rank."
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.modulate = Color(0.8, 0.75, 0.7)
+	modifier_panel.add_child(sub)
+	for key in run.MODIFIERS:
+		var m: Array = run.MODIFIERS[key]
+		var box := CheckBox.new()
+		box.text = "%s   (+%d)   -   %s" % [m[0], m[2], m[1]]
+		box.button_pressed = run.has_mod(key)
+		box.toggled.connect(func(on: bool):
+			run.toggle_mod(key, on)
+			_refresh_mods())
+		modifier_panel.add_child(box)
+		_mod_boxes[key] = box
+	_ultimate_box = CheckBox.new()
+	_ultimate_box.text = "%s   -   all of them at once   (+%d more)" % [run.ULTIMATE_NAME, run.ULTIMATE_BONUS]
+	_ultimate_box.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3))
+	_ultimate_box.toggled.connect(func(on: bool):
+		if on != run.is_ultimate():
+			run.set_ultimate(on)
+			get_node("/root/Sfx").play("gong" if on else "swing", -8.0, 0.0, 1.0)
+		_refresh_mods())
+	modifier_panel.add_child(_ultimate_box)
+	_mod_total = Label.new()
+	_mod_total.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	modifier_panel.add_child(_mod_total)
+	var back := Button.new()
+	back.text = "Back"
+	back.custom_minimum_size = Vector2(0, 40)
+	back.pressed.connect(func():
+		modifier_panel.visible = false
+		buttons.visible = true
+		path_strip.visible = true
+		modifier_button.grab_focus())
+	modifier_panel.add_child(back)
+	modifier_button.pressed.connect(func():
+		buttons.visible = false
+		path_strip.visible = false
+		modifier_panel.visible = true
+		back.grab_focus())
+	modifier_button.mouse_entered.connect(func():
+		scout_name.text = "MODIFIERS"
+		scout_name.add_theme_color_override("font_color", Color(1.0, 0.6, 0.4))
+		scout.text = "No potions, one-hit death, frenzy... pick your poison. Each twist adds to your rank. All at once: %s." % run.ULTIMATE_NAME)
+	_refresh_mods()
+
+
+func _refresh_mods() -> void:
+	var run: Node = get_node("/root/Run")
+	for key in _mod_boxes:
+		_mod_boxes[key].set_pressed_no_signal(run.has_mod(key))
+	_ultimate_box.set_pressed_no_signal(run.is_ultimate())
+	var n: int = run.modifiers.size()
+	_mod_total.text = "No modifiers." if n == 0 else "%s   ·   +%d rank" % [run.mod_names(), run.mod_bonus()]
+	modifier_button.text = "Modifiers" if n == 0 else ("%s" % run.ULTIMATE_NAME if run.is_ultimate() else "Modifiers (%d)" % n)
+	modifier_button.modulate = Color(1.0, 0.55, 0.5) if run.is_ultimate() else (Color(1.0, 0.85, 0.7) if n > 0 else Color.WHITE)
+
+
+# ============================ ACHIEVEMENTS ============================
+var achievement_button: Button
+var achievement_panel: VBoxContainer
+var _achievement_list: VBoxContainer
+
+func _add_achievement_panel() -> void:
+	var row: HBoxContainer = settings_button.get_parent()
+	achievement_button = Button.new()
+	achievement_button.name = "AchievementButton"
+	achievement_button.custom_minimum_size = Vector2(0, 40)
+	achievement_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(achievement_button)
+	row.move_child(achievement_button, 3)
+	achievement_panel = VBoxContainer.new()
+	achievement_panel.name = "AchievementPanel"
+	achievement_panel.custom_minimum_size = Vector2(620, 0)
+	achievement_panel.add_theme_constant_override("separation", 8)
+	achievement_panel.visible = false
+	settings_panel.get_parent().add_child(achievement_panel)
+	var title := Label.new()
+	title.name = "Title"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 36)
+	achievement_panel.add_child(title)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(620, 470)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	achievement_panel.add_child(scroll)
+	_achievement_list = VBoxContainer.new()
+	_achievement_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_achievement_list.add_theme_constant_override("separation", 4)
+	scroll.add_child(_achievement_list)
+	var back := Button.new()
+	back.text = "Back"
+	back.custom_minimum_size = Vector2(0, 40)
+	back.pressed.connect(func():
+		achievement_panel.visible = false
+		buttons.visible = true
+		path_strip.visible = true
+		achievement_button.grab_focus())
+	achievement_panel.add_child(back)
+	achievement_button.pressed.connect(func():
+		_fill_achievements()
+		buttons.visible = false
+		path_strip.visible = false
+		achievement_panel.visible = true
+		back.grab_focus())
+	_update_achievement_button()
+	_progress().achievement_unlocked.connect(func(_id): _update_achievement_button())
+
+
+func _update_achievement_button() -> void:
+	var p: Node = _progress()
+	achievement_button.text = "Achievements %d/%d" % [p.unlocked.size(), AchievementList.LIST.size()]
+
+
+func _fill_achievements() -> void:
+	var p: Node = _progress()
+	achievement_panel.get_node("Title").text = "ACHIEVEMENTS   %d / %d" % [p.unlocked.size(), AchievementList.LIST.size()]
+	for c in _achievement_list.get_children():
+		c.queue_free()
+	for a in AchievementList.LIST:
+		var got: bool = p.has_achievement(a[0])
+		var line := Label.new()
+		line.text = ("◆  %s   -   %s" if got else "◇  %s   -   %s") % [a[1], a[2]]
+		line.add_theme_color_override("font_color", Color(1.0, 0.84, 0.45) if got else Color(0.55, 0.52, 0.5))
+		_achievement_list.add_child(line)
+
+
+# ============================ THE SECRET FIGHT ============================
+var secret_card: Button
+
+## Every boss beaten on HARD: a black card appears under the ladder.
+func _add_secret_card() -> void:
+	secret_card = Button.new()
+	secret_card.name = "SecretCard"
+	secret_card.custom_minimum_size = Vector2(0, 52)
+	secret_card.add_theme_color_override("font_color", Color(1.0, 0.4, 0.35))
+	secret_card.add_theme_font_size_override("font_size", 20)
+	buttons.add_child(secret_card)
+	buttons.move_child(secret_card, fights.get_index() + 1)
+	secret_card.pressed.connect(func():
+		var run: Node = get_node("/root/Run")
+		run.mode = "normal"
+		run.intro_pending = true
+		start(SECRET_FIGHT[2]))
+	secret_card.mouse_entered.connect(func():
+		scout_name.text = SECRET_FIGHT[0]
+		scout_name.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3))
+		scout.text = "On the Ashen Peak, something waits that fights the way you do.")
+	_update_secret_card()
+	_progress().changed.connect(_update_secret_card)
+
+
+static func secret_unlocked() -> bool:
+	var p: Node = _progress()
+	if p == null:
+		return false
+	for f in FIGHTS:
+		if not p.is_defeated_hard(f[2]):
+			return false
+	return true
+
+
+func _update_secret_card() -> void:
+	if secret_card == null:
+		return
+	secret_card.visible = secret_unlocked()
+	var best: Dictionary = _progress().record(SECRET_FIGHT[2], false)
+	secret_card.text = "✦   %s   ✦" % SECRET_FIGHT[0] + ("" if best.is_empty() else "      best %s %s" % [_progress().format_time(float(best.time)), best.rank])

@@ -124,7 +124,8 @@ static func blast(tree: SceneTree, at: Vector2, radii: Vector2, player_damage: f
 			p.receive_blast(player_damage, at)
 	for b in tree.get_nodes_in_group("boss"):
 		if _inside(b.global_position, at, radii) and b.has_method("receive_blast"):
-			b.receive_blast(boss_damage, boss_posture)
+			if b.receive_blast(boss_damage, boss_posture) and source != null and is_instance_valid(source) and source.is_in_group("barrel"):
+				tree.root.get_node("Progress").unlock("fireworks")
 	for barrel in tree.get_nodes_in_group("barrel"):
 		if barrel != source and _inside(barrel.global_position, at, radii * 1.1):
 			barrel.light(CHAIN_FUSE)

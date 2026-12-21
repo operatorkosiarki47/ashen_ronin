@@ -88,6 +88,21 @@ const THEMES := {
 		"particles": "rain",
 		"props": [],   # the stone ring is placed in code (see _ready)
 	},
+	# The secret fight: the Ashen Peak, a burnt mountaintop under a blood-red sky.
+	"peak": {
+		"half_width": 760.0, "top": -450.0, "bottom": 480.0,
+		"ambient": Color(0.7, 0.56, 0.54), "tint": Color(1.0, 0.86, 0.82),
+		"floor": Color(0.22, 0.18, 0.18), "stone": Color(0.3, 0.27, 0.27), "accent": Color(1.0, 0.35, 0.2),
+		"particles": "ash_wind",
+		"props": [
+			["Grave", "statue", Vector2(-520, -380), Vector2(60, 26), 150.0, false],
+			["Grave2", "statue", Vector2(520, -380), Vector2(60, 26), 150.0, false],
+			["Rock", "boulder", Vector2(-560, 260), Vector2(130, 44), 80.0, false],
+			["Rock2", "boulder", Vector2(580, 220), Vector2(120, 40), 70.0, false],
+			["Brazier", "candelabra", Vector2(-300, -400), Vector2(30, 14), 90.0, true],
+			["Brazier2", "candelabra", Vector2(300, -400), Vector2(30, 14), 90.0, true],
+		],
+	},
 	"quarry": {
 		"half_width": 850.0, "top": -450.0, "bottom": 480.0,
 		"ambient": Color(0.64, 0.57, 0.52), "tint": Color(1.0, 0.92, 0.82),

@@ -21,6 +21,14 @@ var records: Dictionary = {}
 
 const RANKS: Array = ["D", "C", "B", "A", "S"]
 
+## ACHIEVEMENTS (effects/achievements.gd): the ids unlocked, and running totals
+## for the ones that count across fights ("counters", "reckonings", "fatalities").
+var unlocked: Array = []
+var totals: Dictionary = {}
+const AchievementList = preload("res://effects/achievements.gd")
+const ToastScript = preload("res://ui/achievement_toast.gd")
+signal achievement_unlocked(id: String)
+
 signal changed
 
 
@@ -50,6 +58,8 @@ func mark_defeated(arena: String) -> bool:
 func reset() -> void:
 	defeated.clear()
 	records.clear()
+	unlocked.clear()
+	totals.clear()
 	save_progress()
 	changed.emit()
 
@@ -60,12 +70,16 @@ func save_progress() -> void:
 	var config := ConfigFile.new()
 	config.set_value("progress", "defeated", defeated)
 	config.set_value("progress", "records", records)
+	config.set_value("achievements", "unlocked", unlocked)
+	config.set_value("achievements", "totals", totals)
 	config.save(save_path)
 
 
 func load_progress() -> void:
 	defeated.clear()
 	records.clear()
+	unlocked.clear()
+	totals.clear()
 	if not persist:
 		return
 	var config := ConfigFile.new()
@@ -76,6 +90,10 @@ func load_progress() -> void:
 	var saved = config.get_value("progress", "records", {})
 	if saved is Dictionary:
 		records = saved
+	unlocked = Array(config.get_value("achievements", "unlocked", []))
+	var t = config.get_value("achievements", "totals", {})
+	if t is Dictionary:
+		totals = t
 
 
 # ============================ RECORDS ============================
@@ -125,3 +143,54 @@ func submit_rush(bosses: int, time: float) -> bool:
 static func format_time(seconds: float) -> String:
 	var s: int = int(seconds)
 	return "%d:%02d" % [s / 60, s % 60]
+
+
+# ============================ ACHIEVEMENTS ============================
+func has_achievement(id: String) -> bool:
+	return id in unlocked
+
+
+## Unlock one (shows the toast). True if it's new. Every other one done:
+## ASHEN LEGEND too.
+func unlock(id: String) -> bool:
+	if id in unlocked or AchievementList.find(id).is_empty():
+		return false
+	unlocked.append(id)
+	save_progress()
+	achievement_unlocked.emit(id)
+	_toast(id)
+	if id != AchievementList.LEGEND and not has_achievement(AchievementList.LEGEND):
+		var all := true
+		for a in AchievementList.LIST:
+			if a[0] != AchievementList.LEGEND and not a[0] in unlocked:
+				all = false
+				break
+		if all:
+			unlock(AchievementList.LEGEND)
+	return true
+
+
+## Count something across fights; returns the new total.
+func add_total(key: String, amount: int = 1) -> int:
+	totals[key] = int(totals.get(key, 0)) + amount
+	save_progress()
+	return totals[key]
+
+
+## Remember a name in a list (the bosses you've performed fatalities on).
+func add_to_list(key: String, item: String) -> int:
+	var list: Array = totals.get(key, [])
+	if not item in list:
+		list.append(item)
+	totals[key] = list
+	save_progress()
+	return list.size()
+
+
+func _toast(id: String) -> void:
+	var tree := get_tree()
+	if tree == null or tree.root == null:
+		return
+	var toast = ToastScript.new()
+	toast.achievement = AchievementList.find(id)
+	tree.root.add_child(toast)

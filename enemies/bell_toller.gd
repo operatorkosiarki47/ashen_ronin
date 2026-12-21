@@ -46,6 +46,9 @@ var bell_swing: float = 0.0
 
 
 func _init() -> void:
+	signature_move = Move.TOLL   # its own sound before it (BossBase._signature_tell)
+	signature_sound = "tell_toller"
+	signature_color = Color(1.0, 0.85, 0.5)
 	display_name = "THE BELL TOLLER"
 	short_name = "TOLLER"
 	player_potions = 3
@@ -219,8 +222,7 @@ func _on_combo_start() -> void:
 
 func _on_windup_start() -> void:
 	if current_move == Move.SLAM:
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 10), "!!", COLOR_PERIL, 36)
-		Sfx.play("peril")
+		pass   # (the PERIL warning comes from BossBase)
 	elif current_move == Move.TOLL:
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 10), "DONG", COLOR_WINDUP, 24)
 

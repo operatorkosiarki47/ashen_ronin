@@ -77,6 +77,9 @@ var normal_mask: int = 9
 
 
 func _init() -> void:
+	signature_move = Move.STOMP   # its own sound before it (BossBase._signature_tell)
+	signature_sound = "tell_rhino"
+	signature_color = Color(0.9, 0.7, 0.45)
 	display_name = "THE STONE RHINO"
 	player_potions = 3
 	short_name = "RHINO"

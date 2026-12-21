@@ -69,6 +69,9 @@ var decoys: int = 0
 
 
 func _init() -> void:
+	signature_move = Move.SPLIT   # its own sound before it (BossBase._signature_tell)
+	signature_sound = "tell_fox"
+	signature_color = Color(1.0, 0.55, 0.9)
 	display_name = "THE VEILED FOX"
 	player_potions = 2
 	short_name = "FOX"

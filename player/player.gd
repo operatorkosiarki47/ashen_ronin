@@ -24,6 +24,12 @@ signal action_started(what: String)
 signal damaged(amount: float)
 ## Sent when you MIKIRI-counter a red attack (dodge INTO it).
 signal mikiri_countered
+## A perfect last-moment dodge opened a COUNTER window.
+signal perfect_dodged
+## A counter strike (the swing in that window) landed.
+signal counter_landed
+## The parry streak paid out knives (how many).
+signal streak_rewarded(knives_given: int)
 
 # ---------- Tuning (all of these show up in the Inspector) ----------
 @export_group("Movement")
@@ -97,6 +103,20 @@ signal mikiri_countered
 @export var knife_damage: float = 6.0       # less than a sword cut...
 @export var knife_posture: float = 12.0     # ...but it chips at their stance from afar
 
+@export_group("Parry Streak")
+## Deflects in a row without being hit: every `streak_step` of them gives a
+## knife back (two once the streak reaches `streak_big`). Getting hit ends it.
+@export var streak_step: int = 4
+@export var streak_big: int = 12
+
+@export_group("Dodge Counter")
+## Dodge a blow at the LAST moment (it lands this soon after the dodge
+## starts) and a COUNTER window opens: your next swing hits much harder.
+@export var counter_perfect_time: float = 0.11
+@export var counter_window: float = 0.9
+@export var counter_damage_mult: float = 2.2
+@export var counter_posture_mult: float = 2.5
+
 @export_group("Mikiri Counter")
 ## Dodge TOWARD a red (unblockable) attack as it lands: you slip through it
 ## and stamp on the attacker, shattering its posture.
@@ -141,9 +161,16 @@ var pull_velocity: Vector2 = Vector2.ZERO  # being dragged by a chain (see pull_
 var pull_timer: float = 0.0
 ## Hard mode: hits hurt this much more.
 var damage_taken_scale: float = 1.0
+var can_refill_potion: bool = true   # (the "No potions" modifier turns it off)
 var knives: int = 5
 var knife_timer: float = 0.0
 var mikiri_timer: float = 0.0
+var parry_streak: int = 0       # deflects in a row without taking a hit
+var best_streak: int = 0
+var counter_timer: float = 0.0  # >0: the counter window is open
+var counter_swing: bool = false # the current swing is a counter strike
+var _counter_spent: bool = false # (one counter per dodge)
+var _counter_aura: Node2D
 
 var dodge_direction: Vector2 = Vector2.ZERO
 var dodge_cooldown_timer: float = 0.0 # time left before we may dodge again
@@ -226,6 +253,7 @@ func _physics_process(delta: float) -> void:
 	deflect_chain_timer = maxf(deflect_chain_timer - delta, 0.0)
 	knife_timer = maxf(knife_timer - delta, 0.0)
 	mikiri_timer = maxf(mikiri_timer - delta, 0.0)
+	counter_timer = maxf(counter_timer - delta, 0.0)
 	if late_deflect_timer > 0.0 and Input.is_action_just_pressed("deflect"):
 		_late_deflect()
 
@@ -272,6 +300,12 @@ func _physics_process(delta: float) -> void:
 		sword.modulate = Color.WHITE.lerp(SWORD_DEFLECT_FLASH, strength)
 		sword_glow.visible = true
 		sword_glow.modulate.a = strength
+	elif counter_timer > 0.0:
+		# COUNTER READY: the blade burns ice-blue (and blinks as the window closes).
+		var blink: bool = counter_timer > 0.3 or fmod(counter_timer * 14.0, 1.0) < 0.5
+		sword.modulate = Color(0.9, 2.2, 2.6) if blink else Color.WHITE
+		sword_glow.visible = blink
+		sword_glow.modulate = Color(0.4, 0.9, 1.0, 0.9)
 	else:
 		sword_glow.visible = false
 
@@ -292,6 +326,9 @@ func _process(delta: float) -> void:
 
 ## Shake the screen. strength = pixels, duration = seconds.
 func shake(strength: float, duration: float) -> void:
+	strength *= GameFeel.shake_scale
+	if strength <= 0.01:
+		return
 	# A weaker shake never cuts a stronger one short.
 	var current: float = shake_strength * (shake_time_left / shake_duration) if shake_time_left > 0.0 else 0.0
 	if strength < current:
@@ -304,6 +341,7 @@ func shake(strength: float, duration: float) -> void:
 ## JOLT the camera: it's knocked `amount` pixels along `direction`, then
 ## springs back. (Directional: you feel WHERE the blow came from.)
 func kick(direction: Vector2, amount: float) -> void:
+	amount *= GameFeel.shake_scale
 	camera_kick += direction.normalized() * amount
 
 
@@ -412,6 +450,7 @@ func _start_dodge(input_direction: Vector2) -> void:
 	_set_pass_through_enemies(true)  # slip through enemies (walls still stop us)
 
 	Sfx.play("dodge", -2.0)
+	_counter_spent = false
 	afterimage_timer = 0.0
 	# Placeholder "animation": squash down and turn see-through while invincible.
 	visual.scale.y = 0.75
@@ -502,6 +541,9 @@ func _start_attack() -> void:
 	hitbox.damage = attack_damage
 	hitbox.posture_damage = attack_posture_damage
 	Sfx.play("swing")
+	counter_swing = false
+	if counter_timer > 0.0:
+		_begin_counter_swing()
 
 
 func _state_attack(delta: float) -> void:
@@ -549,6 +591,8 @@ func _state_attack(delta: float) -> void:
 func _on_sword_hit_landed(target: Node, result: String) -> void:
 	if result == "hit":
 		Sfx.play("hit")
+		if counter_swing:
+			_counter_hit(target)
 		GameFeel.hitstop(self, 0.05)  # tiny freeze: makes hits feel solid
 		# The blow lands: a flash and sparks where the blade bit, blood, and
 		# the camera knocked along the swing.
@@ -649,6 +693,7 @@ func _on_deflect_success(attacker_direction: Vector2) -> void:
 	shake(4.0, 0.12)
 	deflect_flash_timer = deflect_flash_time  # sword glows bright red
 	Sfx.play("deflect", 0.0, 0.03, 1.0 + chain * 0.05)
+	_add_to_streak()
 	deflect_spam = 0          # a real deflect is never "mashing"
 	deflect_spam_timer = 0.0
 	_charge_potion()
@@ -715,6 +760,8 @@ func _state_heal(delta: float) -> void:
 
 ## Each successful deflect charges an EMPTY potion. Enough of them: refilled!
 func _charge_potion() -> void:
+	if not can_refill_potion:
+		return
 	if potions > 0:
 		return  # only an EMPTY flask refills (several potions per fight: no endless healing)
 	parry_charge += 1
@@ -848,6 +895,9 @@ func _resolve_hit(attack: Hitbox) -> String:
 		return "dodged"   # just mikiri-countered: still slipping through
 	if state == State.DODGE and is_invincible and attack.unblockable and _try_mikiri(attack):
 		return "dodged"
+	if is_invincible and state == State.DODGE and state_time <= counter_perfect_time and not _counter_spent and attack.attacker != null and attack.attacker.has_method("receive_hit"):
+		_perfect_dodge(attack)
+		return "dodged"
 	if is_invincible:
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "dodged", Color(0.7, 0.9, 1.0), 14)
 		return "dodged"
@@ -887,6 +937,7 @@ func _resolve_hit(attack: Hitbox) -> String:
 ## Hit mid-drink, but the potion was stronger: no damage, a smaller heal,
 ## and the hit still knocks you back and ends the drink.
 func _heal_through_hit(amount: float, knockback_direction: Vector2) -> void:
+	_break_streak()
 	health = minf(health + amount, max_health)
 	health_bar.set_ratio(health / max_health)
 	Sfx.play("hurt")
@@ -901,6 +952,7 @@ func _heal_through_hit(amount: float, knockback_direction: Vector2) -> void:
 
 func _take_damage(amount: float, knockback_direction: Vector2) -> void:
 	health -= amount
+	_break_streak()
 	damaged.emit(amount)
 	Sfx.play("hurt")
 	# You get hit: blood, a red flash at the edges, the camera knocked away.
@@ -1167,3 +1219,110 @@ func receive_blast(amount: float, from: Vector2) -> bool:
 		potion_healed = true   # the drink is spilled
 	_take_damage(amount, away.normalized())
 	return true
+
+
+# ================= PARRY STREAK =================
+# Deflect after deflect without being hit: the streak grows, and every few
+# deflects you get a throwing knife back (two, deep into a streak). Knives
+# are weak, so this rewards great defence without making you a turret.
+func _add_to_streak() -> void:
+	parry_streak += 1
+	best_streak = maxi(best_streak, parry_streak)
+	if parry_streak % streak_step != 0:
+		return
+	var give: int = mini(2 if parry_streak >= streak_big else 1, max_knives - knives)
+	knives += give
+	var sfx: Node = get_node("/root/Sfx")
+	sfx.play("streak", -2.0, 0.0, 1.0 + minf(parry_streak / float(streak_step), 6.0) * 0.08)
+	var text: String = "STREAK x%d" % parry_streak
+	if give > 0:
+		text += "   +%d KNIFE%s" % [give, "S" if give > 1 else ""]
+		sfx.play("glint", -6.0, 0.0, 1.4)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -140), text, Color(0.75, 0.9, 1.0), 20 + mini(parry_streak / streak_step, 4) * 2)
+	streak_rewarded.emit(give)
+
+
+func _break_streak() -> void:
+	if parry_streak >= streak_step:
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -140), "streak broken (%d)" % parry_streak, Color(0.6, 0.6, 0.65), 14)
+	parry_streak = 0
+
+
+# ================= DODGE COUNTER =================
+# Dodge a blow at the very LAST moment: time stutters, the hero flares
+# ice-blue and the COUNTER window opens (the blade burns blue, a ring circles
+# your feet). Swing inside it for a heavy counter strike.
+func _perfect_dodge(attack: Hitbox) -> void:
+	_counter_spent = true
+	counter_timer = counter_window
+	var sfx: Node = get_node("/root/Sfx")
+	sfx.play("counter_ready", 2.0, 0.0)
+	sfx.play("dodge", 0.0, 0.0, 0.7)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -110), "COUNTER!  [Click]", Color(0.5, 0.95, 1.0), 26)
+	GameFeel.shockwave(get_parent(), global_position, Color(0.5, 0.95, 1.0, 0.9), 90.0)
+	GameFeel.hitstop(self, 0.14, 0.15)
+	GameFeel.screen_pulse(self, 0.35)
+	punch_zoom(0.05)
+	for k in 3:
+		_leave_afterimage()
+	if attack.attacker is Node2D:
+		var foe: Node2D = attack.attacker
+		GameFeel.spark(get_parent(), foe.global_position + Vector2(0, -60), Color(0.5, 0.95, 1.0), 30.0)
+	_show_counter_aura()
+	perfect_dodged.emit()
+
+
+func _show_counter_aura() -> void:
+	if _counter_aura == null or not is_instance_valid(_counter_aura):
+		_counter_aura = Node2D.new()
+		_counter_aura.name = "CounterAura"
+		_counter_aura.z_index = -1
+		_counter_aura.material = GameFeel.unshaded()
+		add_child(_counter_aura)
+		_counter_aura.draw.connect(func():
+			if counter_timer <= 0.0:
+				return
+			var left: float = counter_timer / counter_window
+			var t: float = Time.get_ticks_msec() / 1000.0
+			var squash := Vector2(1.0, 0.5)
+			var r: float = 46.0 + 4.0 * sin(t * 14.0)
+			var col := Color(0.5, 0.95, 1.0, 0.35 + 0.5 * left)
+			# A ring circling your feet that shrinks away as the window closes...
+			var pts := PackedVector2Array()
+			for i in 41:
+				pts.append(Vector2.from_angle(i * TAU / 40.0) * r * squash)
+			_counter_aura.draw_polyline(pts, col, 3.0)
+			var arc := PackedVector2Array()
+			for i in 25:
+				arc.append(Vector2.from_angle(-PI * 0.5 + i * TAU * left / 24.0) * (r + 9.0) * squash)
+			_counter_aura.draw_polyline(arc, Color(1, 1, 1, 0.9), 4.0)
+			# ...and three ice-blue sparks spinning around it.
+			for k in 3:
+				var a: float = t * 5.0 + k * TAU / 3.0
+				_counter_aura.draw_circle(Vector2.from_angle(a) * r * squash, 4.0, col))
+	set_process(true)
+	var tw := create_tween()
+	tw.tween_method(func(_v): if is_instance_valid(_counter_aura): _counter_aura.queue_redraw(), 0.0, 1.0, counter_window + 0.05)
+
+
+func _begin_counter_swing() -> void:
+	counter_swing = true
+	counter_timer = 0.0
+	hitbox.damage = attack_damage * counter_damage_mult
+	hitbox.posture_damage = attack_posture_damage * counter_posture_mult
+	get_node("/root/Sfx").play("big_whoosh", -2.0, 0.05, 1.5)
+	if _counter_aura != null and is_instance_valid(_counter_aura):
+		_counter_aura.queue_redraw()
+
+
+func _counter_hit(target: Node) -> void:
+	counter_swing = false
+	get_node("/root/Sfx").play("critical", -2.0, 0.0, 1.3)
+	if target is Node2D:
+		var center: float = target.get("body_center") if target.get("body_center") != null else 40.0
+		var chest: Vector2 = target.global_position + Vector2(0, -center)
+		GameFeel.impact(get_parent(), chest, attack_direction, Color(0.5, 0.95, 1.0), 2.0)
+		GameFeel.floating_text(get_parent(), chest + Vector2(0, -70), "COUNTER STRIKE!", Color(0.5, 0.95, 1.0), 24)
+	GameFeel.hitstop(self, 0.1, 0.05)
+	punch_zoom(0.06)
+	counter_landed.emit()
