@@ -337,3 +337,22 @@ func reckoning_checks() -> void:
 	await frames(60)
 	check("skill check: three strikes on the mark -> passed, perfect", not res.is_empty() and res[0].score == 1.0 and res[0].perfect)
 	check("...the needle bounced the other way each time", dirs.size() == 3 and dirs[0] != dirs[1] and dirs[1] != dirs[2])
+
+	# The clash: strike as each blow lands -> passed; never striking -> failed.
+	for strike in [true, false]:
+		var cl = Qte.new()
+		cl.setup(["clash", "", "T", "t"])
+		var out: Array = []
+		cl.finished.connect(func(r): out.append(r))
+		root.add_child(cl)
+		var t1: int = Time.get_ticks_msec()
+		while out.is_empty() and Time.get_ticks_msec() - t1 < 6000:
+			if strike and cl._phase == "play":
+				for b in cl._cl:
+					if b.state == 0 and absf(b.t - cl._cl_clock) < 0.03:
+						cl.test_strike = true
+			await process_frame
+		if strike:
+			check("clash: every blow met on time -> passed", not out.is_empty() and out[0].score >= Qte.PASS)
+		else:
+			check("clash: no guard at all -> failed", not out.is_empty() and out[0].score < Qte.PASS)

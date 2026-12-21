@@ -9,7 +9,8 @@ extends CanvasLayer
 ##              the mark jumps (Dead by Daylight's skill checks).
 ##   keys     - press the shown keys in order before time runs out
 ##              ("mirror": press the OPPOSITE way of each arrow).
-##   mash     - lock blades: mash to push the struggle bar your way.
+##   clash    - blows fly in from all sides: strike as each meets your guard
+##              (the fight's own deflect timing, in miniature).
 ##   targets  - rings close in on circles: click each as its ring closes (osu!)
 ##              ("decoy": some are masks; never click those).
 ##   rhythm   - notes slide to the line: strike on the beat ("lanes2": two
@@ -29,10 +30,10 @@ const PASS: float = 0.6
 ## Every boss's trials: [kind, variant, title, how to play].
 const SETS := {
 	"warden": [["skill", "", "THE HAMMER FALLS", "Strike as the needle crosses the mark   [Space / Click]"],
-		["mash", "", "HOLD THE ANVIL", "Mash to push him back   [Space / Click]"]],
+		["clash", "", "HOLD THE LINE", "Strike as each blow meets your guard   [Space / Click]"]],
 	"jailer": [["keys", "", "BREAK THE CHAINS", "Press the keys in order   [W A S D]"],
 		["skill", "", "SLIP THE HOOK", "Strike as the needle crosses the mark   [Space / Click]"]],
-	"rhino": [["mash", "", "LOCK HORNS", "Mash to hold your ground   [Space / Click]"],
+	"rhino": [["clash", "", "MEET THE HORNS", "Strike as each blow meets your guard   [Space / Click]"],
 		["skill", "", "THE STAMPEDE", "Strike as the needle crosses the mark   [Space / Click]"]],
 	"archer": [["targets", "", "CUT THE ARROWS", "Click each circle as its ring closes   [Click]"],
 		["keys", "", "READ THE WIND", "Press the keys in order   [W A S D]"]],
@@ -118,13 +119,13 @@ func _process(delta: float) -> void:
 	_shake = maxf(_shake - delta * 5.0, 0.0)
 	match _phase:
 		"in":
-			if _phase_t >= 0.4:
+			if _phase_t >= 0.25:
 				_phase = "play"
 				_phase_t = 0.0
 		"play":
 			call("_tick_" + kind, delta)
 		"out":
-			if _phase_t >= 0.8:
+			if _phase_t >= 0.6:
 				finished.emit({"score": score, "perfect": perfect, "kind": kind})
 				queue_free()
 				return
@@ -196,11 +197,11 @@ func _setup_skill() -> void:
 	_sk_half = deg_to_rad(17.0)
 	_sk_perfect_half = deg_to_rad(5.0)
 	_sk_angle = _rng.randf() * TAU
-	_skill_new_zone()
+	_skill_new_zone(150.0)   # the first mark: time to see it coming
 
 
-func _skill_new_zone() -> void:
-	var ahead: float = deg_to_rad(_rng.randf_range(100.0, 230.0))
+func _skill_new_zone(min_ahead: float = 115.0) -> void:
+	var ahead: float = deg_to_rad(_rng.randf_range(min_ahead, 235.0))
 	_sk_zone = _sk_angle + _sk_dir * ahead
 	_sk_travel = 0.0
 	_sk_reach = ahead + _sk_half
@@ -271,7 +272,7 @@ func _setup_keys() -> void:
 		while i > 0 and d == _ks_seq[i - 1] and _rng.randf() < 0.6:
 			d = _rng.randi_range(0, 3)
 		_ks_seq.append(d)
-	_time_total = (0.55 * n + 0.6) / speed
+	_time_total = (0.5 * n + 0.55) / speed
 	_time_left = _time_total
 
 
@@ -330,46 +331,103 @@ func _arrow(c: Vector2, dir: int, s: float, col: Color) -> void:
 
 
 # =====================================================================
-#                        MASH (the struggle)
+#                        CLASH (deflect the blows, like the real fight)
 # =====================================================================
-var _ms_fill: float = 0.35
-var _ms_pushes: int = 0
+var _cl: Array = []            # {angle, t (arrival), state (0 coming, 1 parried, -1 missed)}
+var _cl_clock: float = 0.0
+const CL_GUARD: float = 48.0     # the guard ring around you
+const CL_FROM: float = 150.0
+const CL_TRAVEL: float = 0.62
+const CL_WINDOW: float = 0.13
+const CL_PERFECT: float = 0.05
 
-func _setup_mash() -> void:
-	_time_total = 3.2
-	_time_left = _time_total
+func _setup_clash() -> void:
+	var t: float = 0.25 + CL_TRAVEL / speed
+	var angle: float = _rng.randf() * TAU
+	for i in 4:
+		_cl.append({"angle": angle, "t": t, "state": 0})
+		# The next blow: from somewhere else (often the far side), on an
+		# uneven beat so it can't be mashed through.
+		angle += _rng.randf_range(PI * 0.45, PI * 1.55)
+		t += _rng.randf_range(0.38, 0.62) / speed
 
 
-func _tick_mash(delta: float) -> void:
-	_time_left -= delta
-	_ms_fill = maxf(_ms_fill - 0.34 * speed * delta, 0.0)
+func _tick_clash(delta: float) -> void:
+	_cl_clock += delta
 	if _strike_pressed():
-		_ms_fill += 0.07
-		_ms_pushes += 1
-		_shake = 0.5
-		_sfx("deflect", -12.0, 0.1, 0.8 + _ms_fill * 0.6)
-	if _ms_fill >= 1.0:
-		_end(1.0, _time_left > 1.3)
-	elif _time_left <= 0.0:
-		_end(0.55 * _ms_fill, false)
+		var best = null
+		for b in _cl:
+			if b.state == 0 and absf(b.t - _cl_clock) < 0.3:
+				if best == null or absf(b.t - _cl_clock) < absf(best.t - _cl_clock):
+					best = b
+		if best != null:
+			var err: float = absf(best.t - _cl_clock)
+			if err <= CL_WINDOW:
+				best.state = 1
+				if err > CL_PERFECT:
+					perfect = false
+				_hit_feedback()
+				_sfx("deflect", -3.0, 0.05, 1.0 + 0.08 * _cl.filter(func(b): return b.state == 1).size())
+			else:
+				best.state = -1   # too early: it gets through
+				perfect = false
+				_hit_feedback(false)
+				_sfx("hurt", -8.0)
+	var open: int = 0
+	var hits: int = 0
+	for b in _cl:
+		if b.state == 0 and _cl_clock > b.t + CL_WINDOW:
+			b.state = -1
+			perfect = false
+			_hit_feedback(false)
+			_sfx("hurt", -8.0)
+		if b.state == 0:
+			open += 1
+		elif b.state == 1:
+			hits += 1
+	if open == 0:
+		_end(float(hits) / _cl.size(), perfect)
 
 
-func _draw_mash() -> void:
-	var w: float = 460.0
-	var bar := Rect2(-w * 0.5, -22, w, 44)
-	var split: float = bar.position.x + w * clampf(_ms_fill, 0.0, 1.0)
-	_ui.draw_rect(bar, Color(0, 0, 0, 0.7))
-	_ui.draw_rect(Rect2(bar.position, Vector2(split - bar.position.x, 44)), Color(accent, 0.85))
-	_ui.draw_rect(Rect2(Vector2(split, -22), Vector2(bar.end.x - split, 44)), Color(RED, 0.75))
-	_ui.draw_rect(bar, Color(1, 1, 1, 0.7), false, 2.0)
-	# Where the two forces meet: sparks fly.
-	var jitter := Vector2(_rng.randf_range(-3, 3), _rng.randf_range(-3, 3)) * (0.4 + _shake)
-	for k in 5:
-		var a: float = _t * 9.0 + k * 1.3
-		_ui.draw_line(Vector2(split, 0) + jitter, Vector2(split, 0) + jitter + Vector2(cos(a), sin(a)) * (14.0 + 8.0 * sin(_t * 20.0 + k)), Color(1, 0.95, 0.7, 0.9), 2.0)
-	_text("YOU", Vector2(bar.position.x + 34, 56), 16, accent)
-	_text("HIM", Vector2(bar.end.x - 34, 56), 16, RED)
-	_text("MASH!", Vector2(0, -60), 30 + int(4.0 * _shake), Color(1, 1, 1))
+func _draw_clash() -> void:
+	var travel: float = CL_TRAVEL / speed
+	# You: a guard ring with a little blade at its heart.
+	_ui.draw_circle(Vector2.ZERO, CL_GUARD, Color(0, 0, 0, 0.6))
+	_ui.draw_arc(Vector2.ZERO, CL_GUARD, 0.0, TAU, 40, Color(1, 1, 1, 0.8), 3.0)
+	_ui.draw_line(Vector2(-14, 14), Vector2(14, -14), Color(0.9, 0.9, 0.95), 4.0)
+	for b in _cl:
+		var dir := Vector2(cos(b.angle), sin(b.angle))
+		var hit_at: Vector2 = dir * CL_GUARD
+		if b.state == 1:
+			var f: float = clampf((_cl_clock - b.t) / 0.3, 0.0, 1.0)
+			for k in 6:
+				var sp: Vector2 = dir.rotated(-1.2 + k * 0.48)
+				_ui.draw_line(hit_at, hit_at + sp * (10.0 + 36.0 * f), Color(1, 0.9, 0.55, 1.0 - f), 3.0)
+			continue
+		if b.state == -1:
+			var f2: float = clampf((_cl_clock - b.t) / 0.3, 0.0, 1.0)
+			if f2 < 1.0:
+				_ui.draw_line(hit_at, -dir * CL_GUARD * 0.5, Color(RED, 1.0 - f2), 6.0)
+			continue
+		var k: float = (b.t - _cl_clock) / travel   # 1 = just thrown, 0 = arriving
+		if k > 1.35:
+			continue
+		if k > 1.0:
+			# The glint before he swings: where the next one comes from.
+			var g: Vector2 = dir * CL_FROM
+			var gs: float = 10.0 * (1.35 - k) / 0.35
+			_ui.draw_line(g - Vector2(gs, 0), g + Vector2(gs, 0), Color(1, 1, 0.9), 2.0)
+			_ui.draw_line(g - Vector2(0, gs), g + Vector2(0, gs), Color(1, 1, 0.9), 2.0)
+			continue
+		var tip: Vector2 = dir * lerpf(CL_GUARD, CL_FROM, maxf(k, 0.0))
+		var close: bool = absf(b.t - _cl_clock) <= CL_WINDOW
+		var col: Color = Color(1, 1, 1) if close else accent
+		_ui.draw_line(tip, tip + dir * 46.0, Color(0, 0, 0, 0.7), 8.0)
+		_ui.draw_line(tip, tip + dir * 46.0, col, 4.0)
+		_ui.draw_line(tip + dir * 46.0 + dir.orthogonal() * 10.0, tip + dir * 46.0 - dir.orthogonal() * 10.0, col, 4.0)
+		# The line it will cross, lighting up as it closes in.
+		_ui.draw_arc(Vector2.ZERO, CL_GUARD, b.angle - 0.35, b.angle + 0.35, 10, Color(col, 0.3 + 0.7 * (1.0 - clampf(k, 0.0, 1.0))), 6.0)
+	_pips(_cl.filter(func(b): return b.state == 1).size(), _cl.size(), Vector2(0, 150))
 
 
 # =====================================================================
@@ -382,10 +440,10 @@ const TG_RADIUS: float = 30.0
 const TG_WINDOW: float = 0.18
 
 func _setup_targets() -> void:
-	var n: int = 7 if variant == "decoy" else 5
+	var n: int = 6 if variant == "decoy" else 4
 	var decoys: Array = []
 	if variant == "decoy":
-		decoys = [_rng.randi_range(1, 3), _rng.randi_range(4, 6)]
+		decoys = [_rng.randi_range(1, 2), _rng.randi_range(3, 5)]
 	var last := Vector2.ZERO
 	for i in n:
 		var p := Vector2.ZERO
@@ -394,7 +452,7 @@ func _setup_targets() -> void:
 			if p.distance_to(last) > 130.0:
 				break
 		last = p
-		_tg.append({"pos": p, "t": (0.3 + TG_APPROACH + i * 0.55) / speed, "state": 0, "decoy": i in decoys})
+		_tg.append({"pos": p, "t": (0.2 + TG_APPROACH + i * _rng.randf_range(0.4, 0.5)) / speed, "state": 0, "decoy": i in decoys})
 
 
 func _tick_targets(delta: float) -> void:
@@ -486,14 +544,14 @@ var _rh_clock: float = 0.0
 var _rh_lanes: int = 1
 const RH_LINE_X: float = -210.0
 const RH_START_X: float = 270.0
-const RH_TRAVEL: float = 1.25
+const RH_TRAVEL: float = 1.0
 const RH_WINDOW: float = 0.16
 
 func _setup_rhythm() -> void:
 	_rh_lanes = 2 if variant == "lanes2" else 1
 	var beat: float = 0.4 / speed
-	var t: float = RH_TRAVEL / speed + 0.3
-	for i in 8:
+	var t: float = RH_TRAVEL / speed + 0.15
+	for i in 6:
 		var lane: int = _rng.randi_range(0, _rh_lanes - 1)
 		_rh.append({"t": t, "lane": lane, "state": 0})
 		# Mostly on the beat, sometimes a quick double, sometimes a pause.
@@ -574,7 +632,7 @@ var _sl_shots: Array = []     # rain: {p, v}; bolts: {x, vertical, t}; rings: {r
 var _sl_spawn: float = 0.0
 
 func _setup_soul() -> void:
-	_time_total = 4.2
+	_time_total = 3.2
 	_time_left = _time_total
 	_sl_heart = BOX.get_center()
 
@@ -600,7 +658,7 @@ func _tick_soul(delta: float) -> void:
 			_sl_shots = _sl_shots.filter(func(s): return s.p.y < BOX.end.y)
 		"bolts":
 			if _sl_spawn <= 0.0:
-				_sl_spawn = 0.55 / speed
+				_sl_spawn = 0.45 / speed
 				var vertical: bool = _rng.randf() < 0.6
 				# Half the time it aims at you.
 				var at: float = (_sl_heart.x if vertical else _sl_heart.y) if _rng.randf() < 0.5 else (_rng.randf_range(BOX.position.x + 20, BOX.end.x - 20) if vertical else _rng.randf_range(BOX.position.y + 20, BOX.end.y - 20))
@@ -616,7 +674,7 @@ func _tick_soul(delta: float) -> void:
 			_sl_shots = _sl_shots.filter(func(s): return s.t < 0.75)
 		"rings":
 			if _sl_spawn <= 0.0:
-				_sl_spawn = 0.85 / speed
+				_sl_spawn = 0.7 / speed
 				_sl_shots.append({"r": 128.0, "gap": _rng.randf() * TAU})
 				_sfx("glint", -12.0, 0.05, 0.6)
 			var c: Vector2 = BOX.get_center()
@@ -677,15 +735,15 @@ func _draw_soul() -> void:
 #                        LANTERNS (keep every flame alive)
 # =====================================================================
 var _ln: Array = []            # {pos, level, rate, gust}
-var _ln_gust_timer: float = 0.6
+var _ln_gust_timer: float = 0.35
 var _ln_lowest: float = 1.0
 
 func _setup_lanterns() -> void:
 	var n: int = 4 if variant == "candles" else 3
 	var gap: float = 140.0
 	for i in n:
-		_ln.append({"pos": Vector2(-gap * (n - 1) * 0.5 + gap * i, 0), "level": _rng.randf_range(0.55, 0.9), "rate": _rng.randf_range(0.2, 0.34) * speed, "gust": 0.0})
-	_time_total = 4.5
+		_ln.append({"pos": Vector2(-gap * (n - 1) * 0.5 + gap * i, 0), "level": _rng.randf_range(0.4, 0.75), "rate": _rng.randf_range(0.26, 0.4) * speed, "gust": 0.0})
+	_time_total = 3.2
 	_time_left = _time_total
 
 
@@ -693,7 +751,7 @@ func _tick_lanterns(delta: float) -> void:
 	_time_left -= delta
 	_ln_gust_timer -= delta
 	if _ln_gust_timer <= 0.0:
-		_ln_gust_timer = _rng.randf_range(0.8, 1.3) / speed
+		_ln_gust_timer = _rng.randf_range(0.6, 1.0) / speed
 		_ln.pick_random().gust = 0.6   # a gust: one flame gutters fast
 	if Input.is_action_just_pressed("attack"):
 		var m: Vector2 = _mouse()
@@ -748,7 +806,7 @@ func _draw_ui() -> void:
 	var size: Vector2 = _ui.size
 	var center: Vector2 = size * 0.5
 	# Time stands still: the world goes dark and red around the edges.
-	var fade: float = clampf(_phase_t / 0.3, 0.0, 1.0) if _phase == "in" else (1.0 - clampf((_phase_t - 0.45) / 0.35, 0.0, 1.0) if _phase == "out" else 1.0)
+	var fade: float = clampf(_phase_t / 0.22, 0.0, 1.0) if _phase == "in" else (1.0 - clampf((_phase_t - 0.3) / 0.3, 0.0, 1.0) if _phase == "out" else 1.0)
 	_ui.draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.0, 0.01, 0.62 * fade))
 	for k in 6:
 		var inset: float = k * 24.0
@@ -756,10 +814,10 @@ func _draw_ui() -> void:
 	# The panel pops in (and out).
 	var s: float = 1.0
 	if _phase == "in":
-		var p: float = clampf(_phase_t / 0.3, 0.0, 1.0)
+		var p: float = clampf(_phase_t / 0.22, 0.0, 1.0)
 		s = 0.7 + 0.3 * (1.0 - pow(1.0 - p, 3.0)) + 0.06 * sin(p * PI)
 	elif _phase == "out":
-		s = 1.0 + 0.08 * clampf(_phase_t / 0.2, 0.0, 1.0) - 0.4 * clampf((_phase_t - 0.45) / 0.35, 0.0, 1.0)
+		s = 1.0 + 0.08 * clampf(_phase_t / 0.2, 0.0, 1.0) - 0.4 * clampf((_phase_t - 0.3) / 0.3, 0.0, 1.0)
 	var shake := Vector2(_rng.randf_range(-8, 8), _rng.randf_range(-5, 5)) * _shake
 	_ui.draw_set_transform(center + shake, 0.0, Vector2(s, s))
 	var a: float = fade
@@ -783,7 +841,7 @@ func _draw_ui() -> void:
 		var good: bool = score >= PASS
 		var st: float = 1.6 - 0.6 * clampf(_phase_t / 0.15, 0.0, 1.0)
 		_ui.draw_set_transform(center, -0.08, Vector2(st, st))
-		_text(_stamp, Vector2(0, 20), 64, Color(GOLD if good else RED, 1.0 - clampf((_phase_t - 0.55) / 0.25, 0.0, 1.0)))
+		_text(_stamp, Vector2(0, 20), 64, Color(GOLD if good else RED, 1.0 - clampf((_phase_t - 0.38) / 0.22, 0.0, 1.0)))
 		_ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

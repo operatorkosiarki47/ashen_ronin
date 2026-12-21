@@ -107,7 +107,7 @@ var player_potions: int = 2   # potions the player starts this fight with (set p
 var windup_scale: float = 1.0
 var mikiris_taken: int = 0   # (stats, tests)
 ## THE RECKONING: at most once every this many seconds.
-var reckoning_cooldown: float = 14.0
+var reckoning_cooldown: float = 16.0
 var _reckon_timer: float = 0.0
 var _combo_deflects: int = 0     # this combo: hits the player deflected
 var _combo_clean: bool = true     # ...and none of it hit or was dodged

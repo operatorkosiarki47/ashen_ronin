@@ -268,7 +268,7 @@ func _on_combo_mastered() -> void:
 	GameFeel.shockwave(self, boss.global_position, Color(1.0, 0.8, 0.4, 0.9), 220.0)
 	GameFeel.floating_text(self, boss.global_position + Vector2(0, -boss.head_height - 60), "RECKONING", Color(1.0, 0.82, 0.4), 36)
 	player.punch_zoom(0.18)
-	await get_tree().create_timer(0.5, true, false, true).timeout
+	await get_tree().create_timer(0.35, true, false, true).timeout
 	while get_tree().paused and not fight_over:   # the pause menu was opened: wait
 		await get_tree().process_frame
 	if fight_over or not is_inside_tree():
@@ -286,6 +286,8 @@ func _on_combo_mastered() -> void:
 	add_child(qte)
 	var result: Dictionary = await qte.finished
 	get_tree().paused = false
+	player.dodge_buffer_timer = 0.0   # presses made in the trial stay in the trial
+	player.attack_buffer_timer = 0.0
 	# 3. The blow (or the shove).
 	if result.score >= QteScript.PASS:
 		await _reckoning_strike(result.score, result.perfect)
@@ -346,7 +348,7 @@ func _reckoning_strike(score: float, perfect: bool) -> void:
 	boss.receive_reckoning(score, perfect)
 	if perfect:
 		GameFeel.floating_text(self, player.global_position + Vector2(0, -120), "PERFECT RECKONING", Color(1.0, 0.9, 0.5), 26)
-	await get_tree().create_timer(0.7, true, false, true).timeout
+	await get_tree().create_timer(0.55, true, false, true).timeout
 	# Time comes back up to speed.
 	for k in 6:
 		Engine.time_scale = lerpf(0.2, 1.0, (k + 1) / 6.0)
