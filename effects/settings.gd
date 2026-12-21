@@ -188,7 +188,7 @@ func use_file(path: String) -> void:
 const ACTIONS: Array = [
 	["move_up", "Move up"], ["move_down", "Move down"], ["move_left", "Move left"], ["move_right", "Move right"],
 	["attack", "Attack"], ["deflect", "Deflect"], ["dodge", "Dodge"], ["throw", "Throw knife"],
-	["heal", "Drink potion"], ["pause", "Pause"],
+	["heal", "Drink potion"], ["skill", "Weapon art"], ["pause", "Pause"],
 ]
 var _default_events: Dictionary = {}   # action -> its events from the project
 var _bound: Dictionary = {}            # action -> the main key you picked (saved)
@@ -245,9 +245,9 @@ func key_short(action: String) -> String:
 
 ## The line of keys under the main menu.
 func controls_hint() -> String:
-	return "%s%s%s%s move  ·  %s dodge  ·  %s attack  ·  %s deflect  ·  %s potion  ·  %s throw knife  ·  %s pause  ·  F11 fullscreen" % [
+	return "%s%s%s%s move  ·  %s dodge  ·  %s attack  ·  %s deflect  ·  %s potion  ·  %s throw knife  ·  %s weapon art  ·  %s pause  ·  F11 fullscreen" % [
 		key_name("move_up"), key_name("move_left"), key_name("move_down"), key_name("move_right"),
-		key_name("dodge"), key_name("attack"), key_name("deflect"), key_name("heal"), key_name("throw"), key_name("pause")]
+		key_name("dodge"), key_name("attack"), key_name("deflect"), key_name("heal"), key_name("throw"), key_name("skill"), key_name("pause")]
 
 
 func _primary(action: String) -> InputEvent:

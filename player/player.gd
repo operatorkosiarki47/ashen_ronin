@@ -259,6 +259,7 @@ func _physics_process(delta: float) -> void:
 	mikiri_timer = maxf(mikiri_timer - delta, 0.0)
 	counter_timer = maxf(counter_timer - delta, 0.0)
 	_tick_weapon(delta)
+	_tick_art(delta)
 	if late_deflect_timer > 0.0 and Input.is_action_just_pressed("deflect"):
 		_late_deflect()
 
@@ -273,6 +274,8 @@ func _physics_process(delta: float) -> void:
 
 	if Input.is_action_just_pressed("throw"):
 		_try_throw_knife()
+	if InputMap.has_action("skill") and Input.is_action_just_pressed("skill"):
+		try_art()
 
 	# Run the rules of whichever state we're in.
 	match state:
@@ -397,6 +400,10 @@ func _change_state(new_state: State) -> void:
 	_cast_done = false
 	_weapon_offset(0.0)
 	is_invincible = false
+	_art_iframes = 0.0
+	if _art_sweep:
+		_art_sweep = false
+		hitbox.set_arc(float(weapon.reach), float(weapon.arc))
 	visual.modulate = Color.WHITE
 	visual.scale.y = 1.0
 	sword.modulate = Color.WHITE
@@ -557,6 +564,8 @@ func _start_attack() -> void:
 	hitbox.damage = attack_damage
 	hitbox.posture_damage = attack_posture_damage
 	_end_charge()
+	if _art_buff > 0.0 and weapon_id == "odachi":
+		hitbox.posture_damage *= 1.4
 	_lunge_speed = 0.0
 	_cast = ""
 	if has_flag("embers") and embers >= 1.0:
@@ -618,6 +627,8 @@ func _state_attack(delta: float) -> void:
 		elif not hitbox.active:
 			hitbox.start()
 		sword_pivot.rotation = lerpf(start_angle, end_angle, p)
+		if _art_sweep:
+			sword_pivot.rotation = start_angle + p * TAU * swing_side
 		if thrust:
 			_weapon_offset(lerpf(-22.0, 0.0, minf(p * 2.5, 1.0)))
 		if _lunge_speed > 0.0:
@@ -1631,18 +1642,18 @@ func _weapon_deflect(attacker: Node) -> void:
 
 ## UNSTOPPABLE: mid-swing (or charging) with the Ōdachi.
 func _armored() -> bool:
-	return has_flag("armor") and state == State.ATTACK and (_charging or state_time < attack_windup + attack_active + _active_extra)
+	return (_art_buff > 0.0 and weapon_id == "odachi") or has_flag("armor") and state == State.ATTACK and (_charging or state_time < attack_windup + attack_active + _active_extra)
 
 
 ## SHADOW STEP (Twin Fangs): a perfect dodge blinks you behind the attacker.
-func _shadow_step(foe: Node2D) -> void:
+func _shadow_step(foe: Node2D) -> bool:
 	var dir: Vector2 = foe.global_position - global_position
 	if dir.length() < 1.0 or dir.length() > 420.0:
-		return
+		return false
 	var spot: Vector2 = foe.global_position + dir.normalized() * 78.0
 	var ray := PhysicsRayQueryParameters2D.create(global_position, spot, 1)   # walls only (layer 1), not his body
 	if not get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
-		return   # a wall behind him: stay put
+		return false   # a wall behind him: stay put
 	for k in 4:
 		_leave_afterimage()
 	global_position = spot
@@ -1651,6 +1662,7 @@ func _shadow_step(foe: Node2D) -> void:
 	mikiri_timer = maxf(mikiri_timer, 0.25)
 	get_node("/root/Sfx").play("vanish", -2.0, 0.0, 1.3)
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -130), "SHADOW STEP", Color(0.75, 0.6, 1.0), 20)
+	return true
 
 
 # ================= CHARMS (player/charms.gd) =================
@@ -1681,3 +1693,105 @@ func has_charm(flag: String) -> bool:
 func _weapon_sound(kind: String) -> String:
 	var own: String = "%s_%s" % [kind, weapon_id]
 	return own if Sfx.sounds.has(own) else kind
+
+
+# ================= WEAPON ARTS (Q, action "skill") =================
+## Every weapon has one special move on a cooldown (weapons.gd "art").
+signal art_used(id: String)
+var art_timer: float = 0.0       # seconds until the art is ready again
+var _art_buff: float = 0.0       # War Cry: seconds left
+var _art_iframes: float = 0.0    # Iaijutsu: untouchable for this long
+var _art_sweep: bool = false     # Moon Sweep: this swing spins all around
+
+
+func art_ready() -> bool:
+	return art_timer <= 0.0
+
+
+func _tick_art(delta: float) -> void:
+	art_timer = maxf(art_timer - delta, 0.0)
+	if _art_buff > 0.0:
+		_art_buff -= delta
+		visual.modulate = Color(1.35, 0.85, 0.75) if fmod(_art_buff, 0.5) < 0.4 else Color.WHITE
+		if _art_buff <= 0.0:
+			visual.modulate = Color.WHITE
+	if _art_iframes > 0.0:
+		_art_iframes -= delta
+		if _art_iframes <= 0.0 and state != State.DODGE:
+			is_invincible = false
+
+
+## Q pressed: use the weapon's art if it's ready and you're free to act.
+func try_art() -> bool:
+	var art: Dictionary = weapon.get("art", {})
+	if art.is_empty() or state == State.DEAD:
+		return false
+	if not art_ready():
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "%s: %ds" % [art.name, ceili(art_timer)], Color(0.7, 0.7, 0.7), 14)
+		return false
+	var free: bool = state == State.MOVE or (state == State.ATTACK and state_time > attack_windup + attack_active)
+	if not free:
+		return false
+	var used: bool = true
+	var sfx: Node = get_node("/root/Sfx")
+	match weapon_id:
+		"katana":   # IAIJUTSU: a dash-cut, untouchable
+			_start_attack()
+			state_time = attack_windup
+			hitbox.damage *= 1.8
+			hitbox.posture_damage *= 1.5
+			_lunge_speed = 1300.0
+			_active_extra = 0.1
+			is_invincible = true
+			_art_iframes = 0.3
+			sfx.play("big_whoosh", 0.0, 0.0, 1.5)
+			GameFeel.glint(get_parent(), global_position + Vector2(0, -aim_height), Color(0.7, 0.95, 1.0))
+		"odachi":   # WAR CRY
+			_art_buff = 5.0
+			sfx.play("critical", 0.0, 0.0, 0.6)
+			sfx.play("big_whoosh", -2.0, 0.0, 0.5)
+			GameFeel.shockwave(get_parent(), global_position, Color(1.0, 0.5, 0.3), 160.0)
+			shake(8.0, 0.3)
+		"daggers":  # SHADOW FANG
+			var foe: Node2D = _nearest_foe(420.0)
+			used = foe != null and _shadow_step(foe)
+			if used:
+				counter_timer = counter_window
+		"yari":     # MOON SWEEP
+			_start_attack()
+			_art_sweep = true
+			hitbox.set_arc(float(weapon.reach) * 0.75, PI)
+			hitbox.damage *= 1.3
+			hitbox.posture_damage *= 1.6
+			sfx.play("big_whoosh", 0.0, 0.0, 1.1)
+		"talisman": # EMBER STORM
+			embers = float(max_embers)
+			var dmg: float = float(weapon.get("bolt_damage", 9.0)) * 1.2
+			for k in 5:
+				var dir: Vector2 = facing.rotated((k - 2) * 0.22)
+				var bolt = EmberBoltScript.new()
+				get_parent().add_child(bolt)
+				bolt.launch(global_position + Vector2(0, -aim_height) + dir * 30.0, dir, 900.0, dmg, float(weapon.get("bolt_posture", 6.0)), self, false)
+			sfx.play("orb", 0.0, 0.0, 0.6)
+			kick(-facing, 6.0)
+		_:
+			used = false
+	if not used:
+		return false
+	art_timer = float(art.get("cooldown", 10.0))
+	action_started.emit("art")
+	art_used.emit(weapon_id)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -150), str(art.name).to_upper(), weapon.get("trail", Color.WHITE), 22)
+	return true
+
+
+func _nearest_foe(within: float) -> Node2D:
+	var best: Node2D = null
+	var best_d: float = within
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if e is Node2D:
+			var d: float = global_position.distance_to(e.global_position)
+			if d < best_d:
+				best_d = d
+				best = e
+	return best

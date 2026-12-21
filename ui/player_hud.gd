@@ -109,6 +109,13 @@ func _build_weapon_panel() -> void:
 		weapon_panel.draw_rect(Rect2(Vector2.ZERO, weapon_panel.size), Color(0, 0, 0, 0.45))
 		var font: Font = weapon_panel.get_theme_font("font")
 		weapon_panel.draw_string(font, Vector2(10, 22), str(player.weapon.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.95, 0.8, 0.5))
+		var art: Dictionary = player.weapon.get("art", {})
+		if not art.is_empty():
+			var ready: bool = player.art_timer <= 0.0
+			var label: String = ("%s  %s" % [weapon_panel.get_node("/root/Settings").key_short("skill"), art.name]) if ready else ("%s  %ds" % [art.name, ceili(player.art_timer)])
+			weapon_panel.draw_string(font, Vector2(100, 22), label, HORIZONTAL_ALIGNMENT_RIGHT, 140, 13, Color(1.0, 0.85, 0.5) if ready else Color(0.55, 0.52, 0.5))
+			var frac: float = 1.0 - player.art_timer / maxf(float(art.get("cooldown", 10.0)), 0.01)
+			weapon_panel.draw_rect(Rect2(100, 28, 140 * frac, 3), Color(1.0, 0.8, 0.4) if ready else Color(0.5, 0.42, 0.32))
 		var y: float = 44.0
 		if player.max_embers > 0:
 			for i in player.max_embers:

@@ -177,6 +177,44 @@ func run() -> void:
 	run_node.reckonings_enabled = false
 	await fresh("katana")
 
+	# ---------- Weapon arts (Q) ----------
+	var art_hp: float
+	await fresh("katana")
+	player.facing = Vector2.UP
+	player.global_position = boss.global_position + Vector2(0, 260)
+	var art_start: Vector2 = player.global_position
+	art_hp = boss.health
+	check("Katana: Q = IAIJUTSU", player.try_art())
+	check("...untouchable as it dashes", player.is_invincible)
+	await frames(30)
+	check("...dashes in (%d px) and cuts hard (-%.0f)" % [int(player.global_position.distance_to(art_start)), art_hp - boss.health], player.global_position.distance_to(art_start) > 80.0 and art_hp - boss.health > player.attack_damage * 1.5)
+	check("...then it needs %ds to come back" % ceili(player.art_timer), not player.try_art() and player.art_timer > 7.0)
+	await fresh("odachi")
+	player.art_timer = 0.0
+	check("Ōdachi: Q = WAR CRY", player.try_art())
+	check("...armored even while walking", player.state == 0 and player._armored())
+	player._art_buff = 0.0
+	await fresh("daggers")
+	player.art_timer = 0.0
+	player.global_position = boss.global_position + Vector2(0, 200)
+	check("Twin Fangs: Q = SHADOW FANG: behind him, with a counter ready", player.try_art() and player.global_position.y < boss.global_position.y and player.counter_timer > 0.0)
+	player.counter_timer = 0.0
+	await fresh("yari")
+	player.art_timer = 0.0
+	player.facing = Vector2.DOWN
+	player.global_position = boss.global_position + Vector2(0, 120)
+	art_hp = boss.health
+	check("Yari: Q = MOON SWEEP", player.try_art())
+	await frames(30)
+	check("...hits even BEHIND you (facing away: -%.0f)" % (art_hp - boss.health), art_hp - boss.health > 0.0)
+	check("...and the spear's reach comes back", is_equal_approx(player.hitbox.get_node("CollisionShape2D").shape.points[1].length(), 185.0) or player.state == 0)
+	await fresh("talisman")
+	player.art_timer = 0.0
+	player.embers = 0.0
+	var bolts_before: int = get_nodes_in_group("ember_bolt").size()
+	check("Talisman: Q = EMBER STORM: embers refilled, five bolts", player.try_art() and player.embers >= 6.0 and get_nodes_in_group("ember_bolt").size() - bolts_before == 5)
+	await frames(40)
+
 	# ---------- The boss reads your weapon ----------
 	await fresh("odachi")
 	var mind = boss.mind

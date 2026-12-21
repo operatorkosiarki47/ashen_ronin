@@ -176,6 +176,16 @@ func _show(id: String) -> void:
 		l.custom_minimum_size = Vector2(660, 0)
 		l.add_theme_font_size_override("font_size", 15)
 		_rules.add_child(l)
+	if w.has("art"):
+		var q := Label.new()
+		var settings: Node = get_node_or_null("/root/Settings")
+		var key: String = settings.key_short("skill") if settings != null and settings.has_method("key_short") else "Q"
+		q.text = "[%s]  %s:  %s  (every %ds)" % [key, w.art.name.to_upper(), w.art.text, int(w.art.cooldown)]
+		q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		q.custom_minimum_size = Vector2(660, 0)
+		q.add_theme_font_size_override("font_size", 15)
+		q.add_theme_color_override("font_color", Color(1.0, 0.82, 0.5))
+		_rules.add_child(q)
 	_art.kind = w.look.kind
 	_art.reach = minf(float(w.reach), 200.0)
 	_art.queue_redraw()

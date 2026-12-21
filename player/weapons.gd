@@ -36,6 +36,7 @@ const WEAPONS := {
 		"reach": 108.0, "arc": 55.0, "style": "swing",
 		"flags": ["reckoning"],
 		"look": {"kind": "katana"},
+		"art": {"name": "Iaijutsu", "cooldown": 9.0, "text": "A lightning draw: you dash through him, untouchable, and cut for 1.8x."},
 		"trail": Color(0.7, 0.95, 1.0),
 	},
 	"odachi": {
@@ -58,6 +59,7 @@ const WEAPONS := {
 		"reach": 150.0, "arc": 68.0, "style": "swing",
 		"flags": ["armor", "charge"], "charge_kind": "overhead", "charge_max": 0.8, "charge_mult": 2.4,
 		"look": {"kind": "odachi"},
+		"art": {"name": "War Cry", "cooldown": 14.0, "text": "A roar that hardens you for 5 s: nothing staggers you, even between swings, and you break his stance 40% faster."},
 		"trail": Color(1.0, 0.72, 0.35),
 	},
 	"daggers": {
@@ -83,6 +85,7 @@ const WEAPONS := {
 		"reach": 84.0, "arc": 62.0, "style": "swing",
 		"flags": ["bleed", "dodges", "blink"], "dodges": 2, "bleed_per_hit": 15.0, "bleed_burst": 0.07,
 		"look": {"kind": "daggers"},
+		"art": {"name": "Shadow Fang", "cooldown": 10.0, "text": "Vanish and step behind him, wherever he faces. Your next cut is a counter strike."},
 		"trail": Color(1.0, 0.3, 0.32),
 	},
 	"yari": {
@@ -105,6 +108,7 @@ const WEAPONS := {
 		"reach": 185.0, "arc": 11.0, "style": "thrust",
 		"flags": ["charge", "guard_push"], "charge_kind": "lunge", "charge_max": 0.6, "charge_mult": 1.9,
 		"look": {"kind": "yari"},
+		"art": {"name": "Moon Sweep", "cooldown": 10.0, "text": "Spin the spear in a full circle: hits all around you, 1.3x damage, heavy stance damage."},
 		"trail": Color(0.8, 1.0, 0.7),
 	},
 	"talisman": {
@@ -128,6 +132,7 @@ const WEAPONS := {
 		"flags": ["embers", "charge", "ward"], "charge_kind": "fireball", "charge_max": 0.55, "charge_mult": 1.0,
 		"embers": 6, "ember_regen": 2.6, "bolt_damage": 9.0, "bolt_posture": 6.0,
 		"look": {"kind": "talisman"},
+		"art": {"name": "Ember Storm", "cooldown": 12.0, "text": "Your embers refill at once, and five bolts fly out in a fan."},
 		"trail": Color(1.0, 0.5, 0.12),
 	},
 }
