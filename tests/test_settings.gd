@@ -5,7 +5,7 @@ extends "res://tests/test_combat.gd"
 ## Run (from the project folder):
 ##   Godot_console.exe --headless --path . -s res://tests/test_settings.gd
 
-const TEST_PATH := "user://test_settings.cfg"
+var TEST_PATH: String = "user://test_settings_%d.cfg" % OS.get_process_id()
 
 
 func bus_db(bus_name: String) -> float:

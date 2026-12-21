@@ -10,7 +10,7 @@ var failures := 0
 
 func _initialize() -> void:
 	GameFeel.hitstop_enabled = false
-	root.get_node("Settings").save_path = "user://test_settings.cfg"  # never touch real settings
+	root.get_node("Settings").save_path = "user://test_settings_%d.cfg" % OS.get_process_id()  # never touch real settings
 	var menu = load(MENU).instantiate()
 	root.add_child(menu)
 	current_scene = menu
@@ -92,6 +92,6 @@ func run() -> void:
 	check("'THE HOOK JAILER' loads his arena", await scene_is("res://levels/jailer_arena.tscn"))
 	check("...boss bar shows his name", current_scene.get_node("BossHUD").name_label.text == "THE HOOK JAILER")
 
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings_%d.cfg" % OS.get_process_id()))
 	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])
 	quit(failures)

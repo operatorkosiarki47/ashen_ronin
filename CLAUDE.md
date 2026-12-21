@@ -1,0 +1,33 @@
+# Parry the Platypus — notes for Claude
+
+2D boss-rush parry game (Sekiro / Nine Sols style). Hero: the Ashen Ronin. Godot 4.8, GDScript, hand-written `.tscn` files. Branch: `feature/player-movement`.
+
+## Working with the user
+- No coding background, and they don't want explanations or teaching. Do the work, then report briefly: what changed and anything they must do.
+- **Run tests only when the user asks.** After changes, a compile check (`--import`) is enough. No screenshots unless they're needed or asked for.
+- Commit when a request is finished. End commit messages with the Co-Authored-By line.
+- `.exe` export needs export templates; the user installs them. Never write into %APPDATA% yourself.
+
+## Commands (Git Bash)
+- Godot console: `/c/Users/HP Omen/Desktop/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win64_console.exe`
+- Compile check (also needed after adding a `class_name`): `"$G" --headless --path . --import`
+- **All tests, in parallel (~2.5 min):** `tests/run_tests.sh` · some tests only: `tests/run_tests.sh fox music` · `-j N` jobs (default 6)
+- One test: `"$G" --headless --path . -s res://tests/test_X.gd`
+- Screenshot: run non-headless with `SHOT_DIR` set, then `root.get_viewport().get_texture().get_image().save_png(...)`. Delete temporary `tests/_*.gd` (and `.uid`) files afterwards.
+- No Python. Use perl or sed. In perl replacements, escape `@` and `$` (`\@export`, `\$Node`).
+
+## Layout
+- `player/player.gd`: the hero. Signals `attack_resolved(result, attack)`, `action_started(what)`, `died`.
+- `enemies/boss_base.gd`: `BossBase` (states, windups, deflect cue, enrage, second phase). Signals `fell`, `risen`, `defeated`. Every boss extends it.
+- `enemies/boss_mind.gd`: the adaptive AI (reads player habits, picks tactics).
+- `levels/<boss>_arena.tscn` + `levels/boss_arena.gd` (fight flow, end screen, music hooks). `levels/arena_decor.gd` is the arena art (floor baked once).
+- `ui/main_menu.gd`: `FIGHTS` = the ladder `[name, place, arena, potions, difficulty]`, easiest to hardest. `effects/progress.gd` stores unlocks.
+- Autoloads: `Settings`, `Sfx` (synthesized sounds, cache `SOUND_VERSION`), `Progress`, `Music` (boss themes from `effects/music_composer.gd`, built in a background thread, cached in `user://music_cache`, bump `MUSIC_VERSION` when a theme changes).
+- `effects/game_feel.gd`: hitstop, shake, floating text, glints, shared unshaded material. `effects/deflect_cue.gd`: the timing ring.
+- `tests/fixtures/`: the training dummy (test equipment only; not in the game, and the export excludes `tests/*`).
+
+## Gotchas
+- Test scripts must not name autoloads or new `class_name`s at compile time. Use `root.get_node("Settings")`, `get_node("/root/Sfx")`, etc. Game scripts that tests preload must do the same (e.g. `main_menu.gd`, `deflect_cue.gd`).
+- `await process_frame` resumes before nodes process that frame. Wait 2–3 frames before checking.
+- Tests use per-process files (`user://test_settings_<pid>.cfg`, `user://test_progress_<pid>.cfg`) so parallel runs don't collide. Never touch the real settings or progress files. Progress and Music detect a test run (main loop has a script) and don't persist or build.
+- Packed arrays are passed by reference in Godot 4 (the synth relies on this).

@@ -12,7 +12,7 @@ var music: Node
 
 func _initialize() -> void:
 	GameFeel.hitstop_enabled = false
-	root.get_node("Settings").save_path = "user://test_settings.cfg"  # never touch real settings
+	root.get_node("Settings").save_path = "user://test_settings_%d.cfg" % OS.get_process_id()  # never touch real settings
 	create_timer(400.0, true, false, true).timeout.connect(func():
 		print("FAIL  test timed out (stuck?)")
 		quit(99))
@@ -145,6 +145,6 @@ func run() -> void:
 	check("...at 0 the music is silent", AudioServer.is_bus_mute(bus))
 	settings.set_music_volume(0.7)
 
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings_%d.cfg" % OS.get_process_id()))
 	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])
 	quit(failures)

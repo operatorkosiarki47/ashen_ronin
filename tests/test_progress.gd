@@ -6,7 +6,7 @@ extends SceneTree
 
 const MainMenu = preload("res://ui/main_menu.gd")
 const Card = preload("res://ui/boss_card.gd")
-const TEST_FILE := "user://test_progress.cfg"
+var TEST_FILE: String = "user://test_progress_%d.cfg" % OS.get_process_id()
 var failures := 0
 var progress: Node
 
