@@ -33,6 +33,18 @@ var bars: int = 16
 var length: int = 0            # samples in the whole loop
 var main := PackedFloat32Array()
 var rise := PackedFloat32Array()
+## STEREO: each stem also has a "side" signal (left minus right). Left =
+## main + side, right = main - side (effects/music.gd). Mono still works: the
+## side cancels out.
+var main_side := PackedFloat32Array()
+var rise_side := PackedFloat32Array()
+## Where each instrument stands on the stage (-1 left .. 1 right), and how
+## WIDE it sounds (a pad, a choir: spread across the whole hall).
+const PAN := {"harp": -0.45, "koto": -0.4, "harpsi": 0.35, "shamisen": 0.4, "celesta": 0.45, "bell": -0.2,
+	"brass": -0.25, "horn": 0.3, "solo": 0.15, "flute": 0.3, "shaku": -0.15, "spic": 0.25, "tremolo": -0.3,
+	"hat": 0.4, "shaker": -0.4, "tom": -0.25, "frame": 0.3, "anvil": 0.2, "chain": -0.3}
+const WIDE := {"strings": 0.55, "choir": 0.6, "ooh": 0.55, "organ": 0.45, "drone": 0.5, "tremolo": 0.4, "thunder": 0.5, "riser": 0.4, "roll": 0.3}
+const HAAS: int = 300   # samples (12 ms): the delayed copy that makes a sound wide
 var rng := RandomNumberGenerator.new()
 ## Shared with Music: set stop["now"] = true to abandon a recording (game closing).
 var stop: Dictionary = {"now": false}
@@ -76,7 +88,7 @@ func _init() -> void:
 func compose(key: String) -> Dictionary:
 	call(THEMES[key][1])
 	_finish()
-	return {"main": main, "rise": rise, "rate": RATE, "length": length, "bpm": bpm}
+	return {"main": main, "rise": rise, "main_side": main_side, "rise_side": rise_side, "rate": RATE, "length": length, "bpm": bpm}
 
 
 # =====================================================================
@@ -92,6 +104,10 @@ func setup(p_bpm: float, p_bar_len: int, p_bars: int, seed_value: int) -> void:
 	main.fill(0.0)
 	rise.resize(length)
 	rise.fill(0.0)
+	main_side.resize(length)
+	main_side.fill(0.0)
+	rise_side.resize(length)
+	rise_side.fill(0.0)
 
 
 ## Seconds in one 16th note.
@@ -214,10 +230,15 @@ func play(layer: String, instr: String, m: int, bar: float, step: float, steps: 
 	if not instr in ["taiko", "boom", "tom", "snare", "roll", "hat", "shaker", "frame", "anvil", "chain", "thunder", "riser"]:
 		start += rng.randi_range(-40, 60)
 	vol *= rng.randf_range(0.92, 1.05)
-	if layer == "main":
-		_mix(main, note, start, vol)
-	else:
-		_mix(rise, note, start, vol)
+	var mid: PackedFloat32Array = main if layer == "main" else rise
+	var side: PackedFloat32Array = main_side if layer == "main" else rise_side
+	_mix(mid, note, start, vol)
+	var pan: float = PAN.get(instr, 0.0)
+	if pan != 0.0:
+		_mix(side, note, start, vol * pan)
+	var wide: float = WIDE.get(instr, 0.0)
+	if wide > 0.0:
+		_mix(side, note, start + HAAS, vol * wide * (1.0 if (m % 2) == 0 else -1.0))
 
 
 func _mix(dst: PackedFloat32Array, src: PackedFloat32Array, start: int, vol: float) -> void:
@@ -232,6 +253,9 @@ func _mix(dst: PackedFloat32Array, src: PackedFloat32Array, start: int, vol: flo
 
 ## Even loudness for every theme, and no sample louder than the speakers allow.
 func _finish() -> void:
+	# THE HALL: a stereo reverb over everything (different echoes left and right).
+	_hall(main, main_side)
+	_hall(rise, rise_side)
 	var sum := 0.0
 	for i in range(0, length, 4):
 		sum += main[i] * main[i]
@@ -240,6 +264,8 @@ func _finish() -> void:
 	for i in length:
 		main[i] = _soft_clip(main[i] * gain)
 		rise[i] = _soft_clip(rise[i] * gain)
+		main_side[i] = clampf(main_side[i] * gain, -0.5, 0.5)
+		rise_side[i] = clampf(rise_side[i] * gain, -0.5, 0.5)
 
 
 static func _soft_clip(x: float) -> float:
@@ -1093,3 +1119,50 @@ func _ronin() -> void:
 	beat("rise", "frame", 0, 24, "xoxoxoxoxoxoxoxo", "d4", 0.25)
 	chords("rise", "choir", 0, harmony.slice(0, 16), 0.16)
 	line("rise", "brass", 0, "d4:8 f4:4 e4:4 | d4:16 | f4:6 g4:2 a4:4 c5:4 | bb4:8 a4:8 | d4:8 f4:4 a4:4 | g4:12 f4:4 | e4:4 f4:4 g4:4 e4:4 | d4:16", 0.26)
+
+
+## A HALL REVERB for a whole stem: three echoing delay lines feed the middle,
+## two others (different lengths) feed the side, so the echo surrounds you.
+## The loop wraps: the delay lines are first filled with the END of the loop,
+## so the echo carries over the loop point.
+func _hall(mid: PackedFloat32Array, side: PackedFloat32Array) -> void:
+	if stop.now or length < RATE:
+		return
+	var wet_mid := PackedFloat32Array()
+	wet_mid.resize(length)
+	wet_mid.fill(0.0)
+	var wet_side := PackedFloat32Array()
+	wet_side.resize(length)
+	wet_side.fill(0.0)
+	_comb(mid, wet_mid, int(0.0437 * RATE), 0.80, 1.0)
+	_comb(mid, wet_mid, int(0.0531 * RATE), 0.78, 1.0)
+	_comb(mid, wet_mid, int(0.0617 * RATE), 0.76, 1.0)
+	_comb(mid, wet_side, int(0.0473 * RATE), 0.79, 1.0)
+	_comb(mid, wet_side, int(0.0571 * RATE), 0.77, -1.0)
+	for i in length:
+		mid[i] += wet_mid[i] * 0.055
+		side[i] += wet_side[i] * 0.07
+
+
+func _comb(src: PackedFloat32Array, dst: PackedFloat32Array, delay: int, feedback: float, sign_k: float) -> void:
+	var line := PackedFloat32Array()
+	line.resize(delay)
+	line.fill(0.0)
+	var pos: int = 0
+	var damp: float = 0.0
+	var warm: int = mini(int(1.5 * RATE), length)   # prime with the loop's end
+	for i in range(length - warm, length):
+		var echoed: float = line[pos]
+		damp += 0.4 * (echoed - damp)
+		line[pos] = src[i] + damp * feedback
+		pos += 1
+		if pos == delay:
+			pos = 0
+	for i in length:
+		var echoed: float = line[pos]
+		damp += 0.4 * (echoed - damp)
+		line[pos] = src[i] + damp * feedback
+		dst[i] += echoed * sign_k
+		pos += 1
+		if pos == delay:
+			pos = 0

@@ -17,7 +17,7 @@ extends Node
 ## After that a theme loads instantly. Change a theme? Bump MUSIC_VERSION.
 
 const ComposerScript = preload("res://effects/music_composer.gd")
-const MUSIC_VERSION: int = 1
+const MUSIC_VERSION: int = 2   # 2: stereo, with a hall reverb
 const CACHE_DIR: String = "user://music_cache"
 const BUS: String = "Music"
 const LEVEL_DB: float = -3.0      # how loud the music sits under the sound effects
@@ -251,7 +251,7 @@ func _make_player(player_name: String) -> AudioStreamPlayer:
 ## Build a theme right now and keep it in memory (tests use this).
 func build_now(key: String) -> Array:
 	var stems: Dictionary = ComposerScript.new().compose(key)
-	var t := [_wav(_to_bytes(stems.main), stems.length), _wav(_to_bytes(stems.rise), stems.length)]
+	var t := [_wav(_to_bytes(stems.main, stems.get("main_side")), stems.length), _wav(_to_bytes(stems.rise, stems.get("rise_side")), stems.length)]
 	_tracks = {key: t}
 	return t
 
@@ -299,7 +299,7 @@ func _worker() -> void:
 		if _stop.now:
 			return
 		_save(key, {"version": MUSIC_VERSION, "rate": ComposerScript.RATE, "length": stems.length,
-			"main": _to_bytes(stems.main), "rise": _to_bytes(stems.rise)})
+			"main": _to_bytes(stems.main, stems.get("main_side")), "rise": _to_bytes(stems.rise, stems.get("rise_side"))})
 		call_deferred("_on_built", key)
 
 
@@ -346,11 +346,15 @@ func _load(key: String):
 	return data if data is Dictionary else null
 
 
-static func _to_bytes(samples: PackedFloat32Array) -> PackedByteArray:
+## Samples -> 16-bit STEREO bytes: left = mid + side, right = mid - side.
+static func _to_bytes(samples: PackedFloat32Array, side = null) -> PackedByteArray:
+	var has_side: bool = side is PackedFloat32Array and (side as PackedFloat32Array).size() == samples.size()
 	var bytes := PackedByteArray()
-	bytes.resize(samples.size() * 2)
+	bytes.resize(samples.size() * 4)
 	for i in samples.size():
-		bytes.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 32767.0))
+		var s: float = side[i] if has_side else 0.0
+		bytes.encode_s16(i * 4, int(clampf(samples[i] + s, -1.0, 1.0) * 32767.0))
+		bytes.encode_s16(i * 4 + 2, int(clampf(samples[i] - s, -1.0, 1.0) * 32767.0))
 	return bytes
 
 
@@ -358,7 +362,7 @@ static func _wav(bytes: PackedByteArray, length: int) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = ComposerScript.RATE
-	wav.stereo = false
+	wav.stereo = true
 	wav.data = bytes
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0
