@@ -143,7 +143,7 @@ func _animate(delta: float) -> void:
 func _decide() -> void:
 	if not _player_alive():
 		return
-	var wait: float = idle_time * (0.6 if enraged else 1.0)
+	var wait: float = _idle_wait()
 	if state_time < wait:
 		return
 	var d: float = global_position.distance_to(player.global_position)

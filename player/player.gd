@@ -15,6 +15,11 @@ enum State { MOVE, DODGE, ATTACK, DEFLECT, HURT, CRITICAL, DEAD, HEAL }
 
 ## Sent when health runs out (not in training mode). The level shows "YOU DIED".
 signal died
+## Sent whenever an attack reaches you: "hit", "deflected" or "dodged".
+## (Bosses listen, to learn how you fight: see enemies/boss_mind.gd.)
+signal attack_resolved(result: String, attack: Hitbox)
+## Sent when you start an action: "attack", "deflect", "dodge" or "potion".
+signal action_started(what: String)
 
 # ---------- Tuning (all of these show up in the Inspector) ----------
 @export_group("Movement")
@@ -355,6 +360,7 @@ func _wants_attack() -> bool:
 
 # ================= DODGE state: quick dash, can't steer =================
 func _start_dodge(input_direction: Vector2) -> void:
+	action_started.emit("dodge")
 	_change_state(State.DODGE)
 	dodge_buffer_timer = 0.0
 
@@ -450,6 +456,7 @@ func _overlapping_enemy_body() -> bool:
 # Stop early (don't click, or deflect/dodge instead) and the combo simply
 # resets, with no cooldown.
 func _start_attack() -> void:
+	action_started.emit("attack")
 	var chaining: bool = state == State.ATTACK
 	_change_state(State.ATTACK)
 	attack_buffer_timer = 0.0
@@ -558,6 +565,7 @@ func pull_toward(point: Vector2, stop_distance: float, duration: float) -> void:
 # seconds are the perfect-timing window. After that comes a recovery where
 # you are exposed: so mashing the button doesn't work, timing does.
 func _start_deflect() -> void:
+	action_started.emit("deflect")
 	# Pressed again right after a deflect that caught nothing? That is mashing:
 	# the window shrinks (0.23 s -> 0.09 -> 0.04 ...). Calm down and it resets.
 	deflect_spam = deflect_spam + 1 if deflect_spam_timer > 0.0 else 0
@@ -642,6 +650,7 @@ func _try_start_heal() -> void:
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "health full", Color(0.7, 0.7, 0.7), 14)
 		return
 	potions -= 1            # used up the moment you start drinking
+	action_started.emit("potion")
 	Sfx.play("potion")
 	potion_healed = false
 	_change_state(State.HEAL)
@@ -791,6 +800,12 @@ func _state_critical(delta: float) -> void:
 # ================= Getting hit =================
 ## Hitboxes call this. We decide what happens and answer with a word.
 func receive_hit(attack: Hitbox) -> String:
+	var result: String = _resolve_hit(attack)
+	attack_resolved.emit(result, attack)
+	return result
+
+
+func _resolve_hit(attack: Hitbox) -> String:
 	if state == State.CRITICAL or state == State.DEAD:
 		return "dodged"  # untouchable during the finishing animation (or already down)
 	if is_invincible:

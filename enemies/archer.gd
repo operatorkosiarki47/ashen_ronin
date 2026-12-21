@@ -187,7 +187,7 @@ func _decide() -> void:
 	if d < leap_trigger_distance and _leap_ready() and (not close or space_roll < make_space_chance):
 		_start_leap()
 		return
-	var wait: float = idle_time * (0.6 if enraged else 1.0)
+	var wait: float = _idle_wait()
 	if quick_next_attack:
 		wait = 0.25
 	if close:
@@ -195,7 +195,7 @@ func _decide() -> void:
 			var pool: Array = melee_combos.duplicate()
 			if enraged:
 				pool.append_array(enraged_melee_combos)
-			_start_combo(pool.pick_random())
+			_start_combo(_choose(pool))
 	elif d <= shoot_range and state_time >= wait:
 		_start_combo(_pick_combo())
 

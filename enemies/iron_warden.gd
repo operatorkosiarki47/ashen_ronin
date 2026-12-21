@@ -142,13 +142,13 @@ func _animate(delta: float) -> void:
 
 
 func _decide() -> void:
-	var wait: float = idle_time * (0.6 if enraged else 1.0)
+	var wait: float = _idle_wait()
 	if state_time >= wait and _player_alive():
 		var d: float = global_position.distance_to(player.global_position)
 		if d <= attack_range:
 			_start_combo(_pick_combo())
 		elif d <= thrust_range:
-			_start_combo(ranged_combos.pick_random())
+			_start_combo(_choose(ranged_combos))
 
 
 # ================= WINDUP: the telegraph =================

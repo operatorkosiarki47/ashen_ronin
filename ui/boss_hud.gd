@@ -12,6 +12,7 @@ extends CanvasLayer
 
 
 var pointer: BossPointer   # the arrow at the screen edge when he's off screen
+var mind_label: Label      # what the boss has learned about you (violet, above its name)
 
 
 func _ready() -> void:
@@ -20,12 +21,27 @@ func _ready() -> void:
 	pointer.name = "Pointer"
 	pointer.boss = boss
 	add_child(pointer)
+	mind_label = Label.new()
+	mind_label.name = "Mind"
+	mind_label.anchor_left = 0.5
+	mind_label.anchor_right = 0.5
+	mind_label.anchor_top = 1.0
+	mind_label.anchor_bottom = 1.0
+	mind_label.offset_left = -300.0
+	mind_label.offset_right = 300.0
+	mind_label.offset_top = -108.0
+	mind_label.offset_bottom = -88.0
+	mind_label.add_theme_font_size_override("font_size", 13)
+	mind_label.add_theme_color_override("font_color", Color(0.72, 0.6, 0.95))
+	$Root.add_child(mind_label)
 
 
 func _process(_delta: float) -> void:
 	health_bar.set_ratio(boss.health / boss.max_health)
 	posture_bar.set_ratio(boss.posture / boss.max_posture)
 	name_label.text = boss.display_name   # (it changes when the boss rises again)
+	var learned: String = boss.mind.summary() if "mind" in boss and boss.mind != null else ""
+	mind_label.text = ("ADAPTED:  " + learned) if learned != "" else ""
 	var risen: bool = "second_phase" in boss and boss.second_phase
 	phase_label.visible = boss.enraged
 	phase_label.text = "SECOND PHASE" if risen else "ENRAGED"

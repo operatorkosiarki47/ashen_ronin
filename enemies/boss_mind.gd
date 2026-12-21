@@ -1,0 +1,267 @@
+class_name BossMind
+extends RefCounted
+## THE BOSS'S MIND: it watches HOW you fight, and changes how it fights back.
+## Every boss has one (BossBase creates it), so every boss adapts.
+##
+## 1. IT WATCHES. The player reports everything (the signals attack_resolved
+##    and action_started in player.gd), and the mind keeps a running score,
+##    0 to 1, for each habit:
+##      deflects   - how many of its blows you deflect
+##      dodges     - how many of its blows you dodge through
+##      greed      - how often you hit it while it's recovering (punishing)
+##      aggression - how much you swing at it
+##      distance   - how far away you like to stay
+##    Scores are a MOVING AVERAGE: every new event pulls the score a bit
+##    (MEMORY) toward 1 or 0. Old habits fade, so if you change your style,
+##    the boss notices and changes too.
+##
+## 2. IT COUNTERS. When a habit is strong enough, a TACTIC switches on
+##    (and switches off again when the habit fades):
+##      READS TIMING   - you deflect a lot  -> it varies its timing (holds some strikes longer)
+##      PUNISHES DODGES - you dodge a lot   -> it strikes the moment your dodge ends
+##      NO TRADING     - you're greedy      -> it counters sooner and rests less
+##      HUNTS          - you keep away      -> it closes in faster and attacks sooner
+##      NO MERCY       - you healed before  -> it rushes you whenever you drink
+##
+## 3. IT REMEMBERS WHAT HURTS YOU. Every combo has a score: combos that hit
+##    you get picked more often, combos you always deflect get picked less.
+##    (Never zero: every combo still shows up sometimes.)
+
+## How much each new event changes a habit score (bigger = adapts faster, forgets faster).
+const MEMORY: float = 0.2
+## It needs to see this many of its blows reach you before it trusts what it saw.
+const SURE: int = 5
+
+## A tactic switches ON above `on` and OFF below `off` (the gap stops it flickering).
+const TACTICS := {
+	"timing": {"on": 0.55, "off": 0.35, "text": "READS YOUR TIMING"},
+	"dodge":  {"on": 0.5,  "off": 0.3,  "text": "PUNISHES YOUR DODGES"},
+	"greed":  {"on": 0.5,  "off": 0.3,  "text": "WON'T TRADE BLOWS"},
+	"hunt":   {"on": 0.6,  "off": 0.4,  "text": "HUNTS YOU DOWN"},
+	"mercy":  {"on": 0.5,  "off": -1.0, "text": "SHOWS NO MERCY"},
+}
+## Tips for the YOU DIED screen: what it adapted to, and how to beat that.
+const TIPS := {
+	"timing": "It learned your deflect timing and now HOLDS some strikes. Wait for the white flash, not the rhythm.",
+	"dodge": "It strikes as your dodge ends. Deflect more, or dodge THROUGH it, toward its back.",
+	"greed": "It counters greedy swings. Strike two or three times, then guard.",
+	"hunt": "It hunts players who keep away. Stand your ground and deflect.",
+	"mercy": "It rushes you when you drink. Heal right after you stagger it, or from far away.",
+}
+
+var boss: Node        # the BossBase this mind belongs to
+var player: Node
+
+# ---- What it has seen (0..1) ----
+var deflects: float = 0.0
+var dodges: float = 0.0
+var greed: float = 0.0
+var aggression: float = 0.0
+var distance: float = 0.0
+var blows_seen: int = 0      # its blows that reached you (hit, deflected or dodged)
+var potions_seen: int = 0
+
+# ---- What it does about it ----
+var tactics: Dictionary = {}           # tactic name -> true while it's on
+var combo_scores: Dictionary = {}      # combo (as text) -> weight, 1.0 = neutral
+var remembers_combo: bool = false      # it found a combo that works on you
+var rush_time: float = 0.0             # > 0: rushing you right now (you're drinking / just dodged)
+
+## Sent when it switches a tactic on (the boss shows the text over its head).
+signal adapted(tactic: String, text: String)
+
+var _attack_times: Array[float] = []   # when you swung (for aggression)
+var _clock: float = 0.0
+var _sample_timer: float = 0.0
+var _last_dodge: float = -99.0
+var _speed_factor: float = 1.0
+
+
+func _init(owner_boss: Node) -> void:
+	boss = owner_boss
+
+
+## Start listening to the player (called once the boss has found them).
+func watch(p: Node) -> void:
+	if player == p or p == null:
+		return
+	player = p
+	if p.has_signal("attack_resolved"):
+		p.attack_resolved.connect(_on_attack_resolved)
+		p.action_started.connect(_on_action)
+
+
+func has(tactic: String) -> bool:
+	return tactics.get(tactic, false)
+
+
+## A habit score moves a step toward `value` (1 = yes, 0 = no).
+static func _learn(score: float, value: float) -> float:
+	return lerpf(score, value, MEMORY)
+
+
+# ============================ WATCHING ============================
+## One of the boss's blows reached the player.
+func _on_attack_resolved(result: String, attack: Hitbox) -> void:
+	if boss == null or boss.health <= 0.0:
+		return
+	blows_seen += 1
+	if attack == null or not attack.unblockable:
+		deflects = _learn(deflects, 1.0 if result == "deflected" else 0.0)
+	dodges = _learn(dodges, 1.0 if result == "dodged" else 0.0)
+	# Which combo was it? Good combos get picked more, bad ones less.
+	var key: String = str(boss.last_combo)
+	if not boss.last_combo.is_empty():
+		var score: float = combo_scores.get(key, 1.0)
+		match result:
+			"hit": score += 0.4
+			"deflected": score -= 0.15
+			"dodged": score -= 0.1
+		combo_scores[key] = clampf(score, 0.35, 3.0)
+		if score >= 1.8 and not remembers_combo:
+			remembers_combo = true
+			adapted.emit("combo", "REMEMBERS WHAT HURTS YOU")
+	_think()
+
+
+## The player started doing something.
+func _on_action(what: String) -> void:
+	match what:
+		"attack":
+			_attack_times.append(_clock)
+		"dodge":
+			_last_dodge = _clock
+		"potion":
+			potions_seen += 1
+			if has("mercy"):
+				rush_time = 1.6   # you're drinking: get them!
+			elif potions_seen >= 1:
+				# The first drink teaches it. From the next one on: no mercy.
+				tactics["mercy"] = true
+				adapted.emit("mercy", TACTICS.mercy.text)
+
+
+## The player's sword hit the boss, while the boss was in `state`.
+func on_boss_hit(was_resting: bool) -> void:
+	greed = _learn(greed, 1.0 if was_resting else 0.3)
+	_think()
+
+
+## Every physics frame (from BossBase).
+func tick(delta: float) -> void:
+	_clock += delta
+	rush_time = maxf(rush_time - delta, 0.0)
+	if player == null or not is_instance_valid(player):
+		return
+	# Just dodged and it knows your dodges? Strike as you come out of it.
+	if has("dodge") and _clock - _last_dodge < 0.1:
+		rush_time = maxf(rush_time, 0.5)
+	_apply_speed()   # (every frame, so a rush starts and ends on time)
+	_sample_timer -= delta
+	if _sample_timer > 0.0:
+		return
+	_sample_timer = 0.5   # look at the big picture twice a second
+	# Distance: 0 = in its face, 1 = far away (400+ px beyond where it likes to fight).
+	var d: float = boss.global_position.distance_to(player.global_position)
+	distance = _learn(distance, clampf((d - boss.preferred_distance) / 400.0, 0.0, 1.0))
+	# Aggression: swings in the last 4 seconds (6 or more = very aggressive).
+	_attack_times = _attack_times.filter(func(t): return _clock - t < 4.0)
+	aggression = _learn(aggression, clampf(_attack_times.size() / 6.0, 0.0, 1.0))
+	_think()
+
+
+# ============================ DECIDING ============================
+## Switch tactics on and off, from the habit scores.
+func _think() -> void:
+	var sure: bool = blows_seen >= SURE
+	_switch("timing", deflects, sure)
+	_switch("dodge", dodges, sure)
+	_switch("greed", maxf(greed, aggression * 0.8), _clock > 6.0)
+	_switch("hunt", distance * (1.0 - aggression), _clock > 8.0)
+	_apply_speed()
+
+
+func _switch(tactic: String, score: float, sure: bool) -> void:
+	var rule: Dictionary = TACTICS[tactic]
+	if not has(tactic) and sure and score >= rule.on:
+		tactics[tactic] = true
+		adapted.emit(tactic, rule.text)
+	elif has(tactic) and score < rule.off:
+		tactics[tactic] = false
+
+
+## HUNT: it walks faster. Changes move_speed by a ratio, so other changes
+## (like the second phase) are kept.
+func _apply_speed() -> void:
+	var want: float = 1.3 if has("hunt") else 1.0
+	if rush_time > 0.0:
+		want = maxf(want, 1.5)
+	if not is_equal_approx(want, _speed_factor):
+		boss.move_speed *= want / _speed_factor
+		_speed_factor = want
+
+
+# ============================ WHAT THE BOSS ASKS ============================
+## How long to wait between combos, times this. (Rushing: almost no wait.)
+func tempo() -> float:
+	if rush_time > 0.0:
+		return 0.05
+	var t: float = 1.0
+	if has("greed"):
+		t *= 0.7
+	if has("hunt"):
+		t *= 0.75
+	return t
+
+
+## READS TIMING: a windup is sometimes held longer, so the rhythm you
+## learned doesn't work. The white flash still comes right before the hit.
+func windup_factor() -> float:
+	if has("timing") and randf() < 0.4:
+		return randf_range(1.3, 1.65)
+	return 1.0
+
+
+## NO TRADING: it breaks free from your combo after fewer hits.
+func break_free_bonus() -> int:
+	return 1 if has("greed") else 0
+
+
+## Pick a combo from `pool`: the ones that hurt you more often, but every
+## combo keeps a chance (and never the same one twice in a row if possible).
+func choose(pool: Array, avoid: Array = []) -> Array:
+	if pool.is_empty():
+		return []
+	var total: float = 0.0
+	var weights: Array[float] = []
+	for c in pool:
+		var w: float = combo_scores.get(str(c), 1.0)
+		if c == avoid and pool.size() > 1:
+			w *= 0.05
+		weights.append(w)
+		total += w
+	var roll: float = randf() * total
+	for i in pool.size():
+		roll -= weights[i]
+		if roll <= 0.0:
+			return pool[i]
+	return pool.back()
+
+
+## Tactics switched on right now, as text (for the boss bar).
+func summary() -> String:
+	var parts: Array[String] = []
+	for tactic in TACTICS:
+		if has(tactic):
+			parts.append(TACTICS[tactic].text)
+	if remembers_combo:
+		parts.append("REMEMBERS WHAT HURTS YOU")
+	return "  ·  ".join(parts)
+
+
+## For the YOU DIED screen: what it adapted to, and how to beat that.
+func death_tip() -> String:
+	for tactic in ["timing", "dodge", "greed", "mercy", "hunt"]:
+		if has(tactic):
+			return TIPS[tactic]
+	return ""

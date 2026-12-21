@@ -134,7 +134,7 @@ func _animate(delta: float) -> void:
 
 
 func _decide() -> void:
-	var wait: float = idle_time * (0.6 if enraged else 1.0)
+	var wait: float = _idle_wait()
 	if state_time >= wait and _player_alive():
 		if global_position.distance_to(player.global_position) <= attack_range:
 			_start_combo(_pick_combo())

@@ -27,7 +27,7 @@ func _ready() -> void:
 		if fight_over:
 			return
 		fight_over = true
-		end_screen.show_result("YOU DIED", Color(0.85, 0.15, 0.15), boss.death_hint, 1.5))
+		end_screen.show_result("YOU DIED", Color(0.85, 0.15, 0.15), _death_text(), 1.5))
 
 
 ## The boss fell: its attacks still on their way (red circles, rings of
@@ -52,3 +52,9 @@ func _victory_text() -> String:
 	if first_time:
 		text += "\nA new foe awaits:  %s" % next[0]
 	return text
+
+
+## YOU DIED: the boss's tip, plus how to beat what it learned about you.
+func _death_text() -> String:
+	var tip: String = boss.mind.death_tip() if "mind" in boss and boss.mind != null else ""
+	return boss.death_hint + ("\n" + tip if tip != "" else "")

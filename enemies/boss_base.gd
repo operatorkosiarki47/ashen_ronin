@@ -143,6 +143,8 @@ var break_frees: int = 0          # how many times it broke free (stats, tests)
 var live_strikes: Array = []      # its red circles still waiting to strike
 var weapon_outlines: Array[Line2D] = []   # pale outlines of its weapon (they flash)
 
+## Its MIND: learns how you fight and adapts (see enemies/boss_mind.gd).
+var mind: BossMind
 var floor_aim: Vector2 = Vector2.DOWN   # toward the player along the FLOOR (feet to feet)
 var strafe_direction: float = 1.0
 var walk_cycle: float = 0.0
@@ -159,6 +161,8 @@ func _ready() -> void:
 	add_child(aura)
 	FlickerLight.light_up_glows(self)
 	weapon_outlines = WeaponLook.make_vivid(aim_pivot)
+	mind = BossMind.new(self)
+	mind.adapted.connect(_on_adapted)
 	_setup()
 
 
@@ -166,6 +170,9 @@ func _physics_process(delta: float) -> void:
 	state_time += delta
 	if player == null:
 		player = get_tree().get_first_node_in_group("player")
+	if player != null and mind.player != player:
+		mind.watch(player)
+	mind.tick(delta)
 	live_strikes = live_strikes.filter(func(s): return is_instance_valid(s))
 	hit_streak_timer -= delta
 	if hit_streak_timer <= 0.0:
@@ -228,12 +235,21 @@ func _pick_combo() -> Array:
 	var pool: Array = combos.duplicate()
 	if enraged:
 		pool.append_array(enraged_combos)
-	var choice: Array = pool.pick_random()
-	for i in 10:  # avoid the same combo twice in a row
-		if choice != last_combo:
-			break
-		choice = pool.pick_random()
-	return choice
+	# The mind picks: combos that hurt you come up more often (and it
+	# avoids repeating the last one).
+	return mind.choose(pool, last_combo)
+
+
+## Pick from any list of combos the same way (for bosses with extra lists,
+## like ranged or melee combos).
+func _choose(pool: Array) -> Array:
+	return mind.choose(pool, last_combo)
+
+
+## How long to wait between combos: shorter when enraged, and the mind may
+## shorten it more (it presses greedy players, rushes you while you drink).
+func _idle_wait() -> float:
+	return idle_time * (0.6 if enraged else 1.0) * mind.tempo()
 
 
 func _start_combo(chosen: Array) -> void:
@@ -250,6 +266,8 @@ func _start_windup() -> void:
 	current_windup = combo[combo_index][1] * (enraged_speedup if enraged else 1.0)
 	if second_phase:
 		current_windup *= second_phase_speedup
+	# READS YOUR TIMING: some strikes are held longer (the cue still flashes right before the hit).
+	current_windup *= mind.windup_factor()
 	_on_windup_start()
 	_face_player()
 
@@ -351,6 +369,7 @@ func receive_hit(attack: Hitbox) -> String:
 		return "dodged"
 	if state != State.BROKEN:
 		_add_posture(attack.posture_damage * hit_posture_factor)
+	mind.on_boss_hit(state == State.IDLE or state == State.RECOVER)
 	_take_damage(attack.damage)
 	_count_hit()
 	return "hit"
@@ -366,7 +385,7 @@ func _count_hit() -> void:
 		return
 	hit_streak += 1
 	hit_streak_timer = break_free_window
-	if hit_streak >= break_free_hits:
+	if hit_streak >= maxi(break_free_hits - mind.break_free_bonus(), 2):
 		_break_free()
 
 
@@ -615,3 +634,15 @@ func _is_invulnerable() -> bool:
 ## True if the current move can't be deflected (its cue flashes red).
 func is_unblockable_move() -> bool:
 	return false
+
+
+# ================= ADAPTING =================
+## The mind switched on a new tactic: tell the player (once per tactic).
+func _on_adapted(_tactic: String, text: String) -> void:
+	if health <= 0.0:
+		return
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 40), "%s %s" % [short_name, text], Color(0.75, 0.6, 1.0), 20)
+	Sfx.play("vanish", -6.0, 0.05, 0.7)
+	# Its eyes flare for a moment: it has seen through you.
+	visual.modulate = Color(1.6, 1.3, 2.2)
+	create_tween().tween_property(visual, "modulate", Color.WHITE, 0.5)
