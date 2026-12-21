@@ -1479,6 +1479,7 @@ func equip(id: String) -> void:
 	weapon = Weapons.get_weapon(weapon_id)
 	for k in _base_stats:
 		set(k, weapon.stats.get(k, _base_stats[k]))
+	_apply_mastery()
 	_apply_charms()
 	max_dodges = int(weapon.get("dodges", 1))
 	dodges_left = max_dodges
@@ -1488,6 +1489,9 @@ func equip(id: String) -> void:
 	if hitbox != null:
 		hitbox.set_arc(float(weapon.reach), float(weapon.arc))
 		hitbox.trail_color = weapon.get("trail", Color(0.7, 0.95, 1.0))
+		if mastery_level >= 3:
+			hitbox.trail_color = hitbox.trail_color.lerp(Color(1.0, 0.85, 0.4), 0.5)
+		_mastery_aura()
 	_build_weapon_art()
 	weapon_changed.emit()
 
@@ -1778,7 +1782,7 @@ func try_art() -> bool:
 			used = false
 	if not used:
 		return false
-	art_timer = float(art.get("cooldown", 10.0))
+	art_timer = float(art.get("cooldown", 10.0)) * art_cooldown_scale
 	action_started.emit("art")
 	art_used.emit(weapon_id)
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -150), str(art.name).to_upper(), weapon.get("trail", Color.WHITE), 22)
@@ -1795,3 +1799,55 @@ func _nearest_foe(within: float) -> Node2D:
 				best_d = d
 				best = e
 	return best
+
+
+# ================= MASTERY (weapons.gd MASTERY) =================
+var mastery_level: int = 0
+var art_cooldown_scale: float = 1.0
+var _aura: CPUParticles2D
+
+
+func _apply_mastery() -> void:
+	var progress: Node = get_node_or_null("/root/Progress")
+	var xp: int = int(progress.mastery.get(weapon_id, 0)) if progress != null and "mastery" in progress else 0
+	mastery_level = Weapons.mastery_level(xp)
+	art_cooldown_scale = 0.85 if mastery_level >= 4 else 1.0
+	if mastery_level >= 1:
+		attack_damage *= 1.04
+		critical_damage *= 1.04
+	if mastery_level >= 2:
+		max_health += 8.0
+	if mastery_level >= 3:
+		attack_posture_damage *= 1.06
+	if mastery_level >= 5:
+		attack_damage *= 1.06
+		critical_damage *= 1.06
+
+
+## MASTERED: little sparks of light rise off the blade.
+func _mastery_aura() -> void:
+	if _aura != null:
+		_aura.queue_free()
+		_aura = null
+	if mastery_level < 5:
+		return
+	_aura = CPUParticles2D.new()
+	_aura.name = "MasteryAura"
+	_aura.amount = 14
+	_aura.lifetime = 0.7
+	_aura.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	_aura.emission_rect_extents = Vector2(30, 3)
+	_aura.position = Vector2(34, 0)
+	_aura.direction = Vector2(0, -1)
+	_aura.spread = 40.0
+	_aura.gravity = Vector2(0, -30)
+	_aura.initial_velocity_min = 10.0
+	_aura.initial_velocity_max = 30.0
+	_aura.scale_amount_min = 1.5
+	_aura.scale_amount_max = 2.5
+	var c: Color = weapon.get("trail", Color(1.0, 0.85, 0.4))
+	var ramp := Gradient.new()
+	ramp.colors = PackedColorArray([Color(c, 0.9), Color(1.0, 0.9, 0.6, 0.0)])
+	_aura.color_ramp = ramp
+	_aura.material = GameFeel.unshaded()
+	sword.add_child(_aura)

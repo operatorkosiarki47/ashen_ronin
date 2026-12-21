@@ -33,6 +33,7 @@ const LIST: Array = [
 	["ash_sorcerer", "Ash Sorcerer", "Win a fight with the Ember Talisman."],
 	["armory", "Master of Arms", "Win a fight with every weapon."],
 	["charmed", "Charmed Life", "Win a fight wearing two charms."],
+	["weapon_master", "Weapon Master", "Reach full mastery (level 5) with any weapon."],
 	["legend", "Ashen Legend", "Unlock every other achievement."],
 ]
 

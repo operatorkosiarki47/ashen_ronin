@@ -40,6 +40,8 @@ var minds: Dictionary = {}        # boss key -> what its mind remembers
 ## The weapon you carry (player/weapons.gd), and the charms you wear.
 var weapon: String = "katana"
 var charms: Array = []
+## Weapon mastery: experience per weapon (player/weapons.gd MASTERY).
+var mastery: Dictionary = {}
 
 
 func _ready() -> void:
@@ -75,6 +77,7 @@ func reset() -> void:
 	minds.clear()
 	weapon = "katana"
 	charms = []
+	mastery = {}
 	save_progress()
 	changed.emit()
 
@@ -90,6 +93,7 @@ func save_progress() -> void:
 	config.set_value("minds", "bosses", minds)
 	config.set_value("loadout", "weapon", weapon)
 	config.set_value("loadout", "charms", charms)
+	config.set_value("loadout", "mastery", mastery)
 	config.set_value("meta", "played", Time.get_unix_time_from_system())
 	config.save(save_path)
 
@@ -102,6 +106,7 @@ func load_progress() -> void:
 	minds.clear()
 	weapon = "katana"
 	charms = []
+	mastery = {}
 	if not persist:
 		return
 	var config := ConfigFile.new()
@@ -120,6 +125,9 @@ func load_progress() -> void:
 	if m is Dictionary:
 		minds = m
 	weapon = str(config.get_value("loadout", "weapon", "katana"))
+	var mastery_saved = config.get_value("loadout", "mastery", {})
+	if mastery_saved is Dictionary:
+		mastery = mastery_saved
 	var c = config.get_value("loadout", "charms", [])
 	if c is Array:
 		charms = c
@@ -305,3 +313,13 @@ func store_mind(boss_key: String, state: Dictionary) -> void:
 		return
 	minds[boss_key] = state
 	save_progress()
+
+
+## A fight with this weapon is over: add mastery experience. Returns
+## [level before, level after] (player/weapons.gd mastery_level).
+func add_mastery(weapon_id: String, xp: int) -> Array:
+	var W = load("res://player/weapons.gd")
+	var before: int = W.mastery_level(int(mastery.get(weapon_id, 0)))
+	mastery[weapon_id] = int(mastery.get(weapon_id, 0)) + xp
+	save_progress()
+	return [before, W.mastery_level(int(mastery[weapon_id]))]

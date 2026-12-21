@@ -212,6 +212,20 @@ const RANK_COLORS := {"S": Color(1.0, 0.82, 0.3), "A": Color(0.95, 0.55, 0.3), "
 
 
 ## The weapon and charms you won with.
+## Mastery experience for this fight, and a level up if one came.
+func _mastery_line(won: bool, rank: String, hard: bool) -> String:
+	var W = player.Weapons
+	var xp: int = W.mastery_for(won, rank, hard)
+	var levels: Array = Progress.add_mastery(str(player.weapon_id), xp)
+	var line: String = "\nMastery +%d  (%s, level %d)" % [xp, player.weapon.get("name", ""), levels[1]]
+	if levels[1] > levels[0]:
+		var perk: Array = W.MASTERY_PERKS[levels[1]]
+		line += "\nMASTERY UP:  %s  -  %s" % [str(perk[0]).to_upper(), perk[1]]
+	if levels[1] >= W.MASTERY_MAX:
+		Progress.unlock("weapon_master")
+	return line
+
+
 func _loadout_line() -> String:
 	var line: String = "Weapon:  %s" % player.weapon.get("name", "Katana")
 	var names: Array = []
@@ -246,6 +260,7 @@ func _show_victory() -> void:
 	var best: Dictionary = Progress.submit_record(scene_file_path, hard, stats.time, rank)
 	text += "\n" + _stats_line()
 	text += "\n" + _loadout_line()
+	text += _mastery_line(true, rank, hard)
 	if best.time and best.rank:
 		text += "\nNEW BEST TIME AND RANK"
 	elif best.time:
@@ -281,7 +296,7 @@ func _show_death() -> void:
 		end_screen.restart_as("Start the rush again", func(): get_tree().change_scene_to_file(run.start_rush()))
 		end_screen.show_result("YOU DIED", Color(0.85, 0.15, 0.15), text, 1.5)
 		return
-	end_screen.show_result("YOU DIED", Color(0.85, 0.15, 0.15), _death_text(), 1.5)
+	end_screen.show_result("YOU DIED", Color(0.85, 0.15, 0.15), _death_text() + _mastery_line(false, "", false), 1.5)
 
 
 ## Boss rush: on to the next boss, potions carried over (plus one).

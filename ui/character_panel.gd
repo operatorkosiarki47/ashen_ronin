@@ -18,6 +18,7 @@ var _list: VBoxContainer
 var _buttons: Dictionary = {}
 var _name: Label
 var _kind: Label
+var _mastery: Label
 var _blurb: Label
 var _bars: Control
 var _rules: VBoxContainer
@@ -92,6 +93,11 @@ func _ready() -> void:
 	_kind = Label.new()
 	_kind.modulate = DIM
 	names.add_child(_kind)
+	_mastery = Label.new()
+	_mastery.name = "Mastery"
+	_mastery.add_theme_font_size_override("font_size", 15)
+	_mastery.add_theme_color_override("font_color", Color(1.0, 0.82, 0.5))
+	names.add_child(_mastery)
 	# The weapon itself, drawn big.
 	var stage := Control.new()
 	stage.custom_minimum_size = Vector2(300, 70)
@@ -166,6 +172,11 @@ func _show(id: String) -> void:
 	var equipped: String = _progress().weapon
 	_name.text = w.name
 	_kind.text = w.kind + ("   ·   EQUIPPED" if id == equipped else "")
+	var W = load("res://player/weapons.gd")
+	var xp: int = int(_progress().mastery.get(id, 0))
+	var lvl: int = W.mastery_level(xp)
+	var next_text: String = "MASTERED" if lvl >= W.MASTERY_MAX else "%d / %d xp  →  next: %s" % [xp, W.MASTERY_XP[lvl + 1], W.MASTERY_PERKS[lvl + 1][1]]
+	_mastery.text = "Mastery %d  ·  %s   (%s)" % [lvl, W.MASTERY_PERKS[lvl][0], next_text]
 	_blurb.text = w.blurb
 	for child in _rules.get_children():
 		child.queue_free()

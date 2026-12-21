@@ -144,3 +144,34 @@ static func get_weapon(id: String) -> Dictionary:
 
 static func has_flag(id: String, flag: String) -> bool:
 	return flag in get_weapon(id).get("flags", [])
+
+
+# ============================ MASTERY ============================
+## Every fight with a weapon teaches you more of it. Experience needed for
+## each level (total), and what each level gives (it adds up).
+const MASTERY_XP: Array = [0, 100, 260, 480, 760, 1100]
+const MASTERY_PERKS: Array = [
+	["Novice", ""],
+	["Familiar", "+4% damage"],
+	["Practised", "+8 health"],
+	["Honed", "+6% stance damage, a golden edge on your trail"],
+	["Expert", "weapon art comes back 15% sooner"],
+	["Mastered", "+6% more damage, and the blade burns with light"],
+]
+const MASTERY_MAX: int = 5
+
+
+static func mastery_level(xp: int) -> int:
+	var level: int = 0
+	for i in MASTERY_XP.size():
+		if xp >= MASTERY_XP[i]:
+			level = i
+	return level
+
+
+## Experience for one fight: a win is worth much more than a death.
+static func mastery_for(won: bool, rank: String, hard: bool) -> int:
+	if not won:
+		return 20
+	var xp: int = 100 + {"S": 60, "A": 40, "B": 20}.get(rank, 0)
+	return xp + (50 if hard else 0)

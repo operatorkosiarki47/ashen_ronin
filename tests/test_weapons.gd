@@ -254,6 +254,23 @@ func run() -> void:
 			t.queue_free()
 	runn.taunts_enabled = false
 
+	# ---------- Mastery ----------
+	var prog: Node = root.get_node("Progress")
+	prog.mastery = {}
+	await fresh("yari")
+	var raw: float = player.attack_damage
+	check("a new weapon: mastery 0", player.mastery_level == 0)
+	var lv: Array = prog.add_mastery("yari", W.mastery_for(true, "S", false))
+	check("a win with an S: +160 xp, level %d" % lv[1], lv == [0, 1])
+	player.equip("yari")
+	check("...FAMILIAR: +4%% damage (%.2f)" % player.attack_damage, is_equal_approx(player.attack_damage, raw * 1.04))
+	prog.mastery["yari"] = 2000
+	player.equip("yari")
+	check("MASTERED: +health, art sooner, and the blade glows", player.mastery_level == 5 and player.max_health == 108.0 and player.art_cooldown_scale < 1.0 and player.sword.get_node_or_null("MasteryAura") != null)
+	prog.mastery = {}
+	player.equip("yari")
+	check("...and the glow goes with the mastery", player.sword.get_node_or_null("MasteryAura") == null or player.sword.get_node("MasteryAura").is_queued_for_deletion())
+
 	# ---------- Charms ----------
 	await fresh("odachi")
 	var base_heal: float = player.potion_heal
