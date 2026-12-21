@@ -751,16 +751,19 @@ func _on_player_resolved(result: String, attack: Hitbox) -> void:
 		return
 	if result == "deflected":
 		_combo_deflects += 1
+		if is_last_hit():
+			_check_combo_mastered()   # the last blow of the combo, parried: NOW
+	elif result == "dodged" and attack.unblockable:
+		pass   # dodging a red attack is the right answer: still clean
 	else:
-		_combo_clean = false
+		_combo_clean = false   # hit, or dodged instead of parried
 
 
-## The combo is over. Second phase, every hit deflected (at least two):
-## the player has earned a Reckoning.
+## Every attack of the combo parried (any deflect counts, perfect or not):
+## the player has earned a Reckoning. Checked on the last parry (and when
+## the combo ends, for combos that end on a feint).
 func _check_combo_mastered() -> void:
-	if not second_phase or health <= 0.0 or _reckon_timer > 0.0 or not _combo_clean:
-		return
-	if _combo_deflects < maxi(2, mini(combo.size(), 3)):
+	if health <= 0.0 or _reckon_timer > 0.0 or not _combo_clean or _combo_deflects < 1:
 		return
 	_reckon_timer = reckoning_cooldown
 	combo_mastered.emit()

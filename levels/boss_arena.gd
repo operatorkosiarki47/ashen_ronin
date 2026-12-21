@@ -298,7 +298,7 @@ func _death_text() -> String:
 
 
 # ============================ THE RECKONING ============================
-## Second phase: the player deflected a whole combo.
+## The player parried every blow of a combo (either phase, any deflect).
 ##   1. SLOW-MOTION: the world nearly stops, the camera leans in, a flash.
 ##   2. TIME STANDS STILL: one of the boss's trials (ui/qte.gd).
 ##   3. Passed: the hero vanishes and reappears behind him in one huge
@@ -312,13 +312,19 @@ func _on_combo_mastered() -> void:
 	var hitstop_was: bool = GameFeel.hitstop_enabled
 	GameFeel.hitstop_enabled = false
 	var sfx: Node = get_node("/root/Sfx")
+	# 0. A beat to get ready: the call, a glint, a breath.
+	sfx.play("glint", 0.0, 0.0, 0.6)
+	GameFeel.floating_text(self, boss.global_position + Vector2(0, -boss.head_height - 60), "RECKONING", Color(1.0, 0.82, 0.4), 36)
+	GameFeel.glint(self, boss.global_position + Vector2(0, -boss.body_center), Color(1.0, 0.85, 0.45))
+	await get_tree().create_timer(0.3, true, false, true).timeout
+	if fight_over or not is_inside_tree() or player.health <= 0.0 or boss.health <= 0.0:
+		_reckoning_done(hitstop_was)
+		return
 	# 1. The world slows to a crawl.
 	Engine.time_scale = 0.12
 	sfx.play("stance_break", 0.0, 0.0, 0.55)
-	sfx.play("glint", 0.0, 0.0, 0.6)
 	GameFeel.screen_pulse(player, 1.0)
 	GameFeel.shockwave(self, boss.global_position, Color(1.0, 0.8, 0.4, 0.9), 220.0)
-	GameFeel.floating_text(self, boss.global_position + Vector2(0, -boss.head_height - 60), "RECKONING", Color(1.0, 0.82, 0.4), 36)
 	player.punch_zoom(0.18)
 	await get_tree().create_timer(0.35, true, false, true).timeout
 	while get_tree().paused and not fight_over:   # the pause menu was opened: wait

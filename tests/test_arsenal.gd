@@ -251,12 +251,20 @@ func reckoning_checks() -> void:
 	var fake := Hitbox.new()
 	boss.add_child(fake)
 	fake.attacker = boss
-	# First phase: deflecting a whole combo does nothing special.
+	# Any phase: the LAST parry of a fully parried combo earns it, at once.
 	boss._start_combo([[0, 0.5], [0, 0.5], [0, 0.5]])
 	for i in 3:
+		boss.combo_index = i
 		boss._on_player_resolved("deflected", fake)
-	boss._change_state(3)   # RECOVER
-	check("first phase: a fully deflected combo is just a combo", fired[0] == 0)
+	check("first phase: every hit parried -> RECKONING on the last parry", fired[0] == 1)
+	boss._reckon_timer = 0.0
+	boss._start_combo([[0, 0.5], [0, 0.5], [0, 0.5]])
+	boss._on_player_resolved("deflected", fake)
+	boss._on_player_resolved("dodged", fake)
+	boss.combo_index = 2
+	boss._on_player_resolved("deflected", fake)
+	check("dodging a blockable hit instead of parrying it earns nothing", fired[0] == 1)
+	fired[0] = 0
 	boss.second_phase = true
 	boss._start_combo([[0, 0.5], [0, 0.5], [0, 0.5]])
 	boss._on_player_resolved("deflected", fake)
