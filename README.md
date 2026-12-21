@@ -31,7 +31,7 @@ Download `ashen_ronin_windows.zip` from the **Releases** page, unzip it and run
 | Heal | R |
 | Pause | Esc |
 
-Keys can be changed in Settings.
+Keys can be changed in Settings > Controls.
 
 ## How to fight
 

@@ -92,7 +92,7 @@ func setup(entry: Array) -> void:
 	kind = entry[0]
 	variant = entry[1]
 	title = entry[2]
-	hint = entry[3]
+	hint = _with_keys(entry[3])
 
 
 func _ready() -> void:
@@ -864,3 +864,12 @@ func _pips(done: int, total: int, at: Vector2) -> void:
 		else:
 			d.append(d[0])
 			_ui.draw_polyline(d, Color(0.6, 0.55, 0.5), 1.5)
+
+
+## The prompts name YOUR keys (Settings > Controls).
+func _with_keys(text: String) -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var settings: Node = tree.root.get_node_or_null("Settings") if tree != null else null
+	if settings == null or not settings.has_method("key_short"):
+		return text
+	return text.replace("[Space / Click]", "[%s / %s]" % [settings.key_short("dodge"), settings.key_short("attack")]).replace("[Click]", "[%s]" % settings.key_short("attack"))

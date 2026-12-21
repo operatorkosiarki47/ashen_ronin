@@ -1258,7 +1258,7 @@ func _perfect_dodge(attack: Hitbox) -> void:
 	var sfx: Node = get_node("/root/Sfx")
 	sfx.play("counter_ready", 2.0, 0.0)
 	sfx.play("dodge", 0.0, 0.0, 0.7)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -110), "COUNTER!  [Click]", Color(0.5, 0.95, 1.0), 26)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -110), "COUNTER!  [%s]" % get_node("/root/Settings").key_short("attack"), Color(0.5, 0.95, 1.0), 26)
 	GameFeel.shockwave(get_parent(), global_position, Color(0.5, 0.95, 1.0, 0.9), 90.0)
 	GameFeel.hitstop(self, 0.14, 0.15)
 	GameFeel.screen_pulse(self, 0.35)

@@ -96,6 +96,13 @@ func _ready() -> void:
 	settings_panel.visible = false
 	quit_button.pressed.connect(func(): get_tree().quit())
 	_add_file_button()
+	var hint_label: Node = get_node_or_null("Controls")
+	var settings: Node = get_node_or_null("/root/Settings")
+	if hint_label != null and settings != null and settings.has_method("controls_hint"):
+		hint_label.text = settings.controls_hint()
+	settings_panel.closed.connect(func():
+		if hint_label != null and settings != null and settings.has_method("controls_hint"):
+			hint_label.text = settings.controls_hint())
 	next_card().grab_focus()
 
 

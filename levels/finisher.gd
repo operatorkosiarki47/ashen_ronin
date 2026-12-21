@@ -280,7 +280,7 @@ var _prompt: Array = []
 func show_finish_him() -> void:
 	var y: float = get_viewport().get_visible_rect().size.y * 0.26
 	var title := _big_text("FINISH HIM", 84, Color(0.92, 0.08, 0.06), y)
-	var hint := _big_text("[Click]  near him", 22, Color(0.9, 0.85, 0.75), y + 70.0, false)
+	var hint := _big_text("[%s]  near him" % get_node("/root/Settings").key_short("attack"), 22, Color(0.9, 0.85, 0.75), y + 70.0, false)
 	_prompt = [title, hint]
 	_sfx("slam", 2.0, 0.0, 0.6)
 	_sfx("gong", -4.0, 0.0, 0.8)

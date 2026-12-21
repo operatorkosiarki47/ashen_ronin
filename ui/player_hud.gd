@@ -21,6 +21,7 @@ const LIQUID_EMPTY := Color(0.3, 0.3, 0.3, 0.6)
 var player: Node
 var pips: Array[ColorRect] = []
 var knife_panel: Control   # the throwing knives left (next to the flask)
+var _throw_key: String = "[Ctrl]"
 
 
 func _process(_delta: float) -> void:
@@ -30,6 +31,10 @@ func _process(_delta: float) -> void:
 			return
 		_build_pips(player.parries_to_refill)
 		_build_knife_panel()
+		var settings: Node = get_node_or_null("/root/Settings")
+		if settings != null and settings.has_method("key_short"):
+			$Root/Key.text = "[%s]" % settings.key_short("heal")
+			_throw_key = "[%s]" % settings.key_short("throw")
 
 	health_bar.set_ratio(player.health / player.max_health)
 	health_text.text = "%d / %d" % [ceili(player.health), int(player.max_health)]
@@ -74,7 +79,7 @@ func _build_knife_panel() -> void:
 			knife_panel.draw_colored_polygon(PackedVector2Array([Vector2(x - 3, 40), Vector2(x, 14), Vector2(x + 3, 40)]), blade)
 			knife_panel.draw_line(Vector2(x - 5, 41), Vector2(x + 5, 41), grip, 2.0)
 			knife_panel.draw_rect(Rect2(x - 1.5, 42, 3, 10), grip)
-		knife_panel.draw_string(font, Vector2(14, 74), "[Ctrl]", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.72, 0.68, 1.0 if player.knives > 0 else 0.35))
+		knife_panel.draw_string(font, Vector2(14, 74), _throw_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.72, 0.68, 1.0 if player.knives > 0 else 0.35))
 		# The PARRY STREAK: deflects in a row, and the pips toward the next knife.
 		if player.parry_streak > 0:
 			var step: int = player.streak_step
