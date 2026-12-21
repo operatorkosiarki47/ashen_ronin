@@ -247,6 +247,21 @@ static func _circle(center: Vector2, r: float, n: int) -> PackedVector2Array:
 ## Effects and warnings must stay bright in the dark arenas.
 static var _unshaded: CanvasItemMaterial = null
 
+## WARM-UP: the first time the graphics card draws with a new shader it has
+## to build it first, and that freezes the game for a moment (a stutter on the
+## first dodge, for example). So while the arena loads, when nobody notices,
+## draw everything special once, nearly invisible, and throw it away.
+static func warm_up(parent: Node2D) -> void:
+	var tri := PackedVector2Array([Vector2(0, 0), Vector2(4, 0), Vector2(0, 4)])
+	for mat in [silhouette_material(), unshaded()]:
+		var dot := Polygon2D.new()
+		dot.polygon = tri
+		dot.material = mat
+		dot.self_modulate = Color(1, 1, 1, 0.02)
+		parent.add_child(dot)
+		parent.get_tree().create_timer(0.3).timeout.connect(dot.queue_free)
+
+
 static func unshaded() -> CanvasItemMaterial:
 	if _unshaded == null:
 		_unshaded = CanvasItemMaterial.new()

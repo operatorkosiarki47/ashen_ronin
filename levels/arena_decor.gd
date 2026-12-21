@@ -30,6 +30,10 @@ extends Node2D
 @export_enum("keep", "ruins", "cathedral", "henge", "quarry", "forest", "oubliette", "yard", "shrine", "crypt", "glacier", "belfry") var theme: String = "keep"
 
 const WALL_THICK: float = 30.0
+## Drawings that never change (the floor) are painted ONCE into a picture this
+## many times sharper than the world, and the picture is shown instead: one
+## draw call instead of hundreds, every frame.
+const BAKE_SCALE: float = 1.75
 
 ## Each theme: arena half-width, top and bottom edge, colors, and obstacles.
 ## Obstacles: [name, kind, position, footprint, height, glow]
@@ -223,8 +227,7 @@ func _ready() -> void:
 	# The floor.
 	var ground := FloorArt.new()
 	ground.decor = self
-	ground.z_index = -10
-	add_child(ground)
+	bake(ground, Rect2(-w - 60, top - 60, w * 2 + 120, bottom - top + 120), -10)
 	# Walls: solid all around. The back one is tall and decorated.
 	_wall("WallTop", Vector2(0, top - WALL_THICK * 0.5), Vector2(w * 2 + WALL_THICK * 2, WALL_THICK))
 	_wall("WallBottom", Vector2(0, bottom + WALL_THICK * 0.5), Vector2(w * 2 + WALL_THICK * 2, WALL_THICK))
@@ -294,6 +297,34 @@ func _process(delta: float) -> void:
 	flash = maxf(flash - delta * 3.0, 0.0)
 	var f: float = flash * (0.6 + 0.4 * sin(flash * 40.0))
 	_modulate.color = cfg.ambient.lerp(Color(0.85, 0.9, 1.0), f * 0.7)
+
+
+## PAINT ONCE: `art` is drawn a single time into a hidden canvas (a
+## SubViewport) covering `area`, and a Sprite2D shows the result. The lights
+## and darkness still fall on the sprite like on anything else.
+## (Without a screen, as in the tests, the art is simply added as it is.)
+func bake(art: Node2D, area: Rect2, z: int) -> void:
+	if DisplayServer.get_name() == "headless":
+		art.z_index = z
+		add_child(art)
+		return
+	var canvas := SubViewport.new()
+	canvas.name = "Baked" + art.get_class()
+	canvas.size = Vector2i((area.size * BAKE_SCALE).ceil())
+	canvas.transparent_bg = true
+	canvas.disable_3d = true
+	canvas.render_target_update_mode = SubViewport.UPDATE_ONCE   # paint once, then never again
+	canvas.add_child(art)
+	add_child(canvas)
+	canvas.canvas_transform = Transform2D(0.0, Vector2(BAKE_SCALE, BAKE_SCALE), 0.0, -area.position * BAKE_SCALE)
+	var picture := Sprite2D.new()
+	picture.name = "FloorPicture"
+	picture.texture = canvas.get_texture()
+	picture.centered = false
+	picture.position = area.position
+	picture.scale = Vector2.ONE / BAKE_SCALE
+	picture.z_index = z
+	add_child(picture)
 
 
 func _wall(wall_name: String, center: Vector2, size: Vector2) -> void:

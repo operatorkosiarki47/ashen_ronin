@@ -164,6 +164,7 @@ var _camera_boss: Node2D = null
 func _ready() -> void:
 	health = max_health
 	potions = max_potions
+	GameFeel.warm_up(self)   # build the effect shaders now, not mid-fight
 	# A pale soul-light around the wanderer: you can always see yourself in the dark.
 	var soul := FlickerLight.make(Color(0.65, 0.85, 0.9), 330.0, 0.85, false)
 	soul.name = "SoulLight"

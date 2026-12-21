@@ -60,8 +60,7 @@ static func make(color: Color, radius: float, energy: float, fire: bool = true) 
 ## Glowing parts stay BRIGHT in the dark: every node named "Eye..." or
 ## "Glow..." under `root` ignores the darkness (unshaded).
 static func light_up_glows(root: Node) -> void:
-	var mat := CanvasItemMaterial.new()
-	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	var mat: CanvasItemMaterial = GameFeel.unshaded()   # one shared material for every glow
 	for node in root.find_children("*", "CanvasItem", true, false):
 		if node.name.begins_with("Eye") or node.name.begins_with("Glow") or node.get_parent().name == "CriticalMark":
 			node.material = mat

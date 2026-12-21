@@ -63,9 +63,7 @@ func _ready() -> void:
 		circle.radius = maxf(ground_radii.x, ground_radii.y) + absf(ground_drop) + 90.0
 		shape_node.shape = circle
 		shape_node.position = Vector2.ZERO
-	var mat := CanvasItemMaterial.new()
-	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED   # bright even in the dark
-	material = mat
+	material = GameFeel.unshaded()   # bright even in the dark (one shared material)
 	z_index = 2
 
 
