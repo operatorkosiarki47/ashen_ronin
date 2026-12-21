@@ -1,0 +1,86 @@
+extends Node
+## THE CURRENT RUN (an autoload: "Run"). Remembers, from one scene to the
+## next, HOW you are fighting:
+##   mode "normal" - a fight picked from the ladder
+##   mode "hard"   - the hard version of a boss you've beaten (see HARD_*)
+##   mode "rush"   - BOSS RUSH: all eleven in a row, one potion supply
+## ...and whether the next arena opens with the boss's intro.
+##
+## Game scripts that tests load reach it by path: get_node("/root/Run").
+
+const MainMenuScript = preload("res://ui/main_menu.gd")
+
+## HARD MODE: faster windups, a tougher boss that hits harder, one potion less.
+const HARD_WINDUP: float = 0.82        # windups take 82% of the time
+const HARD_PAUSES: float = 0.85        # shorter pauses between combos
+const HARD_BOSS_HEALTH: float = 1.25
+const HARD_DAMAGE_TAKEN: float = 1.3
+## BOSS RUSH: you start with this many potions; each boss beaten adds one.
+const RUSH_START_POTIONS: int = 3
+const RUSH_POTION_PER_WIN: int = 1
+
+var mode: String = "normal"
+## The next arena plays its boss intro (set when you PICK a boss, not on a retry).
+var intro_pending: bool = false
+
+# Boss rush
+var rush_index: int = 0        # which boss of the ladder you're on (0 = first)
+var rush_potions: int = 0      # potions carried into the next fight
+var rush_time: float = 0.0     # fight time so far (all bosses beaten)
+var rush_hits: int = 0
+
+## Tests: no intros, hazards or barrels unless a test turns them on.
+var intros_enabled: bool = true
+var hazards_enabled: bool = true
+
+
+func _ready() -> void:
+	if Engine.get_main_loop().get_script() != null:
+		intros_enabled = false
+		hazards_enabled = false
+
+
+func is_hard() -> bool:
+	return mode == "hard"
+
+
+func is_rush() -> bool:
+	return mode == "rush"
+
+
+## A fight picked from the menu (or "Next fight" on the end screen).
+func pick_fight(hard: bool) -> void:
+	mode = "hard" if hard else "normal"
+	intro_pending = true
+
+
+## Start a BOSS RUSH. Returns the first arena.
+func start_rush() -> String:
+	mode = "rush"
+	rush_index = 0
+	rush_potions = RUSH_START_POTIONS
+	rush_time = 0.0
+	rush_hits = 0
+	intro_pending = true
+	return rush_arena()
+
+
+func rush_arena() -> String:
+	return MainMenuScript.FIGHTS[rush_index][2]
+
+
+func rush_is_last() -> bool:
+	return rush_index >= MainMenuScript.boss_count() - 1
+
+
+## A rush boss fell: carry the potions on, and move to the next one.
+## Returns the next arena ("" = that was the last one: the rush is won).
+func rush_won_fight(potions_left: int, fight_time: float, hits: int) -> String:
+	rush_time += fight_time
+	rush_hits += hits
+	if rush_is_last():
+		return ""
+	rush_index += 1
+	rush_potions = potions_left + RUSH_POTION_PER_WIN
+	intro_pending = true
+	return rush_arena()

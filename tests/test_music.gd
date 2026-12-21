@@ -45,7 +45,7 @@ func run() -> void:
 		var key: String = music.key_for_scene(MainMenu.FIGHTS[i][2])
 		all_have = all_have and Composer.THEMES.has(key)
 		titles[music.theme_title(key)] = true
-	check("every boss on the ladder has his own theme (%d)" % Composer.THEMES.size(), all_have and Composer.THEMES.size() == MainMenu.boss_count())
+	check("every boss on the ladder has his own theme, plus the menu (%d)" % Composer.THEMES.size(), all_have and Composer.THEMES.size() == MainMenu.boss_count() + 1 and Composer.THEMES.has("menu"))
 	check("...each with its own title", titles.size() == MainMenu.boss_count())
 
 	var tempos := {}

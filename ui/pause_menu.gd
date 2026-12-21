@@ -30,6 +30,10 @@ func _ready() -> void:
 		box.visible = true
 		settings_button.grab_focus())
 	settings_panel.visible = false
+	# Boss rush: no retrying a fight halfway through the run.
+	var run: Node = get_node_or_null("/root/Run")
+	if run != null and run.is_rush():
+		restart_button.visible = false
 
 
 # _unhandled_input gets key presses that no button/UI used up first.

@@ -283,6 +283,9 @@ func _ready() -> void:
 	elif theme in ["henge", "oubliette", "cathedral", "crypt", "glacier"]:
 		_add_fog(6, 0.08)
 	_add_post_fx()
+	var run: Node = get_node_or_null("/root/Run")
+	if run != null and run.hazards_enabled:
+		_add_dangers()
 	set_process(theme == "henge")
 
 
@@ -913,3 +916,93 @@ class FrontEdgeArt extends Node2D:
 		# The sides: a dark border.
 		draw_rect(Rect2(-w, c.top - c.bottom - 200, WALL_THICK, c.bottom - c.top + 240), stone.darkened(0.6))
 		draw_rect(Rect2(w - WALL_THICK, c.top - c.bottom - 200, WALL_THICK, c.bottom - c.top + 240), stone.darkened(0.6))
+
+
+# ============================ DANGERS: hazards and barrels ============================
+const BarrelScript = preload("res://levels/barrel.gd")
+const HazardScript = preload("res://levels/hazard.gd")
+
+## Each arena's hazard: [kind, style, how many vents]. "fall" = things fall
+## from above; "vent" = fixed spots that erupt.
+const DANGERS := {
+	"keep": ["vent", "lava", 3],
+	"oubliette": ["vent", "steam", 3],
+	"shrine": ["vent", "flame", 3],
+	"crypt": ["vent", "miasma", 3],
+	"yard": ["vent", "miasma", 2],
+	"quarry": ["fall", "rock", 0],
+	"ruins": ["fall", "masonry", 0],
+	"cathedral": ["fall", "glass", 0],
+	"glacier": ["fall", "icicle", 0],
+	"henge": ["fall", "lightning", 0],
+	"forest": ["fall", "branch", 0],
+	"belfry": ["fall", "debris", 0],
+}
+
+## Barrels and vents go on a grid of spots across the floor (shuffled the
+## same way every time for each arena). Spots too close to a pillar, to each
+## other, a wall or where the fighters start are skipped.
+const BARRELS: int = 3       # spots with barrels (the first one gets a pair: chain reaction)
+
+
+func _add_dangers() -> void:
+	var taken: Array = []
+	for child in get_children():
+		if child is Prop:
+			taken.append(child.position)
+	var starts: Array = [Vector2(0, 300), Vector2(0, -160), Vector2(0, -40)]
+	var grid: Array = []
+	for gx in range(-5, 6):
+		for gy in range(-3, 4):
+			grid.append(Vector2(gx * cfg.half_width * 0.14, 15.0 + gy * 105.0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(theme)
+	for i in range(grid.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var swap: Vector2 = grid[i]
+		grid[i] = grid[j]
+		grid[j] = swap
+	var spots: Array = []
+	for at in grid:
+		if at.y < cfg.top + 80.0 or at.y > cfg.bottom - 60.0:
+			continue
+		var ok: bool = true
+		for p in taken + spots:
+			if at.distance_to(p) < 160.0:
+				ok = false
+		for p in starts:
+			if at.distance_to(p) < 190.0:
+				ok = false
+		if ok:
+			spots.append(at)
+	var d: Array = DANGERS.get(theme, ["fall", "rock", 0])
+	var vents: int = d[2] if d[0] == "vent" else 0
+	# Barrels first (from the front of the list), vents from the back.
+	for i in mini(BARRELS, spots.size()):
+		_barrel("Barrel%d" % (i + 1), spots[i])
+		if i == 0:
+			_barrel("Barrel%db" % (i + 1), spots[i] + Vector2(46, 22))
+	for i in vents:
+		var k: int = spots.size() - 1 - i
+		if k < BARRELS:
+			break
+		var vent := HazardScript.new()
+		vent.name = "Vent%d" % (i + 1)
+		vent.kind = "vent"
+		vent.style = d[1]
+		vent.position = spots[k]
+		add_child(vent)
+	if d[0] == "fall":
+		var sky := HazardScript.new()
+		sky.name = "Falling"
+		sky.kind = "fall"
+		sky.style = d[1]
+		sky.area = Rect2(-cfg.half_width + 80.0, cfg.top + 80.0, cfg.half_width * 2.0 - 160.0, cfg.bottom - cfg.top - 140.0)
+		add_child(sky)
+
+
+func _barrel(barrel_name: String, at: Vector2) -> void:
+	var b := BarrelScript.new()
+	b.name = barrel_name
+	b.position = at
+	add_child(b)

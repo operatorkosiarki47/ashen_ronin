@@ -43,7 +43,7 @@ func run() -> void:
 	await frames(3)
 	check("game starts on the main menu", ProjectSettings.get_setting("application/run/main_scene") == MENU)
 	var menu = current_scene
-	check("title: '%s'" % menu.get_node("Center/Box/Title").text, menu.get_node("Center/Box/Title").text == "PARRY THE PLATYPUS")
+	check("title: '%s'" % menu.get_node("Center/Box/Title").text, menu.get_node("Center/Box/Title").text == "ASHEN RONIN")
 	check("first fight button has keyboard focus", menu.warden_button.has_focus())
 	check("%d bosses to choose from (no training dummy)" % menu.fights.get_child_count(), menu.fights.get_child_count() == 11)
 

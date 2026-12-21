@@ -100,6 +100,9 @@ var walk_bob_speed: float = 9.0
 var walk_bob_height: float = 4.0
 var aura_color: Color = Color(1.0, 0.8, 0.65)   # the faint light around it
 var player_potions: int = 2   # potions the player starts this fight with (set per boss)
+## Hard mode: windups take this fraction of their usual time (1 = normal).
+var windup_scale: float = 1.0
+var mikiris_taken: int = 0   # (stats, tests)
 ## The second phase: set by each boss in _init().
 var second_phase_name: String = ""      # e.g. "THE IRON WARDEN, UNCHAINED"
 var second_phase_color: Color = Color(0.5, 0.08, 0.08)
@@ -271,6 +274,7 @@ func _start_windup() -> void:
 		current_windup *= second_phase_speedup
 	# READS YOUR TIMING: some strikes are held longer (the cue still flashes right before the hit).
 	current_windup *= mind.windup_factor()
+	current_windup *= windup_scale
 	_on_windup_start()
 	_face_player()
 
@@ -673,3 +677,32 @@ func _on_adapted(_tactic: String, text: String) -> void:
 	# Its eyes flare for a moment: it has seen through you.
 	visual.modulate = Color(1.6, 1.3, 2.2)
 	create_tween().tween_property(visual, "modulate", Color.WHITE, 0.5)
+
+
+# ================= MIKIRI, BLASTS =================
+## The player dodged INTO our red attack (player.gd, _try_mikiri): the
+## attack is broken off and our posture takes a huge blow. Only works while
+## we're actually attacking. Returns true if it counted.
+func receive_mikiri(posture_fraction: float) -> bool:
+	if state != State.WINDUP and state != State.ATTACK:
+		return false
+	mikiris_taken += 1
+	for hb in hitboxes:
+		hb.stop()
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 30), "COUNTERED!", Color(1.0, 0.5, 0.25), 24)
+	_add_posture(max_posture * posture_fraction)
+	if state != State.BROKEN:
+		_change_state(State.STAGGER)
+		stagger_length = stagger_time + 0.5
+	return true
+
+
+## An explosion or a hazard caught us (levels/barrel.gd, levels/hazard.gd).
+## Returns true if it hurt.
+func receive_blast(damage: float, posture_damage: float) -> bool:
+	if state == State.DEAD or state == State.REBORN or state == State.EXECUTED or _is_invulnerable() or health <= 0.0:
+		return false
+	_take_damage(damage)
+	if health > 0.0 and state != State.REBORN:
+		_add_posture(posture_damage)
+	return true

@@ -20,6 +20,10 @@ signal died
 signal attack_resolved(result: String, attack: Hitbox)
 ## Sent when you start an action: "attack", "deflect", "dodge" or "potion".
 signal action_started(what: String)
+## Sent whenever you lose health (any cause: hits, blasts, hazards).
+signal damaged(amount: float)
+## Sent when you MIKIRI-counter a red attack (dodge INTO it).
+signal mikiri_countered
 
 # ---------- Tuning (all of these show up in the Inspector) ----------
 @export_group("Movement")
@@ -86,6 +90,21 @@ signal action_started(what: String)
 @export var potion_move_speed: float = 0.35   # you can only shuffle while drinking
 @export var parries_to_refill: int = 5        # successful deflects that refill an empty potion
 
+@export_group("Throwing Knives")
+@export var max_knives: int = 5
+@export var knife_cooldown: float = 0.35     # seconds between throws
+@export var knife_speed: float = 1150.0
+@export var knife_damage: float = 6.0       # less than a sword cut...
+@export var knife_posture: float = 12.0     # ...but it chips at their stance from afar
+
+@export_group("Mikiri Counter")
+## Dodge TOWARD a red (unblockable) attack as it lands: you slip through it
+## and stamp on the attacker, shattering its posture.
+@export var mikiri_posture: float = 0.4     # fraction of the attacker's max posture
+@export var mikiri_angle: float = 60.0      # dodge within this many degrees of the attacker
+@export var mikiri_range: float = 320.0
+@export var mikiri_guard: float = 0.35      # untouchable this long after a mikiri
+
 const SWORD_DEFLECT_POSE: float = -1.35  # sword held across the body (radians)
 
 # ---------- Nodes ----------
@@ -120,6 +139,11 @@ var late_deflect_timer: float = 0.0   # >0: a late deflect can still soften the 
 var late_deflect_refund: float = 0.0  # health given back by a late deflect
 var pull_velocity: Vector2 = Vector2.ZERO  # being dragged by a chain (see pull_toward)
 var pull_timer: float = 0.0
+## Hard mode: hits hurt this much more.
+var damage_taken_scale: float = 1.0
+var knives: int = 5
+var knife_timer: float = 0.0
+var mikiri_timer: float = 0.0
 
 var dodge_direction: Vector2 = Vector2.ZERO
 var dodge_cooldown_timer: float = 0.0 # time left before we may dodge again
@@ -169,6 +193,7 @@ var _camera_boss: Node2D = null
 func _ready() -> void:
 	health = max_health
 	potions = max_potions
+	knives = max_knives
 	GameFeel.warm_up(self)   # build the effect shaders now, not mid-fight
 	# The ring at your feet that shows WHEN to deflect.
 	var cue := DeflectCue.new()
@@ -199,6 +224,8 @@ func _physics_process(delta: float) -> void:
 	late_deflect_timer = maxf(late_deflect_timer - delta, 0.0)
 	deflect_spam_timer = maxf(deflect_spam_timer - delta, 0.0)
 	deflect_chain_timer = maxf(deflect_chain_timer - delta, 0.0)
+	knife_timer = maxf(knife_timer - delta, 0.0)
+	mikiri_timer = maxf(mikiri_timer - delta, 0.0)
 	if late_deflect_timer > 0.0 and Input.is_action_just_pressed("deflect"):
 		_late_deflect()
 
@@ -210,6 +237,9 @@ func _physics_process(delta: float) -> void:
 		attack_buffer_timer = attack_buffer_time
 
 	_update_aim()
+
+	if Input.is_action_just_pressed("throw"):
+		_try_throw_knife()
 
 	# Run the rules of whichever state we're in.
 	match state:
@@ -527,7 +557,8 @@ func _on_sword_hit_landed(target: Node, result: String) -> void:
 			var chest: Vector2 = target.global_position + Vector2(0, -center)
 			var contact: Vector2 = chest - attack_direction * 14.0
 			GameFeel.impact(get_parent(), contact, attack_direction, Color(1.0, 0.8, 0.55), 0.9)
-			GameFeel.blood(get_parent(), contact, target.global_position, attack_direction, 1.0)
+			if not target.is_in_group("barrel"):
+				GameFeel.blood(get_parent(), contact, target.global_position, attack_direction, 1.0)
 		kick(attack_direction, 6.0)
 		shake(3.0, 0.1)
 		GameFeel.screen_pulse(self, 0.25)
@@ -813,6 +844,10 @@ func receive_hit(attack: Hitbox) -> String:
 func _resolve_hit(attack: Hitbox) -> String:
 	if state == State.CRITICAL or state == State.DEAD:
 		return "dodged"  # untouchable during the finishing animation (or already down)
+	if mikiri_timer > 0.0:
+		return "dodged"   # just mikiri-countered: still slipping through
+	if state == State.DODGE and is_invincible and attack.unblockable and _try_mikiri(attack):
+		return "dodged"
 	if is_invincible:
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "dodged", Color(0.7, 0.9, 1.0), 14)
 		return "dodged"
@@ -826,7 +861,7 @@ func _resolve_hit(attack: Hitbox) -> String:
 		_on_deflect_success(to_attacker)
 		return "deflected"
 
-	var damage: float = attack.damage
+	var damage: float = attack.damage * damage_taken_scale
 
 	# Hit while DRINKING, before the potion kicked in? The potion and the hit
 	# cancel out: heal - damage. Positive = you still heal that much.
@@ -866,6 +901,7 @@ func _heal_through_hit(amount: float, knockback_direction: Vector2) -> void:
 
 func _take_damage(amount: float, knockback_direction: Vector2) -> void:
 	health -= amount
+	damaged.emit(amount)
 	Sfx.play("hurt")
 	# You get hit: blood, a red flash at the edges, the camera knocked away.
 	var chest: Vector2 = global_position + Vector2(0, -aim_height)
@@ -1038,3 +1074,96 @@ func _update_arm() -> void:
 	# Hurt flashes and dodge fading apply to the arm too.
 	for n in [arm, outline, hand_node, aim_pivot.get_node("Bracelet")]:
 		n.modulate = visual.modulate
+
+
+# ================= THROWING KNIVES (Ctrl) =================
+# A knife flies straight at the cursor. It does less damage than the sword,
+# but it chips at a boss's posture from afar, and it sets off barrels.
+# Knives that miss (or get knocked aside) land on the floor: walk over one
+# to pick it back up.
+const KnifeScript = preload("res://player/knife.gd")
+
+func _try_throw_knife() -> void:
+	if state != State.MOVE and not (state == State.ATTACK and not hitbox.active and state_time > attack_windup):
+		return
+	if knife_timer > 0.0:
+		return
+	if knives <= 0:
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "no knives", Color(0.7, 0.7, 0.7), 14)
+		return
+	if state == State.ATTACK:
+		_change_state(State.MOVE)
+	knives -= 1
+	knife_timer = knife_cooldown
+	action_started.emit("knife")
+	var knife := KnifeScript.new()
+	get_parent().add_child(knife)
+	knife.launch(global_position + Vector2(0, -aim_height) + facing * 26.0, facing, knife_speed, knife_damage, knife_posture, self)
+	Sfx.play("swing", -3.0, 0.08, 1.6)
+	# A flick of the wrist: the sword jerks the other way for an instant.
+	sword_pivot.rotation = -0.6
+	kick(-facing, 2.0)
+
+
+## A knife on the floor was walked over.
+func pick_up_knife() -> bool:
+	if knives >= max_knives or state == State.DEAD:
+		return false
+	knives += 1
+	Sfx.play("glint", -10.0, 0.05, 1.3)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "+1 knife", Color(0.8, 0.85, 0.95), 13)
+	return true
+
+
+# ================= MIKIRI COUNTER =================
+# A RED attack can't be deflected... but dodge straight INTO it, right as
+# it lands, and you slip through it and stamp the attacker down: a huge
+# hit to its posture, and its attack is broken off.
+func _try_mikiri(attack: Hitbox) -> bool:
+	var foe: Node = attack.attacker
+	if foe == null or not is_instance_valid(foe) or not foe.has_method("receive_mikiri"):
+		return false
+	var to_foe: Vector2 = foe.global_position - global_position
+	if to_foe.length() > mikiri_range or to_foe.length() < 1.0:
+		return false
+	if rad_to_deg(absf(dodge_direction.angle_to(to_foe))) > mikiri_angle:
+		return false
+	if not foe.receive_mikiri(mikiri_posture):
+		return false
+	mikiri_timer = mikiri_guard
+	attack.stop()
+	_change_state(State.MOVE)
+	velocity = Vector2.ZERO
+	sword_pivot.rotation = 1.9
+	var dir: Vector2 = to_foe.normalized()
+	var spot: Vector2 = global_position + Vector2(0, -aim_height) + dir * 40.0
+	Sfx.play("critical", 0.0, 0.0, 1.15)
+	Sfx.play("deflect", -2.0, 0.0, 0.7)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -110), "MIKIRI COUNTER!", Color(1.0, 0.45, 0.25), 28)
+	GameFeel.impact(get_parent(), spot, dir, Color(1.0, 0.5, 0.25), 1.8)
+	GameFeel.shockwave(get_parent(), global_position, Color(1.0, 0.5, 0.25, 0.9), 120.0)
+	GameFeel.hitstop(self, 0.18, 0.05)
+	GameFeel.screen_pulse(self, 0.8)
+	kick(dir, 12.0)
+	punch_zoom(0.08)
+	shake(7.0, 0.3)
+	eye_flare = 1.0
+	_charge_potion()
+	mikiri_countered.emit()
+	return true
+
+
+# ================= BLASTS AND HAZARDS =================
+## Something that isn't a weapon hurts you: an exploding barrel, a lava
+## vent, a falling rock. Dodging through it (i-frames) still saves you;
+## deflecting doesn't. Returns true if it hurt.
+func receive_blast(amount: float, from: Vector2) -> bool:
+	if state == State.CRITICAL or state == State.DEAD or is_invincible or mikiri_timer > 0.0:
+		return false
+	var away: Vector2 = global_position - from
+	if away.length() < 1.0:
+		away = Vector2.DOWN
+	if state == State.HEAL:
+		potion_healed = true   # the drink is spilled
+	_take_damage(amount, away.normalized())
+	return true

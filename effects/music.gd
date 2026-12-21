@@ -34,6 +34,8 @@ var _fading_out: bool = false
 var _filter_on: bool = false
 var _main_target: float = SILENT_DB
 var _rise_target: float = SILENT_DB
+## The boss intro pauses the game but wants the music loud and clear.
+var clear_while_paused: bool = false
 ## Tests run without background building (and never touch the real cache).
 var background: bool = true
 
@@ -176,11 +178,11 @@ func _fade(player: AudioStreamPlayer, db: float, seconds: float) -> void:
 
 func _process(_delta: float) -> void:
 	# Paused: quieter and muffled, like hearing the fight through a wall.
-	var want_filter: bool = hushed or get_tree().paused
+	var want_filter: bool = hushed or (get_tree().paused and not clear_while_paused)
 	if want_filter != _filter_on:
 		_set_filter(want_filter)
 	var duck: AudioEffectAmplify = AudioServer.get_bus_effect(_bus_index(), 2)
-	duck.volume_db = -8.0 if get_tree().paused and not hushed else 0.0
+	duck.volume_db = -8.0 if get_tree().paused and not hushed and not clear_while_paused else 0.0
 
 
 # ======================= THE MUSIC BUS =======================

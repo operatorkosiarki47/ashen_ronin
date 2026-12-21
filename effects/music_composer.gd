@@ -45,6 +45,7 @@ var _notes: Dictionary = {}    # "instrument:note:length" -> the finished note
 
 ## Every theme: key (the arena's name) -> [title, the function that writes it].
 const THEMES: Dictionary = {
+	"menu": ["Ash on the Wind", "_menu"],
 	"warden": ["Forge of the Iron Warden", "_warden"],
 	"jailer": ["Chains of the Oubliette", "_jailer"],
 	"rhino": ["Stampede in the Quarry", "_rhino"],
@@ -1039,3 +1040,25 @@ func _toller() -> void:
 	ostinato("rise", "spic", 0, roots, "xxoxxoxxoxxoxxfo", 0.3)
 	line("rise", "choir", 0, "c4:8 eb4:4 g4:4 | ab4:12 g4:4 | f4:8 ab4:4 c5:4 | b3:8 d4:4 g4:4 | c5:6 bb4:2 g4:4 eb4:4 | ab4:8 c5:4 eb5:4 | db5:8 ab4:4 f4:4 | d5:8 b4:8", 0.3, 12)
 	line("rise", "brass", 8, "c5:8 eb5:8 | d5:8 f5:8 | g5:12 eb5:4 | c5:16 | ab5:8 f5:4 c5:4 | ab5:8 f5:8 | g5:16 | g5:8 b4:8", 0.25, -12)
+
+
+## THE MAIN MENU - "Ash on the Wind"
+## Quiet before the climb: D minor at a slow 70 bpm. A low drone, a koto
+## picking a slow broken chord, a lone shakuhachi, a soft choir far away,
+## a temple bell now and then. (The second layer is never used in the menu.)
+func _menu() -> void:
+	setup(70, 16, 16, 12)
+	var harmony := ["d3+a3+f4", "d3+a3+f4", "bb2+f3+d4", "c3+g3+e4", "d3+a3+f4", "g2+d3+bb3", "a2+e3+c#4", "a2+e3+c#4",
+		"bb2+f3+d4", "f2+c3+a3", "g2+d3+bb3", "d3+a3+f4", "bb2+f3+d4", "c3+g3+e4", "a2+e3+c#4", "d3+a3+f4"]
+	line("main", "drone", 0, "d2:64 d2:64 d2:64 d2:64", 0.3)
+	chords("main", "ooh", 0, harmony, 0.12)
+	arp("main", "koto", 0, harmony, [0, -1, 1, -1, 2, -1, 1, -1, 0, -1, 2, -1, 3, -1, 2, -1], 0.3)
+	beat("main", "boom", 0, 1, "X", "d1", 0.45)
+	beat("main", "boom", 8, 9, "X", "d1", 0.45)
+	for b in [3, 7, 11, 15]:
+		beat("main", "bell", b, b + 1, "........X.......", "d4", 0.16)
+	line("main", "shaku", 2, "a4:8 f4:4 e4:4 | d4:16 | -:16 | e4:6 f4:2 g4:4 a4:4 | c#5:12 a4:4 | -:16", 0.4)
+	line("main", "shaku", 10, "d5:8 c5:4 a4:4 | f4:12 g4:4 | a4:6 g4:2 f4:4 e4:4 | c#4:8 e4:4 a4:4 | d4:16 | -:16", 0.4)
+	beat("main", "frame", 8, 16, "x.......x...x...", "d3", 0.18)
+	# The unused second layer: soft strings, so it is never empty.
+	chords("rise", "strings", 0, harmony, 0.1)

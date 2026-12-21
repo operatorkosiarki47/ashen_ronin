@@ -13,7 +13,7 @@ const SFX_BUS: String = "SFX"
 const MUSIC_BUS: String = "Music"
 
 ## Where the settings are saved. "user://" is a folder Godot gives every game
-## (on Windows: %APPDATA%\Godot\app_userdata\parry the platypus).
+## (on Windows: %APPDATA%\Godot\app_userdata\Ashen Ronin).
 var save_path: String = "user://settings.cfg"
 
 var master_volume: float = 0.8   # 0.0 = silent, 1.0 = full
@@ -33,6 +33,8 @@ func _ready() -> void:
 			var index: int = AudioServer.bus_count - 1
 			AudioServer.set_bus_name(index, bus_name)
 			AudioServer.set_bus_send(index, "Master")
+	if Engine.get_main_loop().get_script() == null:
+		_bring_old_saves()
 	load_settings()
 	apply()
 
@@ -101,3 +103,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 		else:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
+## The game used to be called "Parry the Platypus", and Godot keeps each
+## game's files in a folder named after it. Renamed, the game would forget
+## your settings and the bosses you beat, so the old files are copied over
+## (once, only if the new folder doesn't have them yet).
+func _bring_old_saves() -> void:
+	var old_dir: String = OS.get_data_dir().path_join("Godot/app_userdata/parry the platypus")
+	if not DirAccess.dir_exists_absolute(old_dir):
+		return
+	for file in ["settings.cfg", "progress.cfg"]:
+		var old_file: String = old_dir.path_join(file)
+		if FileAccess.file_exists(old_file) and not FileAccess.file_exists("user://" + file):
+			DirAccess.copy_absolute(old_file, ProjectSettings.globalize_path("user://" + file))

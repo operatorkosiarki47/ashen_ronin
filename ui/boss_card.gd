@@ -26,6 +26,7 @@ var description: String = ""
 var difficulty: int = 1           # 1..5 diamonds
 var state: State = State.OPEN
 var locked_hint: String = ""      # e.g. "Defeat THE IRON WARDEN"
+var reveal: bool = false            # locked, but show the name anyway (hard mode)
 
 var _shake: float = 0.0           # wobble when you press a locked card
 var _time: float = 0.0
@@ -117,7 +118,7 @@ func _draw() -> void:
 		State.LOCKED:
 			name_color = DIM
 			desc_color = Color(0.32, 0.3, 0.3)
-			shown_name = "? ? ?"
+			shown_name = fight_name if reveal else "? ? ?"
 			shown_desc = locked_hint
 	if hot and state != State.LOCKED:
 		name_color = name_color.lightened(0.25)

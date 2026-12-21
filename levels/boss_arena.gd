@@ -2,21 +2,35 @@ extends Node2D
 ## A boss arena (used by every boss level). Finds the boss in the "boss"
 ## group and connects the fight's ending to the end screen:
 ## the boss falls -> VICTORY, the player falls -> YOU DIED.
+##
+## Also: the fight's STATS (time, deflects, hits taken, potions) and RANK,
+## HARD MODE and BOSS RUSH (effects/run.gd), the boss's INTRO when you've
+## just picked him, and the crosshair.
 
 const MainMenuScript = preload("res://ui/main_menu.gd")
+const BossIntroScript = preload("res://ui/boss_intro.gd")
+const CrosshairScript = preload("res://ui/crosshair.gd")
 
 @onready var player: Node = $Player
 @onready var end_screen: CanvasLayer = $EndScreen
 var boss: Node
 var fight_over: bool = false   # the FIRST ending counts (no YOU DIED after a VICTORY)
+var run: Node                  # the Run autoload (mode: normal / hard / rush)
+var intro: Node = null         # the boss intro, while it plays
+
+## This fight's numbers (shown on the victory screen).
+var stats: Dictionary = {"time": 0.0, "deflects": 0, "hits": 0, "potions": 0, "knives": 0, "mikiri": 0}
 
 
 func _ready() -> void:
 	boss = get_tree().get_first_node_in_group("boss")
+	run = get_node_or_null("/root/Run")
 	# Potions for THIS fight (harder fights give a few more).
 	if "player_potions" in boss:
 		player.max_potions = boss.player_potions
 		player.potions = boss.player_potions
+	if run != null:
+		_apply_mode()
 	# THE MUSIC: his own theme. It sinks when he falls and swells with an
 	# extra layer when he rises for the second phase (effects/music.gd).
 	var music: Node = get_node_or_null("/root/Music")
@@ -24,6 +38,7 @@ func _ready() -> void:
 		music.play_theme(music.key_for_scene(scene_file_path))
 		boss.fell.connect(music.hush)
 		boss.risen.connect(music.rise_up)
+	_watch_player()
 	boss.defeated.connect(func():
 		if fight_over:
 			return
@@ -31,14 +46,62 @@ func _ready() -> void:
 		if music != null:
 			music.fade_out(3.0)
 		_clear_attacks()
-		end_screen.show_result("VICTORY", Color(1.0, 0.85, 0.3), _victory_text(), 2.0))
+		_show_victory())
 	player.died.connect(func():
 		if fight_over:
 			return
 		fight_over = true
 		if music != null:
 			music.fade_out(1.5)
-		end_screen.show_result("YOU DIED", Color(0.85, 0.15, 0.15), _death_text(), 1.5))
+		_show_death())
+	var crosshair = CrosshairScript.new()
+	crosshair.name = "Crosshair"
+	crosshair.player = player
+	add_child(crosshair)
+	# You just PICKED this boss (not a retry): he introduces himself.
+	if run != null and run.intro_pending:
+		run.intro_pending = false
+		if run.intros_enabled:
+			intro = BossIntroScript.new()
+			intro.name = "BossIntro"
+			intro.boss = boss
+			intro.place = _fight()[1] if not _fight().is_empty() else ""
+			intro.short = run.is_rush()
+			add_child(intro)
+
+
+## Hard mode and boss rush change the numbers before the fight starts.
+func _apply_mode() -> void:
+	if run.is_hard():
+		boss.max_health *= run.HARD_BOSS_HEALTH
+		boss.health = boss.max_health
+		boss.windup_scale = run.HARD_WINDUP
+		boss.idle_time *= run.HARD_PAUSES
+		player.damage_taken_scale = run.HARD_DAMAGE_TAKEN
+		player.max_potions = maxi(player.max_potions - 1, 1)
+		player.potions = player.max_potions
+	elif run.is_rush():
+		player.max_potions = maxi(run.rush_potions, player.max_potions)
+		player.potions = run.rush_potions
+
+
+## Count what happens in the fight.
+func _watch_player() -> void:
+	player.attack_resolved.connect(func(result: String, _attack):
+		if result == "deflected":
+			stats.deflects += 1)
+	player.damaged.connect(func(_amount: float): stats.hits += 1)
+	player.action_started.connect(func(what: String):
+		if what == "potion":
+			stats.potions += 1
+		elif what == "knife":
+			stats.knives += 1)
+	player.mikiri_countered.connect(func(): stats.mikiri += 1)
+
+
+func _physics_process(delta: float) -> void:
+	if not fight_over and (intro == null or not is_instance_valid(intro)):
+		stats.time += delta / maxf(Engine.time_scale, 0.01)   # (hitstop slow-motion doesn't count)
 
 
 ## Leaving the fight (menu, retry, next boss): the music fades quickly.
@@ -54,22 +117,116 @@ func _clear_attacks() -> void:
 	for group in ["ground_strike", "shock_ring", "arrow", "orb", "fox_shade"]:
 		for attack in get_tree().get_nodes_in_group(group):
 			attack.queue_free()
+	for hazard in get_tree().get_nodes_in_group("hazard"):
+		hazard.set_process(false)
+		hazard.visible = false
 
 
-## Victory: remember it (Progress), and if that opened the next boss on the
-## ladder, say so and offer to fight him right away.
-func _victory_text() -> String:
+## This arena's line on the ladder: [name, place, arena, potions, difficulty].
+func _fight() -> Array:
+	for f in MainMenuScript.FIGHTS:
+		if f[2] == scene_file_path:
+			return f
+	return []
+
+
+# ============================ THE RANK ============================
+## Par time: a fight this long (or shorter) loses nothing for time.
+func par_time() -> float:
+	var f: Array = _fight()
+	return 75.0 + 20.0 * (f[4] if not f.is_empty() else 3)
+
+
+## 100 points to start: hits taken and potions drunk cost points, deflects
+## and mikiri counters earn some back, and every 2 s over par costs one.
+static func rank_for(s: Dictionary, par: float) -> String:
+	var score: float = 100.0 - s.hits * 9.0 - s.potions * 5.0 + minf(s.deflects, 30) * 0.6 + s.mikiri * 3.0 - maxf(s.time - par, 0.0) * 0.5
+	if score >= 90.0:
+		return "S"
+	if score >= 75.0:
+		return "A"
+	if score >= 55.0:
+		return "B"
+	if score >= 35.0:
+		return "C"
+	return "D"
+
+
+const RANK_COLORS := {"S": Color(1.0, 0.82, 0.3), "A": Color(0.95, 0.55, 0.3), "B": Color(0.75, 0.75, 0.8), "C": Color(0.6, 0.6, 0.62), "D": Color(0.5, 0.45, 0.45)}
+
+
+func _stats_line() -> String:
+	var line: String = "Time %s   ·   Deflects %d   ·   Hits taken %d   ·   Potions %d" % [Progress.format_time(stats.time), stats.deflects, stats.hits, stats.potions]
+	if stats.mikiri > 0:
+		line += "   ·   Mikiri %d" % stats.mikiri
+	return line
+
+
+# ============================ ENDINGS ============================
+func _show_victory() -> void:
+	if run != null and run.is_rush():
+		_rush_victory()
+		return
+	var hard: bool = run != null and run.is_hard()
+	var rank: String = rank_for(stats, par_time())
 	var text: String = "%s has fallen." % boss.display_name.capitalize()
 	var first_time: bool = Progress.mark_defeated(scene_file_path)
+	var best: Dictionary = Progress.submit_record(scene_file_path, hard, stats.time, rank)
+	text += "\n" + _stats_line()
+	if best.time and best.rank:
+		text += "\nNEW BEST TIME AND RANK"
+	elif best.time:
+		text += "\nNEW BEST TIME"
+	elif best.rank:
+		text += "\nNEW BEST RANK"
+	if hard and best.first:
+		text += "\nHard mode conquered."
+	elif not hard and first_time:
+		text += "\nHard mode unlocked for this foe."
 	var next: Array = MainMenuScript.next_fight_after(scene_file_path)
 	if next.is_empty():
-		if MainMenuScript.slain_count() == MainMenuScript.boss_count():
-			text += "\nAll eleven have fallen. The path is yours."
-		return text
-	end_screen.offer_next(next[2], next[0])
-	if first_time:
-		text += "\nA new foe awaits:  %s" % next[0]
-	return text
+		if MainMenuScript.slain_count() == MainMenuScript.boss_count() and first_time:
+			text += "\nAll eleven have fallen. The path is yours.\nBOSS RUSH is open."
+	elif not hard:
+		end_screen.offer_next(next[2], next[0])
+		if first_time:
+			text += "\nA new foe awaits:  %s" % next[0]
+	end_screen.show_rank(rank, RANK_COLORS[rank])
+	end_screen.show_result("VICTORY" if not hard else "VICTORY  (HARD)", Color(1.0, 0.85, 0.3), text, 2.0)
+
+
+func _show_death() -> void:
+	if run != null and run.is_rush():
+		var beaten: int = run.rush_index
+		var best: bool = Progress.submit_rush(beaten, run.rush_time + stats.time)
+		var text: String = "The rush ends at %s.\nBosses beaten: %d / %d   ·   Time %s" % [boss.display_name.capitalize(), beaten, MainMenuScript.boss_count(), Progress.format_time(run.rush_time + stats.time)]
+		if best and beaten > 0:
+			text += "\nNEW BEST RUSH"
+		end_screen.restart_as("Start the rush again", func(): get_tree().change_scene_to_file(run.start_rush()))
+		end_screen.show_result("YOU DIED", Color(0.85, 0.15, 0.15), text, 1.5)
+		return
+	end_screen.show_result("YOU DIED", Color(0.85, 0.15, 0.15), _death_text(), 1.5)
+
+
+## Boss rush: on to the next boss, potions carried over (plus one).
+func _rush_victory() -> void:
+	var name_now: String = boss.display_name.capitalize()
+	var index: int = run.rush_index
+	var next_arena: String = run.rush_won_fight(player.potions, stats.time, stats.hits)
+	var text: String = "%s has fallen.   (%d / %d)\n%s" % [name_now, index + 1, MainMenuScript.boss_count(), _stats_line()]
+	if next_arena == "":
+		var best: bool = Progress.submit_rush(MainMenuScript.boss_count(), run.rush_time)
+		text = "All eleven, one after another.\nTotal time %s   ·   Hits taken %d" % [Progress.format_time(run.rush_time), run.rush_hits]
+		if best:
+			text += "\nNEW BEST RUSH"
+		run.mode = "normal"
+		end_screen.restart_as("", Callable())
+		end_screen.show_result("THE RUSH IS WON", Color(1.0, 0.82, 0.3), text, 2.5)
+		return
+	text += "\nPotions for the next fight: %d" % run.rush_potions
+	end_screen.offer_next(next_arena, MainMenuScript.FIGHTS[run.rush_index][0], "Onward:  %s")
+	end_screen.restart_as("", Callable())
+	end_screen.show_result("VICTORY", Color(1.0, 0.85, 0.3), text, 2.0)
 
 
 ## YOU DIED: the boss's tip, plus how to beat what it learned about you.

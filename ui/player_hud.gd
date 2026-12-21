@@ -20,6 +20,7 @@ const LIQUID_EMPTY := Color(0.3, 0.3, 0.3, 0.6)
 
 var player: Node
 var pips: Array[ColorRect] = []
+var knife_panel: Control   # the throwing knives left (next to the flask)
 
 
 func _process(_delta: float) -> void:
@@ -28,6 +29,7 @@ func _process(_delta: float) -> void:
 		if player == null:
 			return
 		_build_pips(player.parries_to_refill)
+		_build_knife_panel()
 
 	health_bar.set_ratio(player.health / player.max_health)
 	health_text.text = "%d / %d" % [ceili(player.health), int(player.max_health)]
@@ -40,6 +42,8 @@ func _process(_delta: float) -> void:
 	pips_box.visible = player.potions == 0
 	for i in pips.size():
 		pips[i].color = PIP_ON if i < player.parry_charge else PIP_OFF
+	if knife_panel != null:
+		knife_panel.queue_redraw()
 
 
 ## One little square per deflect needed (5 by default).
@@ -50,3 +54,25 @@ func _build_pips(count: int) -> void:
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pips_box.add_child(pip)
 		pips.append(pip)
+
+
+## Next to the flask: one knife per throw left, and the key.
+func _build_knife_panel() -> void:
+	knife_panel = Control.new()
+	knife_panel.name = "Knives"
+	knife_panel.position = Vector2(142, 6)
+	knife_panel.size = Vector2(108, 86)
+	knife_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	knife_panel.draw.connect(func():
+		knife_panel.draw_rect(Rect2(Vector2.ZERO, knife_panel.size), Color(0, 0, 0, 0.45))
+		var font: Font = knife_panel.get_theme_font("font")
+		for i in player.max_knives:
+			var x: float = 14.0 + i * 18.0
+			var on: bool = i < player.knives
+			var blade := Color(0.85, 0.9, 1.0) if on else Color(0.3, 0.3, 0.32)
+			var grip := Color(0.45, 0.3, 0.2) if on else Color(0.22, 0.2, 0.2)
+			knife_panel.draw_colored_polygon(PackedVector2Array([Vector2(x - 3, 40), Vector2(x, 14), Vector2(x + 3, 40)]), blade)
+			knife_panel.draw_line(Vector2(x - 5, 41), Vector2(x + 5, 41), grip, 2.0)
+			knife_panel.draw_rect(Rect2(x - 1.5, 42, 3, 10), grip)
+		knife_panel.draw_string(font, Vector2(14, 74), "[Ctrl]", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.72, 0.68, 1.0 if player.knives > 0 else 0.35)))
+	$Root.add_child(knife_panel)

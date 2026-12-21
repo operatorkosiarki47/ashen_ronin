@@ -1,6 +1,6 @@
-# Parry the Platypus — notes for Claude
+# Ashen Ronin — notes for Claude
 
-2D boss-rush parry game (Sekiro / Nine Sols style). Hero: the Ashen Ronin. Godot 4.8, GDScript, hand-written `.tscn` files. Branch: `feature/player-movement`.
+2D boss-rush parry game (renamed from "Parry the Platypus"; `settings.gd` copies old saves from the old user folder once) (Sekiro / Nine Sols style). Hero: the Ashen Ronin. Godot 4.8, GDScript, hand-written `.tscn` files. Branch: `feature/player-movement`.
 
 ## Working with the user
 - No coding background, and they don't want explanations or teaching. Do the work, then report briefly: what changed and anything they must do.
@@ -22,6 +22,10 @@
 - `enemies/boss_mind.gd`: the adaptive AI (reads player habits, picks tactics).
 - `levels/<boss>_arena.tscn` + `levels/boss_arena.gd` (fight flow, end screen, music hooks). `levels/arena_decor.gd` is the arena art (floor baked once).
 - `ui/main_menu.gd`: `FIGHTS` = the ladder `[name, place, arena, potions, difficulty]`, easiest to hardest. `effects/progress.gd` stores unlocks.
+- `effects/run.gd` (autoload `Run`): mode normal / hard / rush, `intro_pending` (set when a boss is PICKED, not on retry), rush state. Hard-mode and rush numbers live here.
+- `levels/boss_arena.gd`: also fight stats, `rank_for()`, records (`Progress.submit_record`), rush flow, intro (`ui/boss_intro.gd`), crosshair (`ui/crosshair.gd`).
+- `player/knife.gd`: throwing knives (Ctrl, `throw` action). Player: `receive_blast()`, mikiri (`_try_mikiri`, dodge INTO a red attack), `damaged` signal. Boss: `receive_mikiri()`, `receive_blast()`, `windup_scale`.
+- `levels/barrel.gd`, `levels/hazard.gd` (vents / falling things): placed by `ArenaDecor._add_dangers()` (`DANGERS` table).
 - Autoloads: `Settings`, `Sfx` (synthesized sounds, cache `SOUND_VERSION`), `Progress`, `Music` (boss themes from `effects/music_composer.gd`, built in a background thread, cached in `user://music_cache`, bump `MUSIC_VERSION` when a theme changes).
 - `effects/game_feel.gd`: hitstop, shake, floating text, glints, shared unshaded material. `effects/deflect_cue.gd`: the timing ring.
 - `tests/fixtures/`: the training dummy (test equipment only; not in the game, and the export excludes `tests/*`).
@@ -30,4 +34,5 @@
 - Test scripts must not name autoloads or new `class_name`s at compile time. Use `root.get_node("Settings")`, `get_node("/root/Sfx")`, etc. Game scripts that tests preload must do the same (e.g. `main_menu.gd`, `deflect_cue.gd`).
 - `await process_frame` resumes before nodes process that frame. Wait 2–3 frames before checking.
 - Tests use per-process files (`user://test_settings_<pid>.cfg`, `user://test_progress_<pid>.cfg`) so parallel runs don't collide. Never touch the real settings or progress files. Progress and Music detect a test run (main loop has a script) and don't persist or build.
+- Tests: intros, hazards and barrels are OFF (`Run.intros_enabled`, `Run.hazards_enabled`); a test turns them on itself. Menu theme key is "menu" (THEMES has bosses + 1).
 - Packed arrays are passed by reference in Godot 4 (the synth relies on this).

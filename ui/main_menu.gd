@@ -42,6 +42,9 @@ var archer_button: Button
 var scout: Label          # the line under the boss's name (where, how many potions)
 var scout_name: Label     # ...and the boss's name above it
 var path_strip: Control   # "THE PATH: 3 / 11 SLAIN" with a diamond per boss
+var hard_toggle: CheckButton   # HARD MODE: fight the bosses you've beaten, harder
+var rush_button: Button        # BOSS RUSH: all eleven in a row (opens once all are slain)
+var hard_mode: bool = false
 
 
 func _ready() -> void:
@@ -53,6 +56,9 @@ func _ready() -> void:
 	# Coming back from a fight: make sure nothing is still frozen.
 	get_tree().paused = false
 	Engine.time_scale = 1.0
+	var music: Node = get_node_or_null("/root/Music")
+	if music != null and music.current != "menu":
+		music.play_theme("menu")
 	for i in FIGHTS.size():
 		var fight: Array = FIGHTS[i]
 		var card = BossCardScript.new()
@@ -67,6 +73,7 @@ func _ready() -> void:
 		card.mouse_entered.connect(func(): _show_scout(i))
 		fights.add_child(card)
 		fight_buttons[fight[2]] = card
+	_add_mode_buttons()
 	warden_button = fight_buttons[WARDEN_ARENA]
 	archer_button = fight_buttons[ARCHER_ARENA]
 	refresh()
@@ -119,11 +126,33 @@ static func slain_count() -> int:
 
 
 ## Give every card the right state (locked / next / open / slain).
+## HARD MODE view: only the bosses you've beaten are open; slain = beaten on hard.
 func refresh() -> void:
 	var next_marked := false
+	if hard_toggle != null:
+		hard_toggle.visible = slain_count() > 0
+		if not hard_toggle.visible:
+			hard_mode = false
+			hard_toggle.set_pressed_no_signal(false)
+	if rush_button != null:
+		rush_button.disabled = slain_count() < boss_count()
+		rush_button.text = "Boss Rush" if not rush_button.disabled else "Boss Rush  (slay all eleven)"
+	fights.modulate = Color(1.0, 0.78, 0.74) if hard_mode else Color.WHITE
 	for i in FIGHTS.size():
 		var fight: Array = FIGHTS[i]
 		var card = fight_buttons[fight[2]]
+		card.description = _card_line(fight)
+		card.reveal = false
+		if hard_mode:
+			if not _progress().is_defeated(fight[2]):
+				card.reveal = is_unlocked(i)
+				card.locked_hint = "Beat it on normal first"
+				card.set_state(BossCardScript.State.LOCKED)
+			elif _progress().is_defeated_hard(fight[2]):
+				card.set_state(BossCardScript.State.SLAIN)
+			else:
+				card.set_state(BossCardScript.State.OPEN)
+			continue
 		if not is_unlocked(i):
 			card.locked_hint = "Defeat %s" % FIGHTS[i - 1][0].trim_prefix("THE ").capitalize()
 			card.set_state(BossCardScript.State.LOCKED)
@@ -153,25 +182,51 @@ func _on_card_pressed(index: int) -> void:
 		get_node("/root/Sfx").play("chain", -8.0, 0.05, 0.7)   # a dull clank: locked
 		_show_scout(index)
 		return
+	get_node("/root/Run").pick_fight(hard_mode)
 	start(FIGHTS[index][2])
 
 
 ## The panel under the cards: the boss's name, where you fight him, and how many potions you get.
 func _show_scout(index: int) -> void:
 	var fight: Array = FIGHTS[index]
+	if hard_mode and is_unlocked(index) and not _progress().is_defeated(fight[2]):
+		scout_name.text = fight[0] + "   —   HARD"
+		scout_name.add_theme_color_override("font_color", Color(0.8, 0.45, 0.4))
+		scout.text = "Beat it on normal first: then its hard version opens."
+		return
 	if not is_unlocked(index):
 		scout_name.text = "LOCKED"
 		scout_name.add_theme_color_override("font_color", Color(0.5, 0.47, 0.45))
 		scout.text = "Defeat %s to face what waits here." % FIGHTS[index - 1][0]
 		return
-	scout_name.text = fight[0] + ("   —   SLAIN" if _progress().is_defeated(fight[2]) else "")
-	scout_name.add_theme_color_override("font_color", Color(0.95, 0.8, 0.52))
+	if hard_mode:
+		scout_name.text = fight[0] + "   —   HARD" + ("  ·  SLAIN" if _progress().is_defeated_hard(fight[2]) else "")
+		scout_name.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
+	else:
+		scout_name.text = fight[0] + ("   —   SLAIN" if _progress().is_defeated(fight[2]) else "")
+		scout_name.add_theme_color_override("font_color", Color(0.95, 0.8, 0.52))
 	scout.text = _scout_text(fight)
 
 
 ## Under the name: where the fight takes place, and how many potions you get.
 func _scout_text(fight: Array) -> String:
-	return "Fought in %s.   %d %s for this fight." % [fight[1], fight[3], "potion" if fight[3] == 1 else "potions"]
+	var potions: int = maxi(fight[3] - 1, 1) if hard_mode else fight[3]
+	var text: String = "Fought in %s.   %d %s for this fight." % [fight[1], potions, "potion" if potions == 1 else "potions"]
+	var best: Dictionary = _progress().record(fight[2], hard_mode)
+	if not best.is_empty():
+		text += "   Best: %s, rank %s." % [_progress().format_time(float(best.time)), best.rank]
+	if hard_mode:
+		text += "\nHard: faster attacks, a tougher foe that hits harder, one potion less."
+	return text
+
+
+## The card's second line: where, and your best result.
+func _card_line(fight: Array) -> String:
+	var line: String = fight[1].capitalize()
+	var best: Dictionary = _progress().record(fight[2], hard_mode)
+	if not best.is_empty():
+		line += "   ·   %s  %s" % [_progress().format_time(float(best.time)), best.rank]
+	return line
 
 
 ## The panel under the cards: a framed box with the boss's name
@@ -364,3 +419,47 @@ func _add_atmosphere() -> void:
 	fx.material = mat
 	layer.add_child(fx)
 	add_child(layer)
+
+
+## Next to Settings and Quit: the HARD MODE switch and the BOSS RUSH.
+func _add_mode_buttons() -> void:
+	var row: HBoxContainer = settings_button.get_parent()
+	hard_toggle = CheckButton.new()
+	hard_toggle.name = "HardToggle"
+	hard_toggle.text = "Hard mode"
+	hard_toggle.custom_minimum_size = Vector2(0, 40)
+	hard_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hard_toggle.toggled.connect(func(on: bool):
+		hard_mode = on
+		get_node("/root/Sfx").play("chain" if on else "swing", -8.0, 0.05, 0.8 if on else 1.2)
+		refresh())
+	hard_toggle.mouse_entered.connect(func():
+		scout_name.text = "HARD MODE"
+		scout_name.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
+		scout.text = "Fight the bosses you've beaten again: faster attacks, more health, harder hits, one potion less.")
+	row.add_child(hard_toggle)
+	row.move_child(hard_toggle, 0)
+	rush_button = Button.new()
+	rush_button.name = "RushButton"
+	rush_button.custom_minimum_size = Vector2(0, 40)
+	rush_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rush_button.pressed.connect(func():
+		get_node("/root/Sfx").play("deflect", -4.0, 0.0, 0.6)
+		get_tree().change_scene_to_file(get_node("/root/Run").start_rush()))
+	rush_button.mouse_entered.connect(_show_rush_scout)
+	rush_button.focus_entered.connect(_show_rush_scout)
+	row.add_child(rush_button)
+	row.move_child(rush_button, 1)
+
+
+func _show_rush_scout() -> void:
+	scout_name.text = "BOSS RUSH"
+	scout_name.add_theme_color_override("font_color", Color(0.95, 0.8, 0.52))
+	if slain_count() < boss_count():
+		scout.text = "All eleven, one after another. Slay every boss on the ladder to open it."
+		return
+	var run: Node = get_node("/root/Run")
+	scout.text = "All eleven, one after another. You start with %d potions, and each boss you fell gives one more." % run.RUSH_START_POTIONS
+	var best: Dictionary = _progress().record("rush")
+	if not best.is_empty():
+		scout.text += "\nBest: %d / %d bosses, %s." % [int(best.bosses), boss_count(), _progress().format_time(float(best.time))]
