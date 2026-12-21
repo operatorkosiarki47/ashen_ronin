@@ -5,7 +5,7 @@ shader_type canvas_item;
 //   - a heavy VIGNETTE: the edges of the screen fall into darkness
 //   - a little moving film GRAIN, like an old engraving come to life
 
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;   // (no mipmaps: they cost a full-screen rebuild every frame)
 uniform vec4 tint : source_color = vec4(1.0, 0.92, 0.85, 1.0);
 uniform float saturation = 0.72;     // 1 = normal colors, 0 = black and white
 uniform float contrast = 1.12;
@@ -25,8 +25,13 @@ void fragment() {
 	vec2 from_center = SCREEN_UV - 0.5;
 	vec2 uv = 0.5 + from_center * (1.0 - 0.025 * impact);
 	vec2 split = from_center * 0.018 * impact;
-	vec3 c = vec3(texture(screen_tex, uv + split).r, texture(screen_tex, uv).g, texture(screen_tex, uv - split).b);
-	c += impact * 0.12;
+	vec3 c;
+	if (impact > 0.001) {   // (one read of the screen when nothing is happening, three during a blow)
+		c = vec3(texture(screen_tex, uv + split).r, texture(screen_tex, uv).g, texture(screen_tex, uv - split).b);
+		c += impact * 0.12;
+	} else {
+		c = texture(screen_tex, SCREEN_UV).rgb;
+	}
 	float grey = dot(c, vec3(0.299, 0.587, 0.114));
 	c = mix(vec3(grey), c, saturation);
 	c = (c - 0.5) * contrast + 0.5;

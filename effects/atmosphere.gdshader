@@ -20,10 +20,10 @@ float noise(vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
-float fbm(vec2 p) {
+float fbm(vec2 p, int octaves) {
 	float v = 0.0;
 	float a = 0.5;
-	for (int k = 0; k < 4; k++) {
+	for (int k = 0; k < octaves; k++) {
 		v += a * noise(p);
 		p = p * 2.03 + vec2(1.7, 9.2);
 		a *= 0.5;
@@ -34,11 +34,15 @@ float fbm(vec2 p) {
 void fragment() {
 	vec2 w = UV * world_size;
 	// Fog: two layers drifting different ways.
-	float f = fbm(w / 260.0 + vec2(TIME * 0.025, TIME * 0.01));
-	f = f * 0.6 + 0.4 * fbm(w / 140.0 - vec2(TIME * 0.04, -TIME * 0.015));
+	// (3 + 2 layers of noise: soft mist needs no more, and it keeps the GPU cool)
+	float f = fbm(w / 260.0 + vec2(TIME * 0.025, TIME * 0.01), 3) * 1.0714;
+	f = f * 0.6 + 0.4 * fbm(w / 140.0 - vec2(TIME * 0.04, -TIME * 0.015), 2) * 1.25;
 	float edge = smoothstep(0.25, 0.5, max(abs(UV.x - 0.5), abs(UV.y - 0.5)));
 	float fog = smoothstep(0.35, 0.85, f) * fog_amount * (0.6 + 0.8 * edge);
 	// Light shafts: soft stripes along a slant, swaying, broken up by noise.
+	if (ray_amount <= 0.0) {   // (arenas without shafts skip all of this)
+		COLOR = vec4(fog_color.rgb * fog, fog);
+	} else {
 	vec2 dir = vec2(sin(ray_angle), cos(ray_angle));
 	float across = dot(w, vec2(dir.y, -dir.x));
 	float along = dot(w, dir);
@@ -50,4 +54,5 @@ void fragment() {
 	float ray = (beams * 0.9 + motes * 2.0) * ray_amount;
 	vec3 rgb = fog_color.rgb * fog + ray_color.rgb * ray;
 	COLOR = vec4(rgb, fog);
+	}
 }
