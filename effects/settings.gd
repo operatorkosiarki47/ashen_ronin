@@ -27,6 +27,7 @@ var shake_amount: float = 1.0
 var flash_amount: float = 1.0
 ## Colour-blind friendly attack colours: magenta instead of red, cyan instead of white.
 var colorblind: bool = false
+var taunts: bool = true   # bosses taunt you (crude language)
 
 const PERIL_RED := Color(1.0, 0.18, 0.1)
 const PERIL_CB := Color(1.0, 0.3, 1.0)
@@ -106,6 +107,7 @@ func save_settings() -> void:
 	config.set_value("comfort", "shake", shake_amount)
 	config.set_value("comfort", "flash", flash_amount)
 	config.set_value("comfort", "colorblind", colorblind)
+	config.set_value("gameplay", "taunts", taunts)
 	config.save(save_path)
 
 
@@ -121,6 +123,7 @@ func load_settings() -> void:
 	shake_amount = config.get_value("comfort", "shake", shake_amount)
 	flash_amount = config.get_value("comfort", "flash", flash_amount)
 	colorblind = config.get_value("comfort", "colorblind", colorblind)
+	taunts = config.get_value("gameplay", "taunts", taunts)
 
 
 ## F11: switch between fullscreen (1920x1080) and a window.

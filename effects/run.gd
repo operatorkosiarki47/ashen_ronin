@@ -31,6 +31,7 @@ var rush_hits: int = 0
 
 ## Tests: no intros, hazards or barrels unless a test turns them on.
 var intros_enabled: bool = true
+var taunts_enabled: bool = true   # (off in tests)
 var hazards_enabled: bool = true
 var reckonings_enabled: bool = true
 var finishers_enabled: bool = true   # phase-break cinematic + FATALITY
@@ -53,6 +54,7 @@ var modifiers: Array = []
 func _ready() -> void:
 	if Engine.get_main_loop().get_script() != null:
 		intros_enabled = false
+		taunts_enabled = false
 		hazards_enabled = false
 		reckonings_enabled = false
 		finishers_enabled = false

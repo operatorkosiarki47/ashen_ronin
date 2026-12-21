@@ -17,6 +17,7 @@ signal closed
 @onready var flash_slider: HSlider = $FlashRow/Slider
 @onready var flash_value: Label = $FlashRow/Value
 @onready var colorblind_box: CheckBox = $ColorblindBox
+@onready var taunts_box: CheckBox = $TauntsBox
 @onready var back_button: Button = $BackButton
 
 var _last_preview_ms: int = -1000
@@ -48,6 +49,7 @@ func _ready() -> void:
 	shake_slider.value = Settings.shake_amount * 100.0
 	flash_slider.value = Settings.flash_amount * 100.0
 	colorblind_box.button_pressed = Settings.colorblind
+	taunts_box.button_pressed = Settings.taunts
 	shake_slider.value_changed.connect(func(v: float):
 		Settings.shake_amount = v / 100.0
 		Settings.apply()
@@ -57,6 +59,7 @@ func _ready() -> void:
 		Settings.apply()
 		_update_labels())
 	colorblind_box.toggled.connect(func(on: bool): Settings.colorblind = on)
+	taunts_box.toggled.connect(func(on: bool): Settings.taunts = on)
 	_update_labels()
 	back_button.pressed.connect(close)
 

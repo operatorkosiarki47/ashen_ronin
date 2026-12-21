@@ -12,6 +12,9 @@ const BossIntroScript = preload("res://ui/boss_intro.gd")
 const CrosshairScript = preload("res://ui/crosshair.gd")
 const QteScript = preload("res://ui/qte.gd")
 const FinisherScript = preload("res://levels/finisher.gd")
+const TauntScript = preload("res://effects/taunts.gd")
+const TauntBubbleScript = preload("res://effects/taunt_bubble.gd")
+const TAUNT_REACH: float = 460.0   # walk this close and he greets you
 
 @onready var player: Node = $Player
 @onready var end_screen: CanvasLayer = $EndScreen
@@ -29,6 +32,8 @@ var fatality_pending: bool = false   # he kneels: FINISH HIM
 var fatality_playing: bool = false
 var _finisher: Node = null
 var _finish_wait: float = 0.0
+var _met_taunted: bool = false
+var _kill_line: String = ""
 const FINISH_AUTO: float = 4.5        # no click? the hero does it anyway
 const FINISH_REACH: float = 340.0
 
@@ -75,6 +80,7 @@ func _ready() -> void:
 		fight_over = true
 		if music != null:
 			music.fade_out(1.5)
+		_kill_line = _taunt("kill")
 		_show_death())
 	var crosshair = CrosshairScript.new()
 	crosshair.name = "Crosshair"
@@ -140,6 +146,10 @@ func _physics_process(delta: float) -> void:
 		var near: bool = player.global_position.distance_to(boss.global_position) <= FINISH_REACH
 		if (near and Input.is_action_just_pressed("attack")) or _finish_wait >= FINISH_AUTO:
 			_start_fatality()
+	if not _met_taunted and not fight_over and (intro == null or not is_instance_valid(intro)) \
+			and player.global_position.distance_to(boss.global_position) <= TAUNT_REACH:
+		_met_taunted = true
+		_taunt("meet")
 	if not fight_over and (intro == null or not is_instance_valid(intro)):
 		stats.time += delta / maxf(Engine.time_scale, 0.01)   # (hitstop slow-motion doesn't count)
 
@@ -283,7 +293,8 @@ func _rush_victory() -> void:
 ## YOU DIED: the boss's tip, plus how to beat what it learned about you.
 func _death_text() -> String:
 	var tip: String = boss.mind.death_tip() if "mind" in boss and boss.mind != null else ""
-	return boss.death_hint + ("\n" + tip if tip != "" else "")
+	var quote: String = "" if _kill_line == "" else (_kill_line if _kill_line.begins_with("(") else "\"%s\"" % _kill_line) + "\n\n"
+	return quote + boss.death_hint + ("\n" + tip if tip != "" else "")
 
 
 # ============================ THE RECKONING ============================
@@ -526,3 +537,23 @@ func _count_fatality() -> void:
 		if not music.key_for_scene(f[2]) in done:
 			return
 	Progress.unlock("executioner")
+
+
+# ============================ TAUNTS ============================
+## The boss spits a line at you (effects/taunts.gd). Returns it ("" if none).
+func _taunt(when: String) -> String:
+	if not get_node("/root/Settings").taunts or (run != null and not run.taunts_enabled):
+		return ""
+	var music: Node = get_node_or_null("/root/Music")
+	var key: String = music.key_for_scene(scene_file_path) if music != null else ""
+	var line: String = TauntScript.pick(key, when)
+	if line == "" or boss == null or not is_instance_valid(boss):
+		return ""
+	var bubble = TauntBubbleScript.new()
+	bubble.name = "Taunt"
+	bubble.target = boss
+	bubble.text = line
+	bubble.head = boss.head_height
+	add_child(bubble)
+	get_node("/root/Sfx").play("tell_" + key if key != "" else "glint", -10.0, 0.05, 0.8)
+	return line

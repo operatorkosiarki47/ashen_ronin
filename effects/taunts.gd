@@ -1,0 +1,170 @@
+extends RefCounted
+## BOSS TAUNTS: what each boss spits at you.
+##   "meet" - when you first walk up to him
+##   "kill" - over your corpse (also quoted on the death screen)
+## Switch them off in Settings ("Boss taunts").
+
+const LINES: Dictionary = {
+	"warden": {
+		"meet": [
+			"Another soft little shit for the forge.",
+			"I've melted down better men than you for horseshoes.",
+			"Walk closer, maggot. I want to hear you squeal.",
+		],
+		"kill": [
+			"Pathetic. You'll make a shit horseshoe.",
+			"That's it? I've had harder shits than you.",
+			"Sweep that up. It used to be a hero.",
+			"Your mother should've swallowed.",
+		],
+	},
+	"jailer": {
+		"meet": [
+			"Fresh meat. Ohh, you'll scream so pretty.",
+			"Your cell's ready. It still smells like the last idiot.",
+			"Come here, sweet thing. Daddy's got chains.",
+		],
+		"kill": [
+			"Hang it up with the others. Let the rats have the eyes.",
+			"You died like you lived: on your knees.",
+			"I've had prisoners piss themselves with more dignity.",
+			"Shhh. Nobody's coming for you. Nobody ever liked you.",
+		],
+	},
+	"rhino": {
+		"meet": [
+			"(It looks at you. It takes a huge, steaming shit. It's not afraid.)",
+			"(It snorts. You smell like prey and piss.)",
+			"(It scrapes the stone. It's going to wear you as a hat.)",
+		],
+		"kill": [
+			"(It sits on what's left of you. Comfortably.)",
+			"(It sniffs your corpse, and pisses on it.)",
+			"(It's already forgotten you. You were that forgettable.)",
+			"(It rolls in you. You're its perfume now.)",
+		],
+	},
+	"archer": {
+		"meet": [
+			"Stand still, fuckwit. It's kinder that way.",
+			"I could hit you blindfolded. Drunk. From the next valley.",
+			"Run. Go on. I love a moving shit-stain.",
+		],
+		"kill": [
+			"One arrow. You weren't even worth two.",
+			"I've shot rabbits that put up more of a fight. Ugly rabbits.",
+			"Bullseye, you dumb sack of meat.",
+			"Lie there and think about how shit you are.",
+		],
+	},
+	"duelist": {
+		"meet": [
+			"Ah. A peasant who found a sword. Adorable.",
+			"En garde, you clumsy cunt.",
+			"Please, try to be less disappointing than your parents expected.",
+		],
+		"kill": [
+			"You fence like a drunk fucks: badly, and over too fast.",
+			"I've seen corpses with better footwork. Yours, now.",
+			"Exquisite. An exquisite waste of my afternoon.",
+			"Next time, bring someone who knows how to hold a blade.",
+		],
+	},
+	"monk": {
+		"meet": [
+			"I have meditated for forty years on how to break you, worm.",
+			"Peace be with you. My fist will be in you.",
+			"Kneel, and I'll only shatter half your teeth.",
+		],
+		"kill": [
+			"Enlightenment is seeing what a worthless bag of shit you were.",
+			"Your soul left your body screaming like a little bitch.",
+			"I will pray for you. I will pray that you stay dead.",
+			"Even your blood is weak. Look at it. Pale, fucking pathetic.",
+		],
+	},
+	"widow": {
+		"meet": [
+			"Oh, look. Another husband. They never last.",
+			"Come warm me up, darling. You'll freeze from the inside.",
+			"My last lover lasted longer than you will. He's in the ice.",
+		],
+		"kill": [
+			"There. Now you're finally pretty.",
+			"Frozen with your mouth open. How fucking fitting.",
+			"I'll put you on the shelf with the other disappointments.",
+			"You were cold in bed anyway.",
+		],
+	},
+	"shaman": {
+		"meet": [
+			"The spirits laugh at you. They're laughing right now. Hear them?",
+			"I see your future, worm. It's short and it's full of shit.",
+			"The storm wants a toy. Hello, toy.",
+		],
+		"kill": [
+			"The spirits are fighting over who has to keep your useless soul.",
+			"Cooked. You smell like burnt pork and failure.",
+			"Your ancestors just turned away from you in shame.",
+			"I'll grind your bones for snuff. Bad snuff.",
+		],
+	},
+	"reaper": {
+		"meet": [
+			"I've had your name on my list since the day you shat yourself at birth.",
+			"Every soul I take begs. You'll beg the loudest.",
+			"Don't worry. Nobody will miss you.",
+		],
+		"kill": [
+			"Another worthless soul. I'll use you to scrub the floor.",
+			"Even death is embarrassed to take you.",
+			"Your funeral will be empty. I checked.",
+			"Weep, little ghost. Forever. Nobody's listening.",
+		],
+	},
+	"fox": {
+		"meet": [
+			"Hiii, dumbass. Behind you. No, the other behind.",
+			"You're so slow I could fuck your sword and you'd never notice.",
+			"Oh, you're the hero? Shit, I'm scared. Not really.",
+		],
+		"kill": [
+			"Behind you, idiot. Again. Every single fucking time.",
+			"I'll wear your hat. It's the only good thing about you.",
+			"Hahaha! You died! Of course you died. Look at you.",
+			"Go cry to the menu, sweetheart.",
+		],
+	},
+	"toller": {
+		"meet": [
+			"The bell tolls for you, you miserable little turd.",
+			"Every toll is a corpse. You'll be a quiet one.",
+			"Kneel under the bell. It's the last music you'll hear.",
+		],
+		"kill": [
+			"Ring it once for the dead. Twice for how shit he was.",
+			"Your skull will make a fine clapper.",
+			"The town won't even look up. That's how little you mattered.",
+			"Silence. Finally. You talked too much for a corpse.",
+		],
+	},
+	"ronin": {
+		"meet": [
+			"Look at me. This is what you are under the hat: nothing.",
+			"Every mistake you ever made, I learned from. Every one.",
+			"I'm you without the cowardice. Let's see which one walks away.",
+		],
+		"kill": [
+			"I always knew you were the weak half.",
+			"You died exactly like I knew you would. Predictable piece of shit.",
+			"Stay down. You were only ever my rough draft.",
+			"Go home. Oh wait. You don't have one. You never did.",
+		],
+	},
+}
+
+
+## A random line ("meet" or "kill") for a boss, or "" if it has none.
+static func pick(boss_key: String, when: String) -> String:
+	var lines: Array = LINES.get(boss_key, {}).get(when, [])
+	return "" if lines.is_empty() else lines.pick_random()
