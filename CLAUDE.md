@@ -14,7 +14,7 @@
 - **All tests, in parallel (~2.5 min):** `tests/run_tests.sh` · some tests only: `tests/run_tests.sh fox music` · `-j N` jobs (default 6)
 - One test: `"$G" --headless --path . -s res://tests/test_X.gd`
 - Screenshot: run non-headless with `SHOT_DIR` set, then `root.get_viewport().get_texture().get_image().save_png(...)`. Delete temporary `tests/_*.gd` (and `.uid`) files afterwards.
-- No Python. Use perl or sed. In perl replacements, escape `@` and `$` (`\@export`, `\$Node`).
+- No Python. Use perl or sed. In perl replacements, escape `@` and `$` (`\@export`, `\$Node`). For non-ASCII text (Ō, ·, —) run perl with `-CSD -Mutf8`: a plain perl edit that inserts a `\x{...}` character re-encodes the whole file and garbles every existing symbol.
 
 ## Layout
 - `player/player.gd`: the hero. Signals `attack_resolved(result, attack)`, `action_started(what)`, `died`.
