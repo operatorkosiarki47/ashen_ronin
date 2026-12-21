@@ -84,6 +84,7 @@ func _ready() -> void:
 	_add_modifier_panel()
 	_add_achievement_panel()
 	_add_character_panel()
+	_style_bottom_row()
 	_add_secret_card()
 	warden_button = fight_buttons[WARDEN_ARENA]
 	archer_button = fight_buttons[ARCHER_ARENA]
@@ -156,7 +157,7 @@ func refresh() -> void:
 		_refresh_mods()
 	if rush_button != null:
 		rush_button.disabled = slain_count() < boss_count()
-		rush_button.text = "Boss Rush" if not rush_button.disabled else "Boss Rush  (slay all eleven)"
+		rush_button.text = "Boss Rush" if not rush_button.disabled else "Boss Rush  (locked)"
 	fights.modulate = Color(1.0, 0.78, 0.74) if hard_mode else Color.WHITE
 	for i in FIGHTS.size():
 		var fight: Array = FIGHTS[i]
@@ -207,7 +208,7 @@ func _on_card_pressed(index: int) -> void:
 func _show_scout(index: int) -> void:
 	var fight: Array = FIGHTS[index]
 	if hard_mode and is_unlocked(index) and not _progress().is_defeated(fight[2]):
-		scout_name.text = fight[0] + "   â   HARD"
+		scout_name.text = fight[0] + "   —   HARD"
 		scout_name.add_theme_color_override("font_color", Color(0.8, 0.45, 0.4))
 		scout.text = "Beat it on normal first: then its hard version opens."
 		return
@@ -217,10 +218,10 @@ func _show_scout(index: int) -> void:
 		scout.text = "Defeat %s to face what waits here." % FIGHTS[index - 1][0]
 		return
 	if hard_mode:
-		scout_name.text = fight[0] + "   â   HARD" + ("  Â·  SLAIN" if _progress().is_defeated_hard(fight[2]) else "")
+		scout_name.text = fight[0] + "   —   HARD" + ("  ·  SLAIN" if _progress().is_defeated_hard(fight[2]) else "")
 		scout_name.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
 	else:
-		scout_name.text = fight[0] + ("   â   SLAIN" if _progress().is_defeated(fight[2]) else "")
+		scout_name.text = fight[0] + ("   —   SLAIN" if _progress().is_defeated(fight[2]) else "")
 		scout_name.add_theme_color_override("font_color", Color(0.95, 0.8, 0.52))
 	scout.text = _scout_text(fight)
 
@@ -242,7 +243,7 @@ func _card_line(fight: Array) -> String:
 	var line: String = fight[1].capitalize()
 	var best: Dictionary = _progress().record(fight[2], hard_mode)
 	if not best.is_empty():
-		line += "   Â·   %s  %s" % [_progress().format_time(float(best.time)), best.rank]
+		line += "   ·   %s  %s" % [_progress().format_time(float(best.time)), best.rank]
 	return line
 
 
@@ -433,6 +434,7 @@ func _add_atmosphere() -> void:
 	fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://effects/post_fx.gdshader")
+	mat.set_shader_parameter("vignette", 0.35)   # lighter than the arenas: the menu must read clearly
 	fx.material = mat
 	layer.add_child(fx)
 	add_child(layer)
@@ -565,13 +567,13 @@ func _refresh_mods() -> void:
 		_mod_boxes[key].set_pressed_no_signal(run.has_mod(key))
 	_ultimate_box.set_pressed_no_signal(run.is_ultimate())
 	var n: int = run.modifiers.size()
-	_mod_total.text = "No modifiers." if n == 0 else "%s   Â·   +%d rank" % [run.mod_names(), run.mod_bonus()]
+	_mod_total.text = "No modifiers." if n == 0 else "%s   ·   +%d rank" % [run.mod_names(), run.mod_bonus()]
 	modifier_button.text = "Modifiers" if n == 0 else ("%s" % run.ULTIMATE_NAME if run.is_ultimate() else "Modifiers (%d)" % n)
 	modifier_button.modulate = Color(1.0, 0.55, 0.5) if run.is_ultimate() else (Color(1.0, 0.85, 0.7) if n > 0 else Color.WHITE)
 	# A challenge: opens once you have slain a boss (and only twists the bosses you've slain).
 	modifier_button.disabled = slain_count() == 0
 	if modifier_button.disabled:
-		modifier_button.text = "Modifiers  (slay a boss)"
+		modifier_button.text = "Modifiers  (locked)"
 
 
 # ============================ CHARACTER ============================
@@ -608,7 +610,7 @@ func _add_character_panel() -> void:
 func _refresh_character() -> void:
 	var w: Dictionary = (load("res://player/weapons.gd") as GDScript).get_weapon(_progress().weapon)
 	var n: int = _progress().charms.size()
-	character_button.text = "Character:  %s%s" % [w.name, ("  +%d charm%s" % [n, "s" if n > 1 else ""]) if n > 0 else ""]
+	character_button.text = "Character:  %s%s" % [w.name, ("  +%d" % n) if n > 0 else ""]
 
 
 # ============================ ACHIEVEMENTS ============================
@@ -664,7 +666,7 @@ func _add_achievement_panel() -> void:
 
 func _update_achievement_button() -> void:
 	var p: Node = _progress()
-	achievement_button.text = "Achievements %d/%d" % [p.unlocked.size(), AchievementList.LIST.size()]
+	achievement_button.text = "Trophies %d/%d" % [p.unlocked.size(), AchievementList.LIST.size()]
 
 
 func _fill_achievements() -> void:
@@ -675,7 +677,7 @@ func _fill_achievements() -> void:
 	for a in AchievementList.LIST:
 		var got: bool = p.has_achievement(a[0])
 		var line := Label.new()
-		line.text = ("â  %s   -   %s" if got else "â  %s   -   %s") % [a[1], a[2]]
+		line.text = ("◆  %s   -   %s" if got else "◇  %s   -   %s") % [a[1], a[2]]
 		line.add_theme_color_override("font_color", Color(1.0, 0.84, 0.45) if got else Color(0.55, 0.52, 0.5))
 		_achievement_list.add_child(line)
 
@@ -721,7 +723,7 @@ func _update_secret_card() -> void:
 		return
 	secret_card.visible = true   # (every boss is open, the secret one too)
 	var best: Dictionary = _progress().record(SECRET_FIGHT[2], false)
-	secret_card.text = "â¦   %s   â¦" % SECRET_FIGHT[0] + ("" if best.is_empty() else "      best %s %s" % [_progress().format_time(float(best.time)), best.rank])
+	secret_card.text = "✦   %s   ✦" % SECRET_FIGHT[0] + ("" if best.is_empty() else "      best %s %s" % [_progress().format_time(float(best.time)), best.rank])
 
 
 # ============================ GAME FILE ============================
@@ -740,3 +742,21 @@ func _add_file_button() -> void:
 	row.add_child(b)
 	row.move_child(b, quit_button.get_index())
 	b.pressed.connect(func(): get_tree().change_scene_to_file("res://ui/save_select.tscn"))
+
+
+## The row under the fights: taller, bigger text, the Character button in gold.
+func _style_bottom_row() -> void:
+	var row: HBoxContainer = settings_button.get_parent()
+	for b in row.get_children():
+		if b is Control:
+			b.custom_minimum_size.y = 54
+			b.add_theme_font_size_override("font_size", 19)
+	var gold := StyleBoxFlat.new()
+	gold.bg_color = Color(0.2, 0.13, 0.06, 0.95)
+	gold.set_border_width_all(2)
+	gold.border_color = Color(0.95, 0.75, 0.38)
+	gold.set_content_margin_all(10)
+	gold.shadow_color = Color(0.9, 0.6, 0.2, 0.25)
+	gold.shadow_size = 6
+	character_button.add_theme_stylebox_override("normal", gold)
+	character_button.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6))

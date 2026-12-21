@@ -1,6 +1,6 @@
 extends SceneTree
 ## THE WEAPONS (player/weapons.gd): every weapon equips with its own numbers
-## and reach, and its special rules work: the ÃÂdachi's armor and charge, the
+## and reach, and its special rules work: the Ōdachi's armor and charge, the
 ## daggers' bleed, double dodge and shadow step, the yari's lunge, the
 ## talisman's bolts, embers, fireball and fire ward. Only the katana earns
 ## the Reckoning. The Character menu equips and remembers the weapon.
@@ -74,20 +74,20 @@ func run() -> void:
 	player.equip("katana")
 	check("back to the katana: its numbers come back (damage %d)" % player.attack_damage, player.attack_damage == katana_damage and player.max_dodges == 1 and player.max_embers == 0)
 
-	# ---------- ÃÂdachi: unstoppable, and the charged overhead ----------
+	# ---------- Ōdachi: unstoppable, and the charged overhead ----------
 	await fresh("odachi")
 	player._start_attack()
 	await frames(3)
 	var hp: float = player.health
 	player._take_damage(20.0, Vector2.UP)
-	check("ÃÂdachi: hit mid-swing -> still swinging (state %d), only 70%% damage (-%d)" % [player.state, int(hp - player.health)], player.state == 2 and is_equal_approx(hp - player.health, 14.0))
+	check("Ōdachi: hit mid-swing -> still swinging (state %d), only 70%% damage (-%d)" % [player.state, int(hp - player.health)], player.state == 2 and is_equal_approx(hp - player.health, 14.0))
 	await fresh("odachi")
 	Input.action_press("attack")
 	await wait_until(func(): return player._charging)
 	await frames(60)
 	Input.action_release("attack")
 	await frames(3)
-	check("ÃÂdachi: hold attack -> a CHARGED blow (%.0f damage, normal %.0f)" % [player.hitbox.damage, player.attack_damage], player.charge_level >= 0.99 and is_equal_approx(player.hitbox.damage, player.attack_damage * 2.4))
+	check("Ōdachi: hold attack -> a CHARGED blow (%.0f damage, normal %.0f)" % [player.hitbox.damage, player.attack_damage], player.charge_level >= 0.99 and is_equal_approx(player.hitbox.damage, player.attack_damage * 2.4))
 	await wait_until(func(): return player.state == 0)
 
 	# ---------- Twin Fangs: bleed, two dodges, shadow step ----------
@@ -211,7 +211,7 @@ func run() -> void:
 	await fresh("odachi")
 	var base_heal: float = player.potion_heal
 	player.wear_charms(["blood_pact", "hunters_mark"])
-	check("Blood Pact on the Ådachi: 21 -> %.2f damage, potions heal %d" % [player.attack_damage, player.potion_heal], is_equal_approx(player.attack_damage, 21.0 * 1.25) and is_equal_approx(player.potion_heal, base_heal * 0.6))
+	check("Blood Pact on the Ōdachi: 21 -> %.2f damage, potions heal %d" % [player.attack_damage, player.potion_heal], is_equal_approx(player.attack_damage, 21.0 * 1.25) and is_equal_approx(player.potion_heal, base_heal * 0.6))
 	check("Hunter's Mark: %d knives (whole numbers stay whole)" % player.max_knives, player.max_knives == 8 and typeof(player.max_knives) == TYPE_INT)
 	player.wear_charms(["iron_root", "leech_seal"])
 	check("charms swapped: the old ones are gone (damage %.0f), Iron Root: %d health" % [player.attack_damage, player.max_health], is_equal_approx(player.attack_damage, 21.0) and player.max_health == 130.0)
