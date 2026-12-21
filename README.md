@@ -5,6 +5,12 @@ Eleven bosses, each with two phases, an adaptive AI that learns your habits,
 and a fatality for every one of them. Beat them all on hard and something
 waits for you on the Ashen Peak.
 
+![A red PERIL warning: dodge it](docs/peril.jpg)
+
+![FATALITY](docs/fatality.jpg)
+
+![Every boss has something to say](docs/taunt.jpg)
+
 Made with [Godot 4.8](https://godotengine.org). All art, music and sound are
 generated in code: there are no asset files.
 
@@ -35,6 +41,7 @@ Keys can be changed in Settings.
 - **Perfect dodge**: dodge at the last instant and your next strike is a counter
   (the ring at your feet shows the window).
 - **The Reckoning**: in phase two, deflect a whole combo for a quick trial.
+- **Taunts**: every boss trash-talks you (crude language; switch it off in Settings).
 - **Modifiers** (on the menu) make a fight harder for a better rank.
   ASHEN DEATH turns all of them on at once.
 
