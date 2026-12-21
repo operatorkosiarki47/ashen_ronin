@@ -88,6 +88,7 @@ func run() -> void:
 	# Free hits while it's dazed (from the side: the pillar is behind it).
 	player.position = dummy.position + Vector2(-110, 0)
 	await wait_until(func(): return player.state == 0)
+	player.counter_timer = 0.0   # a plain hit (no dodge counter)
 	hp = dummy.health
 	await tap("attack")
 	await wait_until(func(): return player.state == 0)

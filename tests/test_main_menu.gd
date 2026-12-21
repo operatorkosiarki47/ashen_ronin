@@ -41,7 +41,7 @@ func scene_is(path: String) -> bool:
 
 func run() -> void:
 	await frames(3)
-	check("game starts on the main menu", ProjectSettings.get_setting("application/run/main_scene") == MENU)
+	check("game starts on the save-file screen", ProjectSettings.get_setting("application/run/main_scene") == "res://ui/save_select.tscn")
 	var menu = current_scene
 	check("title: '%s'" % menu.get_node("Center/Box/Title").text, menu.get_node("Center/Box/Title").text == "ASHEN RONIN")
 	check("first fight button has keyboard focus", menu.warden_button.has_focus())
@@ -55,15 +55,8 @@ func run() -> void:
 	await frames(1)
 	check("Back returns to the menu buttons", menu.buttons.visible and not menu.settings_panel.visible)
 
-	# Locks: on a fresh start only the first boss is open.
-	var progress = root.get_node("Progress")
-	check("a fresh game: the archer is LOCKED", menu.archer_button.is_locked())
-	menu.archer_button.pressed.emit()
-	await frames(10)
-	check("...pressing a locked boss does nothing", current_scene == menu)
-	for arena in ["res://levels/warden_arena.tscn", "res://levels/jailer_arena.tscn", "res://levels/rhino_arena.tscn"]:
-		progress.mark_defeated(arena)
-	check("beat the 3 bosses before him: the archer opens", not menu.archer_button.is_locked())
+	# No locks: every boss is open from the start.
+	check("a fresh game: the archer is already open", not menu.archer_button.is_locked())
 
 	# Archer fight
 	menu.archer_button.pressed.emit()
@@ -91,6 +84,19 @@ func run() -> void:
 	current_scene.fight_buttons["res://levels/jailer_arena.tscn"].pressed.emit()
 	check("'THE HOOK JAILER' loads his arena", await scene_is("res://levels/jailer_arena.tscn"))
 	check("...boss bar shows his name", current_scene.get_node("BossHUD").name_label.text == "THE HOOK JAILER")
+
+	# The game-file screen (the real first screen): pick a file -> the main menu.
+	change_scene_to_file("res://ui/save_select.tscn")
+	check("the save-file screen opens", await scene_is("res://ui/save_select.tscn"))
+	var files = current_scene
+	check("...with 3 game files", files.find_child("File1", true, false) != null and files.find_child("File3", true, false) != null)
+	files.find_child("File2", true, false).pressed.emit()
+	check("picking File 2 opens the main menu", await scene_is(MENU))
+	check("...on file 2", root.get_node("Progress").slot == 2)
+	var file_button = current_scene.find_child("FileButton", true, false)
+	check("...which has a 'File 2' button", file_button != null and file_button.text == "File 2")
+	file_button.pressed.emit()
+	check("...that goes back to the save-file screen", await scene_is("res://ui/save_select.tscn"))
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings_%d.cfg" % OS.get_process_id()))
 	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])
