@@ -367,6 +367,8 @@ func _face_player() -> void:
 		return
 	# Aim at the player's body (chest height), from our weapon's height.
 	var target: Vector2 = player.global_position + Vector2(0, -30)
+	if state == State.WINDUP and mind != null:
+		target += mind.aim_lead()   # READS YOUR FOOTWORK: aims where you're going
 	aim_pivot.rotation = (target - aim_pivot.global_position).angle()
 	var dx: float = player.global_position.x - global_position.x
 	var flat: Vector2 = player.global_position - global_position
@@ -703,6 +705,15 @@ func is_unblockable_move() -> bool:
 	return false
 
 
+## Would `move` be unblockable? (For the mind, reading a combo's shape.)
+func move_unblockable(move: int) -> bool:
+	var was: int = current_move
+	current_move = move
+	var red: bool = is_unblockable_move()
+	current_move = was
+	return red
+
+
 # ================= ADAPTING =================
 ## The mind switched on a new tactic: tell the player (once per tactic).
 func _on_adapted(_tactic: String, text: String) -> void:
@@ -723,6 +734,7 @@ func receive_mikiri(posture_fraction: float) -> bool:
 	if state != State.WINDUP and state != State.ATTACK:
 		return false
 	mikiris_taken += 1
+	mind.on_mikiri()
 	for hb in hitboxes:
 		hb.stop()
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 30), "COUNTERED!", Color(1.0, 0.5, 0.25), 24)

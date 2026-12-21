@@ -33,6 +33,10 @@
 - Modifiers: `Run.MODIFIERS` (+ ASHEN DEATH = all), applied in `boss_arena._apply_modifiers`, rank bonus. Achievements: `effects/achievements.gd` LIST, `Progress.unlock(id)` (auto-unlocks "legend"), toast `ui/achievement_toast.gd`.
 - Secret boss: `enemies/ronin.gd` (extends duelist.gd; knives, slip-dodge), `levels/ronin_arena.tscn` (theme "peak"), `MainMenu.SECRET_FIGHT` (NOT in FIGHTS; card shows after every boss beaten on hard). Music THEMES = bosses + menu + ronin.
 - Taunts: `effects/taunts.gd` LINES (meet / kill per boss key), `effects/taunt_bubble.gd`, `boss_arena._taunt()`. Setting `Settings.taunts`; off in tests (`Run.taunts_enabled`).
+- Game files: `ui/save_select.tscn` is the MAIN SCENE (pick a file -> main menu). `Progress.use_slot(n)` (user://save_N/progress.cfg + settings.cfg), `slot_info`, `delete_slot`; old root saves move into file 1 once. Boss memory: `Progress.minds` (per boss key), `BossMind.to_state()/restore()`, saved by `boss_arena._remember_mind()` only in normal mode without modifiers; skipped when `Progress.persist` is false (tests).
+- Mind upgrades: `_style_bias` (combo shape vs your habits), tactic "lead" (`aim_lead`, used in `BossBase._face_player` during windups), `on_mikiri`, knives raise `distance`. Taunts: `AGAIN` lines when the boss remembers you.
+- Controls: `Settings.ACTIONS`, `rebind()`, `key_name()/key_short()`, `reset_controls()`, saved in section "controls"; UI in `settings_panel.gd` (_add_controls).
+- Unlocks: every boss (and the Ronin) is open. Challenges stay locked: hard mode per boss after a normal win, modifiers after any win (and only apply to slain bosses), rush after all eleven.
 - Comfort: `Settings.shake_amount`, `flash_amount`, `colorblind` (`peril_color()`, `cue_color()`).
 - Build: `.github/workflows/build.yml` exports the .exe on GitHub (manual run or a `v*` tag makes a Release).
 - Autoloads: `Settings`, `Sfx` (synthesized sounds, cache `SOUND_VERSION`, bump it when a sound changes), `Progress`, `Music` (boss themes from `effects/music_composer.gd`, built in a background thread, cached in `user://music_cache`, bump `MUSIC_VERSION` when a theme changes).

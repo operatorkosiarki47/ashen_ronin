@@ -558,6 +558,10 @@ func _taunt(when: String) -> String:
 	var music: Node = get_node_or_null("/root/Music")
 	var key: String = music.key_for_scene(scene_file_path) if music != null else ""
 	var line: String = TauntScript.pick(key, when)
+	if when == "meet" and "mind" in boss and boss.mind != null and boss.mind.familiarity() > 0:
+		var again: Array = TauntScript.AGAIN.get(key, [])
+		if not again.is_empty():
+			line = again.pick_random()   # he remembers you
 	if line == "" or boss == null or not is_instance_valid(boss):
 		return ""
 	var bubble = TauntBubbleScript.new()
@@ -585,6 +589,11 @@ func _restore_mind() -> void:
 	if music == null:
 		return
 	boss.mind.restore(Progress.mind_state(music.key_for_scene(scene_file_path)))
+	if boss.mind.familiarity() > 0:
+		var note: String = "%s REMEMBERS YOU" % boss.short_name
+		get_tree().create_timer(1.2).timeout.connect(func():
+			if is_instance_valid(boss) and boss.health > 0.0:
+				GameFeel.floating_text(self, boss.global_position + Vector2(0, -boss.head_height - 50), note, Color(0.75, 0.6, 1.0), 22))
 
 
 func _remember_mind() -> void:

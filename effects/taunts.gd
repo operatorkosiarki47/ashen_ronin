@@ -164,6 +164,23 @@ const LINES: Dictionary = {
 }
 
 
+## "again": a boss that REMEMBERS you (he learned from your last fight).
+const AGAIN: Dictionary = {
+	"warden": ["You again? I remember how you squeal. Let's hear it.", "Back for another melting, you thick little shit?"],
+	"jailer": ["Oh, my favourite prisoner came back. I kept your chains warm.", "I know every way you wriggle now, sweetheart."],
+	"rhino": ["(It knows your smell. It remembers which way you run.)", "(It snorts. It has been waiting. It has been practising.)"],
+	"archer": ["I know where you run now, rabbit. I already aimed there.", "Same footwork, same idiot. One arrow."],
+	"duelist": ["I studied your little dance. It's even worse the second time.", "Ah, the peasant returns. I've memorised all three of your moves."],
+	"monk": ["I meditated on your weakness. It took no time at all.", "Your body remembers my fists. Mine remembers your fear."],
+	"widow": ["Back so soon, darling? I knew you'd crawl back.", "I remember how you breathe when you're scared. Breathe for me."],
+	"shaman": ["The spirits told me your every trick. They were laughing.", "I wove a new storm, just for you. It knows your name."],
+	"reaper": ["Your soul already knows the way to me. Stop resisting.", "I kept your grave open. It missed you."],
+	"fox": ["Hiii again, dumbass! I learned all your moves. All two of them.", "Same tricks? Ha! I'll be behind you before you blink."],
+	"toller": ["The bell remembers you. It's been tolling your name all night.", "Back to the belfry, little corpse? Your rope is ready."],
+	"ronin": ["I learned from you. I'm always learning from you.", "Every time you die, I get better. Thank you."],
+}
+
+
 ## HOW EACH ONE TALKS: seconds per letter, letters per syllable, pitch
 ## wander, volume (dB). The voices themselves are built in effects/sfx.gd.
 const TALK: Dictionary = {

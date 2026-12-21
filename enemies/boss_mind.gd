@@ -39,6 +39,7 @@ const TACTICS := {
 	"greed":  {"on": 0.5,  "off": 0.3,  "text": "WON'T TRADE BLOWS"},
 	"hunt":   {"on": 0.6,  "off": 0.4,  "text": "HUNTS YOU DOWN"},
 	"mercy":  {"on": 0.5,  "off": -1.0, "text": "SHOWS NO MERCY"},
+	"lead":   {"on": 0.5,  "off": 0.3,  "text": "READS YOUR FOOTWORK"},
 }
 ## Tips for the YOU DIED screen: what it adapted to, and how to beat that.
 const TIPS := {
@@ -47,6 +48,7 @@ const TIPS := {
 	"greed": "It counters greedy swings. Strike two or three times, then guard.",
 	"hunt": "It hunts players who keep away. Stand your ground and deflect.",
 	"mercy": "It rushes you when you drink. Heal right after you stagger it, or from far away.",
+	"lead": "It aims where you're GOING, not where you are. Stop and deflect, or change direction as it strikes.",
 }
 
 var boss: Node        # the BossBase this mind belongs to
@@ -58,6 +60,7 @@ var dodges: float = 0.0
 var greed: float = 0.0
 var aggression: float = 0.0
 var distance: float = 0.0
+var strafe: float = 0.0       # how much you sidestep while it winds up (0..1)
 var blows_seen: int = 0      # its blows that reached you (hit, deflected or dodged)
 var potions_seen: int = 0
 
@@ -131,6 +134,8 @@ func _on_action(what: String) -> void:
 			_attack_times.append(_clock)
 		"dodge":
 			_last_dodge = _clock
+		"knife":
+			distance = lerpf(distance, 1.0, MEMORY * 0.5)   # sniping from afar: it will come for you
 		"potion":
 			potions_seen += 1
 			if has("mercy"):
@@ -164,6 +169,11 @@ func tick(delta: float) -> void:
 	# Distance: 0 = in its face, 1 = far away (400+ px beyond where it likes to fight).
 	var d: float = boss.global_position.distance_to(player.global_position)
 	distance = _learn(distance, clampf((d - boss.preferred_distance) / 400.0, 0.0, 1.0))
+	# Footwork: while it winds up, do you sidestep (so its blow misses)?
+	if boss.state == 1 and "velocity" in player:   # (1 = WINDUP)
+		var to_me: Vector2 = (boss.global_position - player.global_position).normalized()
+		var side: float = absf((player.velocity as Vector2).dot(to_me.orthogonal()))
+		strafe = _learn(strafe, clampf(side / 160.0, 0.0, 1.0))
 	# Aggression: swings in the last 4 seconds (6 or more = very aggressive).
 	_attack_times = _attack_times.filter(func(t): return _clock - t < 4.0)
 	aggression = _learn(aggression, clampf(_attack_times.size() / 6.0, 0.0, 1.0))
@@ -178,6 +188,7 @@ func _think() -> void:
 	_switch("dodge", dodges, sure)
 	_switch("greed", maxf(greed, aggression * 0.8), _clock > 6.0)
 	_switch("hunt", distance * (1.0 - aggression), _clock > 8.0)
+	_switch("lead", strafe, sure or _clock > 10.0)
 	_apply_speed()
 
 
@@ -235,7 +246,7 @@ func choose(pool: Array, avoid: Array = []) -> Array:
 	var total: float = 0.0
 	var weights: Array[float] = []
 	for c in pool:
-		var w: float = combo_scores.get(str(c), 1.0)
+		var w: float = combo_scores.get(str(c), 1.0) * _style_bias(c)
 		if c == avoid and pool.size() > 1:
 			w *= 0.05
 		weights.append(w)
@@ -261,7 +272,7 @@ func summary() -> String:
 
 ## For the YOU DIED screen: what it adapted to, and how to beat that.
 func death_tip() -> String:
-	for tactic in ["timing", "dodge", "greed", "mercy", "hunt"]:
+	for tactic in ["timing", "dodge", "lead", "greed", "mercy", "hunt"]:
 		if has(tactic):
 			return TIPS[tactic]
 	return ""
@@ -275,6 +286,7 @@ func to_state() -> Dictionary:
 		"deflects": deflects, "dodges": dodges, "greed": greed,
 		"aggression": aggression, "distance": distance,
 		"blows_seen": blows_seen, "potions_seen": potions_seen,
+		"strafe": strafe,
 		"tactics": tactics.duplicate(), "combo_scores": combo_scores.duplicate(),
 		"remembers_combo": remembers_combo,
 	}
@@ -288,6 +300,7 @@ func restore(state: Dictionary) -> void:
 	greed = float(state.get("greed", 0.0))
 	aggression = float(state.get("aggression", 0.0))
 	distance = float(state.get("distance", 0.0))
+	strafe = float(state.get("strafe", 0.0))
 	blows_seen = int(state.get("blows_seen", 0))
 	potions_seen = int(state.get("potions_seen", 0))
 	var t = state.get("tactics", {})
@@ -305,3 +318,66 @@ func familiarity() -> int:
 		if tactics[tactic]:
 			n += 1
 	return n + (1 if remembers_combo else 0)
+
+
+# ============================ READING YOUR STYLE ============================
+## Once it has seen enough, it picks combos that beat HOW you fight:
+##   you deflect everything -> more red (unblockable) moves and held strikes
+##   you dodge everything   -> longer strings and fast follow-ups (dodges run out)
+##   you're greedy          -> combos that start fast (punish the swing)
+## Each combo's shape is read from its moves (cached).
+var _shapes: Dictionary = {}
+
+func _style_bias(combo: Array) -> float:
+	if blows_seen < SURE or combo.is_empty():
+		return 1.0
+	var shape: Dictionary = _shape(combo)
+	var w: float = 1.0
+	if deflects > 0.45:
+		if shape.unblockable:
+			w *= 1.0 + (deflects - 0.45) * 2.5
+		if shape.held:
+			w *= 1.25
+	if dodges > 0.35:
+		if shape.hits >= 4:
+			w *= 1.35
+		if shape.fast:
+			w *= 1.25
+		if shape.unblockable:
+			w *= 0.75   # you'd only dodge it
+	if maxf(greed, aggression) > 0.5 and shape.first < 0.4:
+		w *= 1.4
+	return w
+
+
+func _shape(combo: Array) -> Dictionary:
+	var key: String = str(combo)
+	if _shapes.has(key):
+		return _shapes[key]
+	var shape := {"hits": combo.size(), "unblockable": false, "fast": false, "held": false, "first": float(combo[0][1])}
+	for hit in combo:
+		var windup: float = float(hit[1])
+		if boss != null and boss.has_method("move_unblockable") and boss.move_unblockable(hit[0]):
+			shape.unblockable = true
+		if windup < 0.32:
+			shape.fast = true
+		if windup >= 0.65:
+			shape.held = true
+	_shapes[key] = shape
+	return shape
+
+
+## READS YOUR FOOTWORK: where to aim, ahead of you (offset from where you are).
+func aim_lead() -> Vector2:
+	if not has("lead") or player == null or not "velocity" in player:
+		return Vector2.ZERO
+	return ((player.velocity as Vector2) * 0.2).limit_length(90.0)
+
+
+## You dodged INTO its red attack (a mikiri): that combo is a bad idea now.
+func on_mikiri() -> void:
+	if boss == null or boss.last_combo.is_empty():
+		return
+	var key: String = str(boss.last_combo)
+	combo_scores[key] = clampf(combo_scores.get(key, 1.0) - 0.35, 0.35, 3.0)
+	dodges = _learn(dodges, 1.0)

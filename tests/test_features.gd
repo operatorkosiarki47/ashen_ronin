@@ -110,6 +110,10 @@ func run() -> void:
 	var hp_scale: float = player.damage_taken_scale
 	var posture: float = dummy.max_posture
 	arena._apply_modifiers()
+	check("modifiers skip a boss you haven't slain yet", player.damage_taken_scale < 1000.0)
+	progress.mark_defeated(arena.scene_file_path)
+	arena._apply_modifiers()
+	progress.defeated.erase(arena.scene_file_path)
 	check("one-hit death: any hit kills", player.damage_taken_scale >= 1000.0)
 	check("no potions, empty sheath", player.potions == 0 and player.knives == 0)
 	check("iron stance: twice the posture", is_equal_approx(dummy.max_posture, posture * 2.0))
@@ -156,6 +160,27 @@ func run() -> void:
 	await frames(60)
 	check("time runs normally again", is_equal_approx(Engine.time_scale, 1.0))
 	check("the hero can be hit again after", player.mikiri_timer < 1.0)
+
+	# ---------- 9) The mind: style reading, footwork, memory ----------
+	var BossMindScript = load("res://enemies/boss_mind.gd")
+	var m = BossMindScript.new(dummy)
+	m.blows_seen = 10
+	m.deflects = 0.9
+	var red_combo: Array = [[PIERCE, 0.5]]
+	var plain_combo: Array = [[0, 0.5]]
+	check("a deflector faces more red moves (%.2f vs %.2f)" % [m._style_bias(red_combo), m._style_bias(plain_combo)], m._style_bias(red_combo) > m._style_bias(plain_combo) * 1.5)
+	m.deflects = 0.0
+	m.dodges = 0.8
+	var long_combo: Array = [[0, 0.5], [0, 0.25], [0, 0.25], [0, 0.25]]
+	check("a dodger faces longer, faster strings", m._style_bias(long_combo) > m._style_bias(plain_combo))
+	m.player = player
+	m.tactics["lead"] = true
+	player.velocity = Vector2(200, 0)
+	check("reads footwork: aims ahead of a moving player", m.aim_lead().x > 20.0)
+	player.velocity = Vector2.ZERO
+	var m2 = BossMindScript.new(dummy)
+	m2.restore(m.to_state())
+	check("what it learned survives between fights", m2.has("lead") and is_equal_approx(m2.dodges, 0.8) and m2.blows_seen == 10 and m2.familiarity() >= 1)
 
 	print("DONE  %d failure(s)" % failures)
 	quit(failures)
