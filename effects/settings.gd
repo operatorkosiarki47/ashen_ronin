@@ -29,6 +29,10 @@ var flash_amount: float = 1.0
 var colorblind: bool = false
 var taunts: bool = true   # bosses taunt you (crude language)
 
+## Every setting above, as first set (a NEW game file starts from these).
+const KEYS: Array = ["master_volume", "sfx_volume", "music_volume", "muted", "deflect_ring", "shake_amount", "flash_amount", "colorblind", "taunts"]
+var _defaults: Dictionary = {}
+
 const PERIL_RED := Color(1.0, 0.18, 0.1)
 const PERIL_CB := Color(1.0, 0.3, 1.0)
 const CUE_WHITE := Color(1.0, 1.0, 1.0)
@@ -54,6 +58,8 @@ func _ready() -> void:
 			var index: int = AudioServer.bus_count - 1
 			AudioServer.set_bus_name(index, bus_name)
 			AudioServer.set_bus_send(index, "Master")
+	for k in KEYS:
+		_defaults[k] = get(k)
 	if Engine.get_main_loop().get_script() == null:
 		_bring_old_saves()
 	load_settings()
@@ -148,3 +154,15 @@ func _bring_old_saves() -> void:
 		var old_file: String = old_dir.path_join(file)
 		if FileAccess.file_exists(old_file) and not FileAccess.file_exists("user://" + file):
 			DirAccess.copy_absolute(old_file, ProjectSettings.globalize_path("user://" + file))
+
+
+## A game file's own settings (effects/progress.gd use_slot): back to the
+## defaults, then whatever that file saved.
+func use_file(path: String) -> void:
+	save_path = path
+	for k in _defaults:
+		set(k, _defaults[k])
+	if has_method("reset_controls"):
+		call("reset_controls")
+	load_settings()
+	apply()

@@ -265,3 +265,43 @@ func death_tip() -> String:
 		if has(tactic):
 			return TIPS[tactic]
 	return ""
+
+
+# ============================ MEMORY BETWEEN FIGHTS ============================
+## What it remembers about you, to keep in the game file (effects/progress.gd).
+## A boss you've fought before starts the next fight already adapted.
+func to_state() -> Dictionary:
+	return {
+		"deflects": deflects, "dodges": dodges, "greed": greed,
+		"aggression": aggression, "distance": distance,
+		"blows_seen": blows_seen, "potions_seen": potions_seen,
+		"tactics": tactics.duplicate(), "combo_scores": combo_scores.duplicate(),
+		"remembers_combo": remembers_combo,
+	}
+
+
+func restore(state: Dictionary) -> void:
+	if state.is_empty():
+		return
+	deflects = float(state.get("deflects", 0.0))
+	dodges = float(state.get("dodges", 0.0))
+	greed = float(state.get("greed", 0.0))
+	aggression = float(state.get("aggression", 0.0))
+	distance = float(state.get("distance", 0.0))
+	blows_seen = int(state.get("blows_seen", 0))
+	potions_seen = int(state.get("potions_seen", 0))
+	var t = state.get("tactics", {})
+	tactics = t.duplicate() if t is Dictionary else {}
+	var c = state.get("combo_scores", {})
+	combo_scores = c.duplicate() if c is Dictionary else {}
+	remembers_combo = bool(state.get("remembers_combo", false))
+	_apply_speed()
+
+
+## How much it knows about you (0 = a stranger), for the menu.
+func familiarity() -> int:
+	var n: int = 0
+	for tactic in tactics:
+		if tactics[tactic]:
+			n += 1
+	return n + (1 if remembers_combo else 0)

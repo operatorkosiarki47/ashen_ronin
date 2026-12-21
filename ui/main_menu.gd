@@ -95,6 +95,7 @@ func _ready() -> void:
 		settings_button.grab_focus())
 	settings_panel.visible = false
 	quit_button.pressed.connect(func(): get_tree().quit())
+	_add_file_button()
 	next_card().grab_focus()
 
 
@@ -669,3 +670,21 @@ func _update_secret_card() -> void:
 	secret_card.visible = secret_unlocked()
 	var best: Dictionary = _progress().record(SECRET_FIGHT[2], false)
 	secret_card.text = "✦   %s   ✦" % SECRET_FIGHT[0] + ("" if best.is_empty() else "      best %s %s" % [_progress().format_time(float(best.time)), best.rank])
+
+
+# ============================ GAME FILE ============================
+## "File 2": back to the game-file screen (ui/save_select.gd).
+func _add_file_button() -> void:
+	var slot: int = _progress().slot
+	if slot <= 0:
+		return
+	var b := Button.new()
+	b.name = "FileButton"
+	b.text = "File %d" % slot
+	b.tooltip_text = "Change game file"
+	b.custom_minimum_size = Vector2(0, 40)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row: Node = quit_button.get_parent()
+	row.add_child(b)
+	row.move_child(b, quit_button.get_index())
+	b.pressed.connect(func(): get_tree().change_scene_to_file("res://ui/save_select.tscn"))

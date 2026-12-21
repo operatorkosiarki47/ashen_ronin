@@ -47,6 +47,7 @@ func _ready() -> void:
 		player.potions = boss.player_potions
 	if run != null:
 		_apply_mode()
+	_restore_mind()
 	# THE MUSIC: his own theme. It sinks when he falls and swells with an
 	# extra layer when he rises for the second phase (effects/music.gd).
 	var music: Node = get_node_or_null("/root/Music")
@@ -78,6 +79,7 @@ func _ready() -> void:
 		if fight_over:
 			return
 		fight_over = true
+		_remember_mind()
 		if music != null:
 			music.fade_out(1.5)
 		_kill_line = _taunt("kill")
@@ -152,6 +154,7 @@ func _physics_process(delta: float) -> void:
 
 ## Leaving the fight (menu, retry, next boss): the music fades quickly.
 func _exit_tree() -> void:
+	_remember_mind()
 	var music: Node = get_node_or_null("/root/Music")
 	if music != null and music.current == music.key_for_scene(scene_file_path):
 		music.fade_out(0.4)
@@ -216,6 +219,7 @@ func _stats_line() -> String:
 
 # ============================ ENDINGS ============================
 func _show_victory() -> void:
+	_remember_mind()
 	if run != null and run.is_rush():
 		_rush_victory()
 		return
@@ -559,3 +563,34 @@ func _taunt(when: String) -> String:
 	bubble.voice = key
 	add_child(bubble)
 	return line
+
+
+# ============================ THE BOSS REMEMBERS YOU ============================
+## What the boss learned about you lives in the game file: the next fight
+## with him starts where this one left off. Only normal fights TEACH him
+## (hard mode, the rush and modifiers face what he learned, and don't change it).
+var _mind_saved: bool = false
+
+func _restore_mind() -> void:
+	if not Progress.persist:
+		return   # (tests: every fight starts from a stranger)
+	if boss == null or not "mind" in boss or boss.mind == null:
+		return
+	var music: Node = get_node_or_null("/root/Music")
+	if music == null:
+		return
+	boss.mind.restore(Progress.mind_state(music.key_for_scene(scene_file_path)))
+
+
+func _remember_mind() -> void:
+	if not Progress.persist:
+		return
+	if _mind_saved or boss == null or not is_instance_valid(boss) or not "mind" in boss or boss.mind == null:
+		return
+	if run != null and (run.mode != "normal" or not run.modifiers.is_empty()):
+		return
+	var music: Node = get_node_or_null("/root/Music")
+	if music == null:
+		return
+	_mind_saved = true
+	Progress.store_mind(music.key_for_scene(scene_file_path), boss.mind.to_state())
