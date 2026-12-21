@@ -28,6 +28,8 @@ enum State { IDLE, WINDUP, ATTACK, RECOVER, STAGGER, BROKEN, EXECUTED, ENRAGE, D
 
 ## Sent once, when its health reaches zero for good. The arena shows the victory screen.
 signal defeated
+## Sent when its first health bar runs out and it falls (before rising again).
+signal fell
 ## Sent when it rises again for its second phase.
 signal risen
 
@@ -511,6 +513,7 @@ func _blade_tip() -> Vector2:
 ## Health hit zero for the first time: it FALLS... but it isn't over.
 func _fall_for_rebirth() -> void:
 	_change_state(State.REBORN)
+	fell.emit()
 	body.color = color_broken
 	posture = 0.0
 	enrage_pending = false

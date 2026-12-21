@@ -17,17 +17,35 @@ func _ready() -> void:
 	if "player_potions" in boss:
 		player.max_potions = boss.player_potions
 		player.potions = boss.player_potions
+	# THE MUSIC: his own theme. It sinks when he falls and swells with an
+	# extra layer when he rises for the second phase (effects/music.gd).
+	var music: Node = get_node_or_null("/root/Music")
+	if music != null:
+		music.play_theme(music.key_for_scene(scene_file_path))
+		boss.fell.connect(music.hush)
+		boss.risen.connect(music.rise_up)
 	boss.defeated.connect(func():
 		if fight_over:
 			return
 		fight_over = true
+		if music != null:
+			music.fade_out(3.0)
 		_clear_attacks()
 		end_screen.show_result("VICTORY", Color(1.0, 0.85, 0.3), _victory_text(), 2.0))
 	player.died.connect(func():
 		if fight_over:
 			return
 		fight_over = true
+		if music != null:
+			music.fade_out(1.5)
 		end_screen.show_result("YOU DIED", Color(0.85, 0.15, 0.15), _death_text(), 1.5))
+
+
+## Leaving the fight (menu, retry, next boss): the music fades quickly.
+func _exit_tree() -> void:
+	var music: Node = get_node_or_null("/root/Music")
+	if music != null and music.current == music.key_for_scene(scene_file_path):
+		music.fade_out(0.4)
 
 
 ## The boss fell: its attacks still on their way (red circles, rings of

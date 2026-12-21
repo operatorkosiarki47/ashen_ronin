@@ -6,10 +6,11 @@ extends Node
 ## AUDIO BUSES work like a mixing desk: every sound goes into a "bus"
 ## (a channel), each bus has a volume fader, and buses flow into "Master".
 ##   sound effects -> [SFX bus] -> [Master bus] -> your speakers
-## Later, music gets its own "Music" bus and its own slider.
+##   boss themes   -> [Music bus] -> [Master bus]   (effects/music.gd)
 ## (See them in Godot: the "Audio" tab at the bottom of the editor.)
 
 const SFX_BUS: String = "SFX"
+const MUSIC_BUS: String = "Music"
 
 ## Where the settings are saved. "user://" is a folder Godot gives every game
 ## (on Windows: %APPDATA%\Godot\app_userdata\parry the platypus).
@@ -17,6 +18,7 @@ var save_path: String = "user://settings.cfg"
 
 var master_volume: float = 0.8   # 0.0 = silent, 1.0 = full
 var sfx_volume: float = 1.0
+var music_volume: float = 0.7
 var muted: bool = false
 ## Gameplay: the ring around the hero that shows when to deflect (effects/deflect_cue.gd).
 var deflect_ring: bool = true
@@ -24,12 +26,13 @@ var deflect_ring: bool = true
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # F11 works even while paused
-	# Create the SFX bus (if the project doesn't have one yet), flowing into Master.
-	if AudioServer.get_bus_index(SFX_BUS) == -1:
-		AudioServer.add_bus()
-		var index: int = AudioServer.bus_count - 1
-		AudioServer.set_bus_name(index, SFX_BUS)
-		AudioServer.set_bus_send(index, "Master")
+	# Create the SFX and Music buses (if the project doesn't have them yet), flowing into Master.
+	for bus_name in [SFX_BUS, MUSIC_BUS]:
+		if AudioServer.get_bus_index(bus_name) == -1:
+			AudioServer.add_bus()
+			var index: int = AudioServer.bus_count - 1
+			AudioServer.set_bus_name(index, bus_name)
+			AudioServer.set_bus_send(index, "Master")
 	load_settings()
 	apply()
 
@@ -44,6 +47,11 @@ func set_sfx_volume(value: float) -> void:
 	apply()
 
 
+func set_music_volume(value: float) -> void:
+	music_volume = clampf(value, 0.0, 1.0)
+	apply()
+
+
 func set_muted(value: bool) -> void:
 	muted = value
 	apply()
@@ -53,6 +61,7 @@ func set_muted(value: bool) -> void:
 func apply() -> void:
 	_set_bus("Master", master_volume, muted)
 	_set_bus(SFX_BUS, sfx_volume, false)
+	_set_bus(MUSIC_BUS, music_volume, false)
 
 
 func _set_bus(bus_name: String, volume: float, force_mute: bool) -> void:
@@ -67,6 +76,7 @@ func save_settings() -> void:
 	var config := ConfigFile.new()
 	config.set_value("audio", "master_volume", master_volume)
 	config.set_value("audio", "sfx_volume", sfx_volume)
+	config.set_value("audio", "music_volume", music_volume)
 	config.set_value("audio", "muted", muted)
 	config.set_value("gameplay", "deflect_ring", deflect_ring)
 	config.save(save_path)
@@ -78,6 +88,7 @@ func load_settings() -> void:
 		return  # first time playing: keep the defaults
 	master_volume = config.get_value("audio", "master_volume", master_volume)
 	sfx_volume = config.get_value("audio", "sfx_volume", sfx_volume)
+	music_volume = config.get_value("audio", "music_volume", music_volume)
 	muted = config.get_value("audio", "muted", muted)
 	deflect_ring = config.get_value("gameplay", "deflect_ring", deflect_ring)
 
