@@ -58,6 +58,10 @@ func _ready() -> void:
 		boss.risen.connect(music.rise_up)
 	_watch_player()
 	boss.combo_mastered.connect(_on_combo_mastered)
+	if "mind" in boss and boss.mind != null:
+		boss.mind.adapted.connect(func(tactic: String, _text: String):
+			if tactic == "arms" and boss.mind._clock > 3.0 and not get_tree().paused:
+				_taunt.call_deferred("arms"))
 	# Phase two: tell the player what a perfect defence now earns.
 	boss.risen.connect(func():
 		if run != null and run.reckonings_enabled and player.has_flag("reckoning"):
@@ -582,10 +586,15 @@ func _taunt(when: String) -> String:
 	var music: Node = get_node_or_null("/root/Music")
 	var key: String = music.key_for_scene(scene_file_path) if music != null else ""
 	var line: String = TauntScript.pick(key, when)
+	if when == "arms":
+		var lines: Array = TauntScript.ARMS.get(str(player.weapon_id), [])
+		line = "" if lines.is_empty() else lines.pick_random()
 	if when == "meet" and "mind" in boss and boss.mind != null and boss.mind.familiarity() > 0:
 		var again: Array = TauntScript.AGAIN.get(key, [])
 		if not again.is_empty():
 			line = again.pick_random()   # he remembers you
+		if boss.mind.has("arms") and randf() < 0.5:
+			line = TauntScript.ARMS.get(str(player.weapon_id), [line]).pick_random()   # ...and your weapon
 	if line == "" or boss == null or not is_instance_valid(boss):
 		return ""
 	var bubble = TauntBubbleScript.new()

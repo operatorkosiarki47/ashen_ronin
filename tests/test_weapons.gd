@@ -207,6 +207,15 @@ func run() -> void:
 	check("...but a new weapon surprises it", not other_mind.has("arms"))
 	mind.tactics.erase("arms")
 
+	var runn: Node = root.get_node("Run")
+	runn.taunts_enabled = true
+	var line: String = current_scene._taunt("arms")
+	check("...and he TAUNTS your weapon: '%s'" % line, line != "" and line in load("res://effects/taunts.gd").ARMS["odachi"])
+	for t in current_scene.get_children():
+		if t.name.begins_with("Taunt"):
+			t.queue_free()
+	runn.taunts_enabled = false
+
 	# ---------- Charms ----------
 	await fresh("odachi")
 	var base_heal: float = player.potion_heal

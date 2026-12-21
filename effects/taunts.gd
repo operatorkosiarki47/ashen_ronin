@@ -203,3 +203,33 @@ const TALK: Dictionary = {
 static func pick(boss_key: String, when: String) -> String:
 	var lines: Array = LINES.get(boss_key, {}).get(when, [])
 	return "" if lines.is_empty() else lines.pick_random()
+
+
+## "arms": when he figures out your weapon (BossMind tactic "arms"),
+## he lets you know what he thinks of it. Any boss, any voice.
+const ARMS: Dictionary = {
+	"katana": [
+		"A katana. How original. Every dead fool in this land carried one.",
+		"Nice little butter knife. Let's see if you can parry with it.",
+	],
+	"odachi": [
+		"That oversized plank is too slow, you lumbering idiot. I'll be inside it before you lift it.",
+		"Compensating for something with that giant sword? I'll make it your coffin lid.",
+		"Swing that slab one more time. I'll gut you while you wind up.",
+	],
+	"daggers": [
+		"Two little toothpicks and a lot of running. Run out of breath yet?",
+		"Dance all you like, rat. Your legs give out before my arms do.",
+		"Stop scratching me with those needles and fight like a man.",
+	],
+	"yari": [
+		"A stick with a point. Once I'm past the tip, you're just a coward holding a broom.",
+		"Keep poking from over there. I'm coming to shove that pole down your throat.",
+		"All reach, no balls. Let me get close.",
+	],
+	"talisman": [
+		"Paper and sparks? I've pissed out bigger fires than you.",
+		"Burn me all you want, witch. Your little embers run out. My patience doesn't.",
+		"Cute magic trick. Now watch me walk straight through it.",
+	],
+}
