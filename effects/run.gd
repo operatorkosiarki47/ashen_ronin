@@ -32,12 +32,14 @@ var rush_hits: int = 0
 ## Tests: no intros, hazards or barrels unless a test turns them on.
 var intros_enabled: bool = true
 var hazards_enabled: bool = true
+var reckonings_enabled: bool = true
 
 
 func _ready() -> void:
 	if Engine.get_main_loop().get_script() != null:
 		intros_enabled = false
 		hazards_enabled = false
+		reckonings_enabled = false
 
 
 func is_hard() -> bool:

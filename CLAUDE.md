@@ -25,6 +25,7 @@
 - `effects/run.gd` (autoload `Run`): mode normal / hard / rush, `intro_pending` (set when a boss is PICKED, not on retry), rush state. Hard-mode and rush numbers live here.
 - `levels/boss_arena.gd`: also fight stats, `rank_for()`, records (`Progress.submit_record`), rush flow, intro (`ui/boss_intro.gd`), crosshair (`ui/crosshair.gd`).
 - `player/knife.gd`: throwing knives (Ctrl, `throw` action). Player: `receive_blast()`, mikiri (`_try_mikiri`, dodge INTO a red attack), `damaged` signal. Boss: `receive_mikiri()`, `receive_blast()`, `windup_scale`.
+- `ui/qte.gd`: the RECKONING trials (skill, keys, mash, targets, rhythm, soul, lanterns; `SETS` = 2 per boss). Phase 2 only: `BossBase.combo_mastered` (whole combo deflected, cooldown 14 s) -> `boss_arena._on_combo_mastered` (slow-mo, pause, trial, `boss.receive_reckoning`). Off in tests (`Run.reckonings_enabled`); tests press with `qte.test_strike`.
 - `levels/barrel.gd`, `levels/hazard.gd` (vents / falling things): placed by `ArenaDecor._add_dangers()` (`DANGERS` table).
 - Autoloads: `Settings`, `Sfx` (synthesized sounds, cache `SOUND_VERSION`), `Progress`, `Music` (boss themes from `effects/music_composer.gd`, built in a background thread, cached in `user://music_cache`, bump `MUSIC_VERSION` when a theme changes).
 - `effects/game_feel.gd`: hitstop, shake, floating text, glints, shared unshaded material. `effects/deflect_cue.gd`: the timing ring.

@@ -10,6 +10,7 @@ extends Node2D
 const MainMenuScript = preload("res://ui/main_menu.gd")
 const BossIntroScript = preload("res://ui/boss_intro.gd")
 const CrosshairScript = preload("res://ui/crosshair.gd")
+const QteScript = preload("res://ui/qte.gd")
 
 @onready var player: Node = $Player
 @onready var end_screen: CanvasLayer = $EndScreen
@@ -19,7 +20,9 @@ var run: Node                  # the Run autoload (mode: normal / hard / rush)
 var intro: Node = null         # the boss intro, while it plays
 
 ## This fight's numbers (shown on the victory screen).
-var stats: Dictionary = {"time": 0.0, "deflects": 0, "hits": 0, "potions": 0, "knives": 0, "mikiri": 0}
+var stats: Dictionary = {"time": 0.0, "deflects": 0, "hits": 0, "potions": 0, "knives": 0, "mikiri": 0, "reckonings": 0}
+var reckoning_active: bool = false
+var _last_trial: String = ""
 
 
 func _ready() -> void:
@@ -39,6 +42,11 @@ func _ready() -> void:
 		boss.fell.connect(music.hush)
 		boss.risen.connect(music.rise_up)
 	_watch_player()
+	boss.combo_mastered.connect(_on_combo_mastered)
+	# Phase two: tell the player what a perfect defence now earns.
+	boss.risen.connect(func():
+		if run != null and run.reckonings_enabled:
+			GameFeel.floating_text(self, player.global_position + Vector2(0, -130), "Deflect a whole combo to earn a RECKONING", Color(1.0, 0.8, 0.45), 18))
 	boss.defeated.connect(func():
 		if fight_over:
 			return
@@ -140,7 +148,7 @@ func par_time() -> float:
 ## 100 points to start: hits taken and potions drunk cost points, deflects
 ## and mikiri counters earn some back, and every 2 s over par costs one.
 static func rank_for(s: Dictionary, par: float) -> String:
-	var score: float = 100.0 - s.hits * 9.0 - s.potions * 5.0 + minf(s.deflects, 30) * 0.6 + s.mikiri * 3.0 - maxf(s.time - par, 0.0) * 0.5
+	var score: float = 100.0 - s.hits * 9.0 - s.potions * 5.0 + minf(s.deflects, 30) * 0.6 + s.mikiri * 3.0 + s.get("reckonings", 0) * 4.0 - maxf(s.time - par, 0.0) * 0.5
 	if score >= 90.0:
 		return "S"
 	if score >= 75.0:
@@ -159,6 +167,8 @@ func _stats_line() -> String:
 	var line: String = "Time %s   ·   Deflects %d   ·   Hits taken %d   ·   Potions %d" % [Progress.format_time(stats.time), stats.deflects, stats.hits, stats.potions]
 	if stats.mikiri > 0:
 		line += "   ·   Mikiri %d" % stats.mikiri
+	if stats.reckonings > 0:
+		line += "   ·   Reckonings %d" % stats.reckonings
 	return line
 
 
@@ -233,3 +243,117 @@ func _rush_victory() -> void:
 func _death_text() -> String:
 	var tip: String = boss.mind.death_tip() if "mind" in boss and boss.mind != null else ""
 	return boss.death_hint + ("\n" + tip if tip != "" else "")
+
+
+# ============================ THE RECKONING ============================
+## Second phase: the player deflected a whole combo.
+##   1. SLOW-MOTION: the world nearly stops, the camera leans in, a flash.
+##   2. TIME STANDS STILL: one of the boss's trials (ui/qte.gd).
+##   3. Passed: the hero vanishes and reappears behind him in one huge
+##      slash, in slow motion. Failed: the moment passes, he shoves you off.
+func _on_combo_mastered() -> void:
+	if reckoning_active or fight_over or run == null or not run.reckonings_enabled:
+		return
+	if player.health <= 0.0 or player.state == 5:   # (5 = CRITICAL: mid-finisher)
+		return
+	reckoning_active = true
+	var hitstop_was: bool = GameFeel.hitstop_enabled
+	GameFeel.hitstop_enabled = false
+	var sfx: Node = get_node("/root/Sfx")
+	# 1. The world slows to a crawl.
+	Engine.time_scale = 0.12
+	sfx.play("stance_break", 0.0, 0.0, 0.55)
+	sfx.play("glint", 0.0, 0.0, 0.6)
+	GameFeel.screen_pulse(player, 1.0)
+	GameFeel.shockwave(self, boss.global_position, Color(1.0, 0.8, 0.4, 0.9), 220.0)
+	GameFeel.floating_text(self, boss.global_position + Vector2(0, -boss.head_height - 60), "RECKONING", Color(1.0, 0.82, 0.4), 36)
+	player.punch_zoom(0.18)
+	await get_tree().create_timer(0.5, true, false, true).timeout
+	while get_tree().paused and not fight_over:   # the pause menu was opened: wait
+		await get_tree().process_frame
+	if fight_over or not is_inside_tree():
+		_reckoning_done(hitstop_was)
+		return
+	# 2. Time stands still.
+	Engine.time_scale = 1.0
+	get_tree().paused = true
+	var qte = QteScript.new()
+	qte.name = "Reckoning"
+	var entry: Array = QteScript.pick(get_node("/root/Music").key_for_scene(scene_file_path), _last_trial)
+	_last_trial = entry[0] + entry[1]
+	qte.setup(entry)
+	qte.speed = 1.15 if run.is_hard() else 1.0
+	add_child(qte)
+	var result: Dictionary = await qte.finished
+	get_tree().paused = false
+	# 3. The blow (or the shove).
+	if result.score >= QteScript.PASS:
+		await _reckoning_strike(result.score, result.perfect)
+	else:
+		_reckoning_fail()
+	_reckoning_done(hitstop_was)
+
+
+func _reckoning_done(hitstop_was: bool) -> void:
+	Engine.time_scale = 1.0
+	GameFeel.hitstop_enabled = hitstop_was
+	reckoning_active = false
+
+
+func _reckoning_strike(score: float, perfect: bool) -> void:
+	stats.reckonings += 1
+	var sfx: Node = get_node("/root/Sfx")
+	var from: Vector2 = player.global_position
+	var through: Vector2 = boss.global_position - from
+	if through.length() < 1.0:
+		through = Vector2.UP
+	player._change_state(0)   # MOVE
+	player._set_pass_through_enemies(true)   # (solid again once out of his body)
+	# Behind him (unless a wall is there: then beside him, on our side).
+	var target: Vector2 = boss.global_position + through.normalized() * 80.0
+	if player.test_move(player.global_transform, target - from):
+		target = boss.global_position - through.normalized() * 70.0
+	player.mikiri_timer = 1.2   # untouchable through the whole blow
+	Engine.time_scale = 0.2
+	# A trail of ghosts along the dash, then the hero is just... there.
+	for k in 6:
+		player.global_position = from.lerp(target, (k + 1) / 6.0)
+		player._leave_afterimage()
+	player.global_position = target
+	player.velocity = Vector2.ZERO
+	player.facing = (boss.global_position - target).normalized()
+	# One huge slash line through him.
+	var slash := Line2D.new()
+	slash.width = 10.0
+	slash.default_color = Color(1.0, 0.95, 0.85)
+	slash.material = GameFeel.unshaded()
+	slash.z_index = 8
+	var chest := Vector2(0, -boss.body_center)
+	var dir: Vector2 = through.normalized()
+	slash.points = PackedVector2Array([from + chest * 0.5 - dir * 40.0, target + chest * 0.5 + dir * 40.0])
+	add_child(slash)
+	var fade := slash.create_tween().set_ignore_time_scale(true)
+	fade.tween_property(slash, "width", 0.0, 0.5).set_ease(Tween.EASE_IN)
+	fade.tween_callback(slash.queue_free)
+	sfx.play("critical", 4.0, 0.0, 0.8)
+	sfx.play("deflect", 0.0, 0.0, 0.5)
+	GameFeel.impact(self, boss.global_position + chest, dir, Color(1.0, 0.85, 0.5), 3.0)
+	GameFeel.blood(self, boss.global_position + chest, boss.global_position, dir, 3.0)
+	player.kick(dir, 18.0)
+	player.punch_zoom(0.2)
+	player.shake(12.0, 0.5)
+	GameFeel.screen_pulse(player, 1.0)
+	boss.receive_reckoning(score, perfect)
+	if perfect:
+		GameFeel.floating_text(self, player.global_position + Vector2(0, -120), "PERFECT RECKONING", Color(1.0, 0.9, 0.5), 26)
+	await get_tree().create_timer(0.7, true, false, true).timeout
+	# Time comes back up to speed.
+	for k in 6:
+		Engine.time_scale = lerpf(0.2, 1.0, (k + 1) / 6.0)
+		await get_tree().create_timer(0.05, true, false, true).timeout
+
+
+func _reckoning_fail() -> void:
+	GameFeel.floating_text(self, player.global_position + Vector2(0, -110), "THE MOMENT PASSES", Color(0.85, 0.35, 0.3), 22)
+	get_node("/root/Sfx").play("heavy_swing", 0.0, 0.05, 0.8)
+	player.receive_blast(8.0, boss.global_position)

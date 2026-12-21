@@ -19,7 +19,7 @@ func _initialize() -> void:
 	GameFeel.hitstop_enabled = false
 	root.get_node("Settings").save_path = "user://test_settings_%d.cfg" % OS.get_process_id()
 	root.get_node("Progress").save_path = "user://test_progress_%d.cfg" % OS.get_process_id()
-	create_timer(120.0, true, false, true).timeout.connect(func():
+	create_timer(200.0, true, false, true).timeout.connect(func():
 		print("FAIL  test timed out (stuck?)")
 		quit(99))
 	go.call_deferred()
@@ -232,6 +232,108 @@ func go() -> void:
 	await close(arena)
 	run.intros_enabled = false
 
+	await reckoning_checks()
+
 	progress.reset()
 	print("\n%s" % ("ALL PASSED" if failures == 0 else "%d FAILED" % failures))
 	quit(failures)
+
+
+# ---------------- THE RECKONING ----------------
+func reckoning_checks() -> void:
+	var Qte = load("res://ui/qte.gd")
+	var arena: Node = await open("res://levels/warden_arena.tscn", Vector2(0, -80))
+	var boss: Node = arena.boss
+	var player: Node = arena.get_node("Player")
+	boss.set_physics_process(false)
+	var fired: Array = [0]
+	boss.combo_mastered.connect(func(): fired[0] += 1)
+	var fake := Hitbox.new()
+	boss.add_child(fake)
+	fake.attacker = boss
+	# First phase: deflecting a whole combo does nothing special.
+	boss._start_combo([[0, 0.5], [0, 0.5], [0, 0.5]])
+	for i in 3:
+		boss._on_player_resolved("deflected", fake)
+	boss._change_state(3)   # RECOVER
+	check("first phase: a fully deflected combo is just a combo", fired[0] == 0)
+	boss.second_phase = true
+	boss._start_combo([[0, 0.5], [0, 0.5], [0, 0.5]])
+	boss._on_player_resolved("deflected", fake)
+	boss._on_player_resolved("hit", fake)
+	boss._on_player_resolved("deflected", fake)
+	boss._change_state(3)
+	check("second phase: a combo that hit you once earns nothing", fired[0] == 0)
+	boss._start_combo([[0, 0.5], [0, 0.5], [0, 0.5]])
+	for i in 3:
+		boss._on_player_resolved("deflected", fake)
+	boss._change_state(3)
+	check("second phase: every hit deflected -> RECKONING", fired[0] == 1)
+	boss._start_combo([[0, 0.5], [0, 0.5], [0, 0.5]])
+	for i in 3:
+		boss._on_player_resolved("deflected", fake)
+	boss._change_state(3)
+	check("...but not again right away (cooldown)", fired[0] == 1)
+
+	# The whole flow in the arena: slow-mo, a trial, the blow.
+	run.reckonings_enabled = true
+	boss.state = 3
+	boss.posture = 0.0
+	var hp: float = boss.health
+	arena._on_combo_mastered()
+	await frames(50)
+	var qte: Node = arena.get_node_or_null("Reckoning")
+	check("time stands still: a trial appears", qte != null and paused)
+	if qte != null:
+		qte._phase = "play"
+		qte._end(1.0, true)
+		await frames(140)
+	check("a PERFECT trial: the hero strikes through him (-%d) and his stance breaks" % int(hp - boss.health), hp - boss.health > 10.0 and boss.state == 5 and arena.stats.reckonings == 1)
+	check("...and time runs normally again", not paused and Engine.time_scale == 1.0 and not arena.reckoning_active)
+	run.reckonings_enabled = false
+	await close(arena)
+
+	# Every boss has two trials, and every one of them runs and ends.
+	var keys := ["warden", "jailer", "rhino", "archer", "duelist", "monk", "widow", "shaman", "reaper", "fox", "toller"]
+	var all_two := true
+	for k in keys:
+		all_two = all_two and Qte.SETS.has(k) and Qte.SETS[k].size() == 2
+	check("every boss has two trials of his own", all_two)
+	var kinds := {}
+	for k in keys:
+		for entry in Qte.SETS[k]:
+			kinds[entry[0] + "/" + entry[1]] = entry
+	var ended := 0
+	for name in kinds:
+		var q = Qte.new()
+		q.setup(kinds[name])
+		var got: Array = []
+		q.finished.connect(func(r): got.append(r))
+		root.add_child(q)
+		var t0: int = Time.get_ticks_msec()
+		while got.is_empty() and Time.get_ticks_msec() - t0 < 9000:
+			await process_frame
+		if got.is_empty():
+			print("      %s never ended" % name)
+			q.queue_free()
+		else:
+			ended += 1
+	check("all %d kinds of trial run and end on their own (%d)" % [kinds.size(), ended], ended == kinds.size())
+
+	# The bouncing needle: strike on the mark each time -> passed.
+	var sk = Qte.new()
+	sk.setup(["skill", "", "T", "t"])
+	var res: Array = []
+	sk.finished.connect(func(r): res.append(r))
+	root.add_child(sk)
+	await frames(30)
+	var dirs: Array = []
+	for i in 3:
+		dirs.append(sk._sk_dir)
+		sk._sk_angle = sk._sk_zone
+		sk.test_strike = true
+		await process_frame
+		await process_frame
+	await frames(60)
+	check("skill check: three strikes on the mark -> passed, perfect", not res.is_empty() and res[0].score == 1.0 and res[0].perfect)
+	check("...the needle bounced the other way each time", dirs.size() == 3 and dirs[0] != dirs[1] and dirs[1] != dirs[2])

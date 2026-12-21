@@ -32,6 +32,9 @@ signal defeated
 signal fell
 ## Sent when it rises again for its second phase.
 signal risen
+## Second phase only: the player deflected this whole combo. The arena
+## starts a RECKONING (ui/qte.gd).
+signal combo_mastered
 
 const GROUND_STRIKE: PackedScene = preload("res://enemies/lightning_strike.tscn")
 ## The weapon outline flashes this long before a hit lands: deflect NOW.
@@ -103,6 +106,12 @@ var player_potions: int = 2   # potions the player starts this fight with (set p
 ## Hard mode: windups take this fraction of their usual time (1 = normal).
 var windup_scale: float = 1.0
 var mikiris_taken: int = 0   # (stats, tests)
+## THE RECKONING: at most once every this many seconds.
+var reckoning_cooldown: float = 14.0
+var _reckon_timer: float = 0.0
+var _combo_deflects: int = 0     # this combo: hits the player deflected
+var _combo_clean: bool = true     # ...and none of it hit or was dodged
+var _watching_player: Node = null
 ## The second phase: set by each boss in _init().
 var second_phase_name: String = ""      # e.g. "THE IRON WARDEN, UNCHAINED"
 var second_phase_color: Color = Color(0.5, 0.08, 0.08)
@@ -178,6 +187,10 @@ func _physics_process(delta: float) -> void:
 		player = get_tree().get_first_node_in_group("player")
 	if player != null and mind.player != player:
 		mind.watch(player)
+	if player != null and _watching_player != player and player.has_signal("attack_resolved"):
+		_watching_player = player
+		player.attack_resolved.connect(_on_player_resolved)
+	_reckon_timer = maxf(_reckon_timer - delta, 0.0)
 	mind.tick(delta)
 	live_strikes = live_strikes.filter(func(s): return is_instance_valid(s))
 	hit_streak_timer -= delta
@@ -260,6 +273,8 @@ func _idle_wait() -> float:
 
 func _start_combo(chosen: Array) -> void:
 	combo = chosen
+	_combo_deflects = 0
+	_combo_clean = true
 	last_combo = chosen
 	combo_index = 0
 	_on_combo_start()
@@ -296,6 +311,8 @@ func is_last_hit() -> bool:
 func _change_state(new_state: State) -> void:
 	for hb in hitboxes:
 		hb.stop()
+	if new_state == State.RECOVER and state != State.RECOVER:
+		_check_combo_mastered()
 	state = new_state
 	state_time = 0.0
 	visual.rotation = 0.0
@@ -706,3 +723,43 @@ func receive_blast(damage: float, posture_damage: float) -> bool:
 	if health > 0.0 and state != State.REBORN:
 		_add_posture(posture_damage)
 	return true
+
+
+# ================= THE RECKONING =================
+## Every attack of ours that reaches the player: was it deflected?
+func _on_player_resolved(result: String, attack: Hitbox) -> void:
+	if attack == null or attack.attacker != self:
+		return
+	if result == "deflected":
+		_combo_deflects += 1
+	else:
+		_combo_clean = false
+
+
+## The combo is over. Second phase, every hit deflected (at least two):
+## the player has earned a Reckoning.
+func _check_combo_mastered() -> void:
+	if not second_phase or health <= 0.0 or _reckon_timer > 0.0 or not _combo_clean:
+		return
+	if _combo_deflects < maxi(2, mini(combo.size(), 3)):
+		return
+	_reckon_timer = reckoning_cooldown
+	combo_mastered.emit()
+
+
+## The player passed a Reckoning: a heavy blow. `score` 0..1; a PERFECT
+## one shatters our stance outright (finish it with a critical hit).
+func receive_reckoning(score: float, perfect_run: bool) -> void:
+	if state == State.DEAD or state == State.REBORN or health <= 0.0:
+		return
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 40), "RECKONING!", Color(1.0, 0.8, 0.35), 34)
+	_take_damage(max_health * (0.05 + 0.07 * score))
+	if health <= 0.0 or state == State.DEAD or state == State.REBORN:
+		return
+	if perfect_run:
+		_add_posture(max_posture * 2.0)   # stance broken
+	else:
+		_add_posture(max_posture * (0.3 + 0.35 * score))
+		if state != State.BROKEN:
+			_change_state(State.STAGGER)
+			stagger_length = stagger_time + 0.8
