@@ -29,7 +29,7 @@ const RATE: int = 32000  # samples per second
 ## Building every sound takes a second or two, so the first time they're
 ## SAVED (in the user folder) and loaded from there next time. Change any
 ## sound? Bump this number and they're rebuilt once.
-const SOUND_VERSION: int = 4
+const SOUND_VERSION: int = 5
 const CACHE_DIR: String = "user://sfx_cache"
 
 var sounds: Dictionary = {}           # name -> AudioStreamWAV (the first variant)
@@ -37,6 +37,8 @@ var variants: Dictionary = {}         # name -> [AudioStreamWAV, ...]
 var history: Array[String] = []       # recently played (tests read this)
 var _players: Array[AudioStreamPlayer] = []
 var _next_player: int = 0
+var _voice_players: Array[AudioStreamPlayer] = []   # taunts talk on their own channels
+var _next_voice: int = 0
 
 
 func _ready() -> void:
@@ -47,6 +49,11 @@ func _ready() -> void:
 		p.bus = "SFX"  # the "Sound effects" volume slider controls this bus
 		add_child(p)
 		_players.append(p)
+	for i in 4:
+		var vp := AudioStreamPlayer.new()
+		vp.bus = "SFX"
+		add_child(vp)
+		_voice_players.append(vp)
 	if not _load_cache():
 		_build_sounds()
 		_save_cache()
@@ -65,6 +72,21 @@ func play(sound_name: String, volume_db: float = 0.0, pitch_variation: float = 0
 	_next_player = (_next_player + 1) % _players.size()
 	var choices: Array = variants.get(sound_name, [])
 	p.stream = choices.pick_random() if choices.size() > 1 else sounds[sound_name]
+	p.volume_db = volume_db
+	p.pitch_scale = maxf(pitch * randf_range(1.0 - pitch_variation, 1.0 + pitch_variation), 0.05)
+	p.play()
+
+
+## A boss voice syllable (its own channels: never cuts off a fight sound).
+func play_voice(sound_name: String, volume_db: float, pitch_variation: float, pitch: float) -> void:
+	if not variants.has(sound_name) or _voice_players.is_empty():
+		return
+	history.append(sound_name)
+	if history.size() > 50:
+		history.pop_front()
+	var p: AudioStreamPlayer = _voice_players[_next_voice]
+	_next_voice = (_next_voice + 1) % _voice_players.size()
+	p.stream = variants[sound_name].pick_random()
 	p.volume_db = volume_db
 	p.pitch_scale = maxf(pitch * randf_range(1.0 - pitch_variation, 1.0 + pitch_variation), 0.05)
 	p.play()
@@ -465,6 +487,119 @@ func _build_sounds() -> void:
 	_tone(b, 0.0, 0.4, 2200.0, 3300.0, 0.4, 6.0)
 	_tone(b, 0.0, 0.4, 2215.0, 3320.0, 0.3, 6.0)
 	_add("counter_ready", _to_wav(_reverb(b, 0.3, 0.7), 0.5))
+
+	_build_voices()
+
+
+
+# ======================= BOSS VOICES =======================
+## Every boss talks (his taunts) in his own voice: not words, a babble of
+## syllables like old RPGs, but each one built from a real VOICE model:
+##   - the SOURCE: the vocal cords buzzing (a pulse train at the voice's
+##     pitch), plus breath (noise)
+##   - the VOCAL TRACT: three resonances ("formants") that turn the buzz into
+##     a vowel (a, e, i, o, u). A bigger body = lower formants.
+##   - and what makes him HIM: a growl (a second buzz an octave below),
+##     rasp, vibrato, a metal ring, a chorus, the room he speaks in.
+## 5 syllables (one per vowel) per boss: "voice_<boss>".
+const VOWELS := [[800.0, 1200.0, 2500.0], [450.0, 1900.0, 2550.0], [300.0, 2250.0, 3000.0], [500.0, 850.0, 2500.0], [340.0, 780.0, 2300.0]]
+
+## pitch Hz, pitch drift (end/start), formant size, syllable s, breath, growl,
+## rasp, vibrato Hz, vibrato depth, ring (bell partials), chorus, reverb wet, room size
+const VOICES := {
+	"warden":  [68.0, 0.88, 0.78, 0.22, 0.10, 0.55, 0.35, 4.0, 0.010, 0.00, 0.0, 0.30, 0.95],  # a furnace of a man
+	"jailer":  [150.0, 1.08, 1.00, 0.14, 0.45, 0.05, 0.25, 6.5, 0.035, 0.00, 0.0, 0.18, 0.55],  # a wet, creepy hiss
+	"rhino":   [52.0, 0.70, 0.62, 0.24, 0.75, 0.80, 0.70, 0.0, 0.000, 0.00, 0.0, 0.15, 0.6],   # snorts and grunts
+	"archer":  [118.0, 0.96, 0.98, 0.12, 0.12, 0.00, 0.05, 5.0, 0.008, 0.00, 0.0, 0.10, 0.5],  # cold and dry
+	"duelist": [165.0, 1.18, 1.10, 0.13, 0.08, 0.00, 0.00, 6.0, 0.020, 0.00, 0.0, 0.25, 0.9],  # haughty, nasal, rising
+	"monk":    [98.0, 1.00, 0.88, 0.20, 0.05, 0.25, 0.10, 0.0, 0.000, 0.00, 0.0, 0.28, 0.8],   # a chant from the chest
+	"widow":   [255.0, 0.94, 1.25, 0.18, 0.40, 0.00, 0.00, 5.5, 0.028, 0.00, 0.7, 0.32, 1.0],  # breathy, icy, echoing
+	"shaman":  [128.0, 1.12, 0.95, 0.15, 0.30, 0.15, 0.60, 9.0, 0.060, 0.00, 0.0, 0.20, 0.7],  # cackling, crackling
+	"reaper":  [80.0, 0.80, 0.85, 0.24, 0.85, 0.20, 0.30, 3.0, 0.015, 0.00, 0.5, 0.40, 1.0],   # a grave's whisper
+	"fox":     [330.0, 1.25, 1.35, 0.09, 0.12, 0.00, 0.00, 8.0, 0.040, 0.00, 0.0, 0.12, 0.5],  # quick, high, giggly
+	"toller":  [74.0, 0.92, 0.80, 0.22, 0.08, 0.35, 0.10, 2.5, 0.008, 0.55, 0.0, 0.35, 1.0],   # rings like his bell
+	"ronin":   [108.0, 0.94, 0.95, 0.15, 0.20, 0.40, 0.15, 4.5, 0.012, 0.00, 0.6, 0.28, 0.8],  # you, hollowed out
+}
+
+
+func _build_voices() -> void:
+	for key in VOICES:
+		var v: Array = VOICES[key]
+		for vowel in VOWELS:
+			var b := _syllable(v, vowel)
+			_add("voice_" + key, _to_wav(_reverb(b, v[11], v[12], 0.5), 0.55))
+
+
+func _syllable(v: Array, vowel: Array) -> PackedFloat32Array:
+	var f0: float = v[0] * randf_range(0.95, 1.05)
+	var drift: float = v[1]
+	var size_k: float = v[2]
+	var length: float = v[3] * randf_range(0.85, 1.15)
+	var breath: float = v[4]
+	var growl: float = v[5]
+	var rasp: float = v[6]
+	var vib_rate: float = v[7]
+	var vib_depth: float = v[8]
+	var ring: float = v[9]
+	var chorus: float = v[10]
+	var n: int = int(length * RATE)
+	var src := PackedFloat32Array()
+	src.resize(n)
+	var phase := [0.0, 0.0, 0.0]   # main voice, growl (octave below), chorus copy
+	var breath_lp: float = 0.0
+	for i in n:
+		var t: float = float(i) / RATE
+		var p: float = t / length
+		var f: float = f0 * lerpf(1.0, drift, p) * (1.0 + vib_depth * sin(TAU * vib_rate * t))
+		f *= 1.0 + rasp * 0.03 * randf_range(-1.0, 1.0)     # jitter: a rough throat
+		phase[0] = fmod(phase[0] + f / RATE, 1.0)
+		phase[1] = fmod(phase[1] + f * 0.5 / RATE, 1.0)
+		phase[2] = fmod(phase[2] + f * 1.012 / RATE, 1.0)
+		# A glottal pulse: a quick open, slower close (bright, voice-like).
+		var s: float = _glottal(phase[0])
+		s += growl * _glottal(phase[1]) * (0.6 + 0.4 * randf())
+		s += chorus * _glottal(phase[2]) * 0.7
+		breath_lp += 0.5 * (randf_range(-1.0, 1.0) - breath_lp)
+		s = s * (1.0 - breath * 0.7) + breath_lp * breath * 1.6
+		if rasp > 0.0:   # rasp: the voice catching and crackling
+			s *= 1.0 - rasp * 0.5 * (1.0 if randf() < rasp * 0.08 else 0.0)
+		var env: float = minf(t / 0.012, 1.0) * minf((length - t) / 0.04, 1.0)
+		src[i] = s * maxf(env, 0.0)
+	# The vocal tract: three formant resonators.
+	var out := PackedFloat32Array()
+	out.resize(n)
+	out.fill(0.0)
+	var gains := [1.0, 0.55, 0.25]
+	for k in 3:
+		var fc: float = vowel[k] * size_k
+		var bw: float = 70.0 + 50.0 * k
+		var r: float = exp(-PI * bw / RATE)
+		var b1: float = -2.0 * r * cos(TAU * fc / RATE)
+		var b2: float = r * r
+		var y1: float = 0.0
+		var y2: float = 0.0
+		var g: float = gains[k] * (1.0 - r)
+		for i in n:
+			var y: float = src[i] * g - b1 * y1 - b2 * y2
+			y2 = y1
+			y1 = y
+			out[i] += y
+	# A bell's ring under the voice (the Toller).
+	if ring > 0.0:
+		var b := _buffer(length + 0.3)
+		for ratio in [1.0, 2.76, 5.4, 8.9]:
+			_tone(b, 0.0, length + 0.3, f0 * ratio * 2.0, f0 * ratio * 2.0, ring / ratio, 3.0 + ratio)
+		var loud: float = 0.0001
+		for x in out:
+			loud = maxf(loud, absf(x))
+		for i in b.size():
+			b[i] = b[i] * loud + (out[i] if i < n else 0.0)
+		out = b
+	return out
+
+
+func _glottal(ph: float) -> float:
+	return sin(PI * ph / 0.4) if ph < 0.4 else -0.35 * sin(PI * (ph - 0.4) / 0.6)
 
 
 # ======================= SYNTH TOOLS =======================

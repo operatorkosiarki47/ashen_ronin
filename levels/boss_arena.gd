@@ -554,6 +554,6 @@ func _taunt(when: String) -> String:
 	bubble.target = boss
 	bubble.text = line
 	bubble.head = boss.head_height
+	bubble.voice = key
 	add_child(bubble)
-	get_node("/root/Sfx").play("tell_" + key if key != "" else "glint", -10.0, 0.05, 0.8)
 	return line

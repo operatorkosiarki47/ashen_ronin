@@ -164,6 +164,24 @@ const LINES: Dictionary = {
 }
 
 
+## HOW EACH ONE TALKS: seconds per letter, letters per syllable, pitch
+## wander, volume (dB). The voices themselves are built in effects/sfx.gd.
+const TALK: Dictionary = {
+	"warden": [0.042, 4, 0.06, 2.0],    # slow, crushing
+	"jailer": [0.030, 3, 0.18, 0.0],    # sing-song and creepy
+	"rhino": [0.034, 5, 0.12, 2.0],     # grunts
+	"archer": [0.024, 3, 0.04, -1.0],   # clipped, flat
+	"duelist": [0.024, 3, 0.14, -1.0],  # prissy lilt
+	"monk": [0.036, 4, 0.03, 0.0],      # one chanted note
+	"widow": [0.034, 3, 0.10, -2.0],    # slow, breathy
+	"shaman": [0.026, 2, 0.25, -1.0],   # cackling, all over the place
+	"reaper": [0.044, 4, 0.05, 0.0],    # dead slow
+	"fox": [0.017, 2, 0.22, -2.0],      # rapid, giggly
+	"toller": [0.040, 4, 0.04, 1.0],    # tolling
+	"ronin": [0.030, 3, 0.07, 0.0],     # your own pace
+}
+
+
 ## A random line ("meet" or "kill") for a boss, or "" if it has none.
 static func pick(boss_key: String, when: String) -> String:
 	var lines: Array = LINES.get(boss_key, {}).get(when, [])

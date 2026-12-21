@@ -1,22 +1,39 @@
 extends Node2D
-## A boss's taunt over his head: types itself out, follows him, fades away.
+## A boss's taunt over his head: types itself out IN HIS VOICE (a syllable
+## every few letters, effects/sfx.gd "voice_<boss>"), follows him, fades.
+
+const TauntScript = preload("res://effects/taunts.gd")
 
 var target: Node2D
 var text: String = ""
+var voice: String = ""      # the boss key ("warden"...); "" = silent
 var head: float = 110.0
 var life: float = 3.2
 var color: Color = Color(1.0, 0.86, 0.75)
 
 var _t: float = 0.0
 var _label: Label
+var _char_time: float = 0.025
+var _per_syllable: int = 3
+var _pitch_var: float = 0.08
+var _volume: float = 0.0
+var _shown: int = 0
+var _letters: int = 0
+var _last_syllable: float = -1.0
 
 
 func _ready() -> void:
 	z_index = 95
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var talk: Array = TauntScript.TALK.get(voice, [])
+	if not talk.is_empty():
+		_char_time = talk[0]
+		_per_syllable = talk[1]
+		_pitch_var = talk[2]
+		_volume = talk[3]
 	_label = Label.new()
 	_label.text = text
-	_label.visible_ratio = 0.0
+	_label.visible_characters = 0
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -30,18 +47,46 @@ func _ready() -> void:
 	_label.add_theme_constant_override("outline_size", 7)
 	_label.material = GameFeel.unshaded()
 	add_child(_label)
-	life = maxf(life, 1.6 + text.length() * 0.045)
+	life = maxf(life, 1.4 + text.length() * (_char_time + 0.025))
 	_follow()
 
 
 func _process(delta: float) -> void:
 	_t += delta
-	_label.visible_ratio = minf(_t / maxf(text.length() * 0.025, 0.2), 1.0)
+	var want: int = mini(int(_t / _char_time), text.length())
+	while _shown < want:
+		var c: String = text[_shown]
+		_shown += 1
+		if c.to_lower() != c.to_upper():   # a letter
+			if _letters % _per_syllable == 0:
+				_speak(c)
+			_letters += 1
+		elif c in ".!?,":
+			_letters = 0   # a pause: the next word starts fresh
+	_label.visible_characters = _shown
 	_follow()
 	if _t > life - 0.5:
 		modulate.a = maxf(0.0, (life - _t) / 0.5)
 	if _t >= life:
 		queue_free()
+
+
+## One syllable. Capitals and "!" lines are shouted a little higher.
+func _speak(c: String) -> void:
+	if voice == "":
+		return
+	var sfx: Node = get_node_or_null("/root/Sfx")
+	if sfx == null or not sfx.sounds.has("voice_" + voice):
+		return
+	var pitch: float = 1.0
+	if c == c.to_upper():
+		pitch = 1.08
+	if text.ends_with("!"):
+		pitch *= 1.05
+	if _t - _last_syllable < 0.085:
+		return
+	_last_syllable = _t
+	sfx.play_voice("voice_" + voice, _volume, _pitch_var, pitch)
 
 
 func _follow() -> void:
