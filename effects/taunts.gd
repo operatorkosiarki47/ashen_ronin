@@ -227,6 +227,18 @@ const ARMS: Dictionary = {
 		"Keep poking from over there. I'm coming to shove that pole down your throat.",
 		"All reach, no balls. Let me get close.",
 	],
+	"kusarigama": [
+		"A sickle on a dog leash. Swing it, farm boy. I'll wrap that chain around your neck.",
+		"Keep whipping from over there, coward. Chains break. So do you.",
+	],
+	"fists": [
+		"Bare knuckles? Come on then. I'll break every finger you've got.",
+		"Punch all you like, little brawler. Lose your rhythm once and you're paste.",
+	],
+	"bow": [
+		"Plinking from the back like a coward. I'm coming to snap that twig over your skull.",
+		"An archer? Run, rabbit. You can't shoot what's already on top of you.",
+	],
 	"talisman": [
 		"Paper and sparks? I've pissed out bigger fires than you.",
 		"Burn me all you want, witch. Your little embers run out. My patience doesn't.",

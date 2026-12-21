@@ -615,7 +615,7 @@ func _win_achievements(rank: String) -> void:
 		Progress.unlock("shadow")
 	# weapons and charms
 	var wid: String = str(player.weapon_id)
-	var per_weapon := {"odachi": "heavy_hand", "daggers": "thousand_cuts", "yari": "long_reach", "talisman": "ash_sorcerer"}
+	var per_weapon := {"odachi": "heavy_hand", "daggers": "thousand_cuts", "yari": "long_reach", "talisman": "ash_sorcerer", "kusarigama": "chain_reaper", "fists": "iron_knuckles", "bow": "far_sight"}
 	if per_weapon.has(wid):
 		Progress.unlock(per_weapon[wid])
 	if Progress.add_to_list("weapons_won", wid) >= player.Weapons.ORDER.size():

@@ -28,6 +28,12 @@ func _draw() -> void:
 			_talisman()
 		"katana":
 			_katana()
+		"kusarigama":
+			_kusarigama()
+		"fists":
+			_fists()
+		"bow":
+			_bow()
 
 
 ## (Only the Character menu draws the katana: in the game it has its own nodes.)
@@ -122,3 +128,61 @@ func _talisman() -> void:
 	var flick: float = 1.0 + 0.15 * sin(t * 17.0)
 	draw_circle(glow_at, (5.0 + 9.0 * e) * flick, Color(1.0, 0.45, 0.12, 0.25 + 0.35 * e))
 	draw_circle(glow_at, (2.5 + 4.0 * e) * flick, Color(1.0, 0.8, 0.4, 0.5 + 0.5 * e))
+
+
+## A sickle in the hand, and a chain that runs out to an iron weight
+## at the swing's reach.
+func _kusarigama() -> void:
+	draw_rect(Rect2(-4, -2.6, 26, 5.2), WOOD)
+	draw_line(Vector2(0, -2.4), Vector2(0, 2.4), BRASS, 1.5)
+	var blade := PackedVector2Array([Vector2(22, -2), Vector2(26, -10), Vector2(30, -20), Vector2(28, -26), Vector2(24, -14), Vector2(20, -4)])
+	draw_colored_polygon(blade, STEEL)
+	draw_polyline(PackedVector2Array([Vector2(26, -10), Vector2(30, -20), Vector2(28, -26)]), EDGE, 1.0)
+	# the chain: links in a gentle sag out to the weight
+	var links: int = int(reach / 9.0)
+	for i in links:
+		var t: float = float(i) / links
+		var p := Vector2(lerpf(-4.0, reach - 8.0, t), sin(t * PI) * 10.0)
+		if i % 2 == 0:
+			draw_arc(p, 3.0, 0.0, TAU, 8, STEEL_DARK, 1.4)
+		else:
+			draw_line(p - Vector2(3, 0), p + Vector2(3, 0), STEEL_DARK, 1.6)
+	draw_circle(Vector2(reach - 4.0, 0), 6.5, Color(0.25, 0.25, 0.28))
+	draw_circle(Vector2(reach - 5.5, -1.5), 2.2, STEEL)
+
+
+## Iron bands over the knuckles: one fist forward, the other drawn back.
+func _fists() -> void:
+	_fist(Vector2(reach - 22.0, 0.0), 1.0)
+	_fist(Vector2(6, 10), 0.75)
+
+
+func _fist(at: Vector2, s: float) -> void:
+	draw_set_transform(at, 0.0, Vector2(s, s))
+	draw_rect(Rect2(-8, -9, 18, 18), Color(0.86, 0.68, 0.55))
+	for k in 4:
+		draw_circle(Vector2(10, -6.75 + k * 4.5), 2.6, Color(0.86, 0.68, 0.55))
+	draw_rect(Rect2(6, -10, 6, 20), STEEL_DARK)
+	for k in 4:
+		draw_circle(Vector2(12.5, -7.5 + k * 5.0), 2.0, STEEL)
+	draw_rect(Rect2(-12, -6, 5, 12), WRAP)
+	draw_set_transform(Vector2.ZERO, 0.0)
+
+
+## A tall longbow across the aim, the string pulled back, an arrow nocked.
+func _bow() -> void:
+	var top := Vector2(6, -48)
+	var bottom := Vector2(6, 48)
+	var pts := PackedVector2Array()
+	for i in 13:
+		var t: float = float(i) / 12.0
+		pts.append(Vector2(6.0 + sin(t * PI) * 16.0, lerpf(-48.0, 48.0, t)))
+	draw_polyline(pts, WOOD, 4.0)
+	draw_polyline(pts, Color(0.5, 0.33, 0.2), 1.4)
+	draw_rect(Rect2(18, -6, 6, 12), WRAP)
+	draw_line(top, Vector2(-6, 0), Color(0.9, 0.9, 0.85, 0.8), 1.0)
+	draw_line(bottom, Vector2(-6, 0), Color(0.9, 0.9, 0.85, 0.8), 1.0)
+	draw_line(Vector2(-8, 0), Vector2(reach - 6.0, 0), Color(0.55, 0.4, 0.25), 2.0)
+	draw_colored_polygon(PackedVector2Array([Vector2(reach + 4.0, 0), Vector2(reach - 6.0, -3.5), Vector2(reach - 6.0, 3.5)]), STEEL)
+	draw_line(Vector2(-8, 0), Vector2(-2, -5), Color(0.9, 0.9, 0.85), 1.6)
+	draw_line(Vector2(-8, 0), Vector2(-2, 5), Color(0.9, 0.9, 0.85), 1.6)

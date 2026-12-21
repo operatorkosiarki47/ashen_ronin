@@ -38,31 +38,27 @@ var _charms_button: Button
 func _ready() -> void:
 	name = "CharacterPanel"
 	custom_minimum_size = Vector2(980, 0)
-	add_theme_constant_override("separation", 10)
+	add_theme_constant_override("separation", 8)
 	var title := Label.new()
 	title.text = "CHARACTER"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_font_size_override("font_size", 28)
 	add_child(title)
-	var sub := Label.new()
-	sub.text = "Choose your weapon. Each one is a different way to fight."
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.modulate = DIM
-	add_child(sub)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 22)
 	add_child(row)
 	_list = VBoxContainer.new()
 	_list.custom_minimum_size = Vector2(260, 0)
-	_list.add_theme_constant_override("separation", 6)
+	_list.add_theme_constant_override("separation", 4)
 	row.add_child(_list)
 	for id in Weapons.ORDER:
 		var w: Dictionary = Weapons.get_weapon(id)
 		var b := Button.new()
 		b.name = "Weapon_" + id
-		b.custom_minimum_size = Vector2(0, 56)
+		b.custom_minimum_size = Vector2(0, 34)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.text = "  %s\n  %s" % [w.name, w.kind]
+		b.add_theme_font_size_override("font_size", 16)
+		b.text = "  %s   ·  %s" % [w.name, w.kind]
 		b.pressed.connect(func(): _show(id))
 		b.focus_entered.connect(func(): _show(id))
 		b.mouse_entered.connect(func(): _show(id))
@@ -73,7 +69,7 @@ func _ready() -> void:
 	_list.add_child(spacer)
 	_charms_button = Button.new()
 	_charms_button.name = "CharmsButton"
-	_charms_button.custom_minimum_size = Vector2(0, 56)
+	_charms_button.custom_minimum_size = Vector2(0, 40)
 	_charms_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_charms_button.pressed.connect(_show_charms)
 	_charms_button.focus_entered.connect(_show_charms)
@@ -298,7 +294,7 @@ func _refresh_charms() -> void:
 	for id in worn:
 		names.append(Charms.get_charm(str(id)).get("name", id))
 	_charm_worn.text = "Worn (%d/%d):  %s" % [worn.size(), Charms.SLOTS, ", ".join(names) if not names.is_empty() else "none"]
-	_charms_button.text = "  Charms\n  %d / %d worn" % [worn.size(), Charms.SLOTS]
+	_charms_button.text = "  Charms   ·  %d / %d worn" % [worn.size(), Charms.SLOTS]
 
 
 func _describe_charm(id: String) -> void:

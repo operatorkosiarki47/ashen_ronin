@@ -41,7 +41,7 @@ Keys can be changed in Settings > Controls.
 - **Perfect dodge**: dodge at the last instant and your next strike is a counter
   (the ring at your feet shows the window).
 - **The Reckoning**: parry 3-5 blows in a row (it depends on the boss) for a skill check; hit it and you land a critical hit.
-- **Weapons**: pick one in the Character menu: the Katana (parry master, keeps the Reckoning), the Ōdachi (slow, unstoppable, charged overheads), Twin Fangs (bleed, two dodges, shadow step), the Yari (long thrusts, charged lunge) or the Ember Talisman (ash bolts, fireballs, a fire ward).
+- **Weapons**: pick one in the Character menu: the Katana (parry master, keeps the Reckoning), the Ōdachi (slow, unstoppable, charged overheads), Twin Fangs (bleed, two dodges, shadow step), the Yari (long thrusts, charged lunge) the Ember Talisman (ash bolts, fireballs, a fire ward), the Kusarigama (chain lash, reel in), Iron Fists (momentum flurries) or the Yumi (arrows, full draws). Each has a weapon art on Q, mastery levels, and boss trials; "Train with it" opens a training room. Charms (one per boss slain) twist any build.
 - **Taunts**: every boss trash-talks you (crude language; switch it off in Settings).
 - **Modifiers** (on the menu) make a fight harder for a better rank.
   ASHEN DEATH turns all of them on at once.

@@ -127,6 +127,11 @@ func _build_weapon_panel() -> void:
 					if fill >= 1.0:
 						weapon_panel.draw_circle(c, 3.5, Color(1.0, 0.9, 0.6))
 			y += 22.0
+		if player.has_flag("momentum"):
+			weapon_panel.draw_string(font, Vector2(10, y + 5), "Momentum", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.72, 0.68))
+			for i in 8:
+				weapon_panel.draw_rect(Rect2(86 + i * 18, y - 5, 13, 10), Color(1.0, 0.7, 0.3) if i < player.momentum else Color(0.25, 0.22, 0.2))
+			y += 22.0
 		if player.max_dodges > 1:
 			weapon_panel.draw_string(font, Vector2(10, y + 5), "Dodges", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.72, 0.68))
 			for i in player.max_dodges:

@@ -61,6 +61,9 @@ const ARMS := {
 	"daggers": ["CORNERS YOUR DANCE", "It learned you dodge: its strings are longer and it holds strikes for your second dodge. Parry the last blow, or dodge THROUGH it."],
 	"yari": ["SLIPS PAST YOUR SPEAR", "It learned your reach: it closes in fast. Lunge as it comes, or step back and thrust."],
 	"talisman": ["CHARGES THROUGH THE FIRE", "It learned your fire: it rushes you. Deflect to win embers back, and cast when it recovers."],
+	"kusarigama": ["STAYS OUT OF YOUR CHAIN", "It learned the chain's middle range: it rushes in close or waits far away. Lash as it closes, then reel in."],
+	"fists": ["BREAKS YOUR RHYTHM", "It learned your momentum: it throws long strings to knock you out of it. Deflect the string, then go back in."],
+	"bow": ["RUSHES THE ARCHER", "It learned you shoot from afar: it charges straight at you. Dodge past it and shoot again."],
 }
 
 var boss: Node        # the BossBase this mind belongs to
@@ -237,7 +240,7 @@ func _switch(tactic: String, score: float, sure: bool) -> void:
 ## HUNT: it walks faster. Changes move_speed by a ratio, so other changes
 ## (like the second phase) are kept.
 func _apply_speed() -> void:
-	var want: float = 1.3 if has("hunt") or (has("arms") and weapon_kind in ["yari", "talisman"]) else 1.0
+	var want: float = 1.3 if has("hunt") or (has("arms") and weapon_kind in ["yari", "talisman", "bow", "kusarigama"]) else 1.0
 	if rush_time > 0.0:
 		want = maxf(want, 1.5)
 	if not is_equal_approx(want, _speed_factor):
@@ -255,7 +258,7 @@ func tempo() -> float:
 		t *= 0.7
 	if has("hunt"):
 		t *= 0.75
-	if has("arms") and weapon_kind in ["yari", "talisman", "odachi"]:
+	if has("arms") and weapon_kind in ["yari", "talisman", "odachi", "bow", "kusarigama"]:
 		t *= 0.8
 	return t
 
@@ -405,7 +408,7 @@ func _style_bias(combo: Array) -> float:
 					w *= 1.6
 				if shape.first < 0.4:
 					w *= 1.4
-			"daggers":
+			"daggers", "fists":
 				if shape.hits >= 4:
 					w *= 1.5
 				if shape.held:

@@ -9,6 +9,7 @@ const LIFE: float = 1.0
 
 var velocity: Vector2 = Vector2.ZERO
 var big: bool = false
+var arrow: bool = false   # the bow's arrow: a thin shaft, no fire
 var hitbox: Hitbox
 var _life: float = LIFE
 var _t: float = 0.0
@@ -39,6 +40,9 @@ func launch(from: Vector2, direction: Vector2, speed: float, damage: float, post
 	if big:
 		(hitbox.get_child(0).shape as CircleShape2D).radius = 26.0
 		_life = 1.3
+	if arrow:
+		(hitbox.get_child(0).shape as CircleShape2D).radius = 10.0
+		_life = 0.9
 	hitbox.start()
 
 
@@ -85,14 +89,25 @@ func _burst(on_target: bool) -> void:
 	hitbox.stop()
 	var sfx: Node = get_node_or_null("/root/Sfx")
 	if sfx != null:
-		sfx.play("hit" if on_target else "orb", -6.0 if not big else 0.0, 0.08, 0.7 if big else 1.5)
-	GameFeel.impact(get_parent(), global_position, velocity.normalized(), Color(1.0, 0.55, 0.2), 1.6 if big else 0.6)
+		if arrow:
+			sfx.play("hit_bow" if on_target and sfx.sounds.has("hit_bow") else ("hit" if on_target else "step"), -4.0, 0.08, 1.2)
+		else:
+			sfx.play("hit" if on_target else "orb", -6.0 if not big else 0.0, 0.08, 0.7 if big else 1.5)
+	GameFeel.impact(get_parent(), global_position, velocity.normalized(), (Color(0.95, 0.95, 0.85) if arrow else Color(1.0, 0.55, 0.2)), 1.6 if big else 0.6)
 	if big:
 		GameFeel.shockwave(get_parent(), global_position + Vector2(0, FLOOR_OFFSET), Color(1.0, 0.5, 0.2, 0.9), 120.0)
 	queue_free()
 
 
 func _draw() -> void:
+	if arrow:
+		var d: Vector2 = velocity.normalized()
+		var n: Vector2 = d.orthogonal()
+		draw_line(-d * 34.0, d * 4.0, Color(0.55, 0.4, 0.25), 2.0)
+		draw_colored_polygon(PackedVector2Array([d * 12.0, d * 2.0 + n * 3.5, d * 2.0 - n * 3.5]), Color(0.85, 0.88, 0.92))
+		draw_line(-d * 34.0, -d * 26.0 + n * 5.0, Color(0.9, 0.9, 0.85), 2.0)
+		draw_line(-d * 34.0, -d * 26.0 - n * 5.0, Color(0.9, 0.9, 0.85), 2.0)
+		return
 	var r: float = 16.0 if big else 7.0
 	var dir: Vector2 = velocity.normalized()
 	# A tail of embers, then the burning core.

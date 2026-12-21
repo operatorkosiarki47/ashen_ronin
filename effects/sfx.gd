@@ -29,7 +29,7 @@ const RATE: int = 32000  # samples per second
 ## Building every sound takes a second or two, so the first time they're
 ## SAVED (in the user folder) and loaded from there next time. Change any
 ## sound? Bump this number and they're rebuilt once.
-const SOUND_VERSION: int = 7
+const SOUND_VERSION: int = 8
 const CACHE_DIR: String = "user://sfx_cache"
 
 var sounds: Dictionary = {}           # name -> AudioStreamWAV (the first variant)
@@ -657,6 +657,39 @@ func _build_weapon_sounds() -> void:
 		_crackle(b, 0.0, 0.3, 12, 0.6)
 		_saturate(b, 2.0)
 		_add("hit_talisman", _to_wav(_reverb(b, 0.16, 0.6), 0.8))
+		# KUSARIGAMA: a whirring chain, then a rattle and a bite.
+		b = _buffer(0.3)
+		_noise(b, 0.0, 0.26, 0.8, 0.06, 2600.0 * r, 4200.0, 700.0, 1200.0)
+		_crackle(b, 0.0, 0.28, 14, 0.45)
+		_add("swing_kusarigama", _to_wav(_reverb(b, 0.12, 0.5), 0.5))
+		b = _buffer(0.25)
+		_click(b, 0.0, 0.9)
+		_crackle(b, 0.0, 0.12, 8, 0.7)
+		_tone(b, 0.0, 0.15, 300.0 * r, 140.0, 0.5, 18.0)
+		_saturate(b, 1.8)
+		_add("hit_kusarigama", _to_wav(_reverb(b, 0.12, 0.5), 0.75))
+		# IRON FISTS: a short "fff" and a meaty, metallic thud.
+		b = _buffer(0.1)
+		_noise(b, 0.0, 0.08, 0.9, 0.01, 2400.0 * r, 1600.0, 500.0, 400.0)
+		_add("swing_fists", _to_wav(b, 0.4))
+		b = _buffer(0.2)
+		_click(b, 0.0, 1.1)
+		_tone(b, 0.0, 0.16, 150.0 * r, 60.0, 1.2, 20.0)
+		_tone(b, 0.0, 0.1, 900.0 * r, 880.0 * r, 0.12, 30.0)
+		_noise(b, 0.0, 0.06, 0.8, 0.001, 2500.0, 900.0, 200.0, 150.0)
+		_saturate(b, 2.4)
+		_add("hit_fists", _to_wav(_reverb(b, 0.08, 0.4), 0.85))
+		# YUMI: the bowstring twangs, the arrow hisses away.
+		b = _buffer(0.3)
+		_tone(b, 0.0, 0.25, 210.0 * r, 190.0 * r, 0.7, 14.0)
+		_tone(b, 0.0, 0.2, 420.0 * r, 380.0 * r, 0.25, 18.0)
+		_noise(b, 0.02, 0.2, 0.5, 0.01, 7000.0, 9000.0, 2500.0, 4000.0)
+		_add("swing_bow", _to_wav(_reverb(b, 0.1, 0.5), 0.55))
+		b = _buffer(0.18)
+		_click(b, 0.0, 0.8)
+		_tone(b, 0.0, 0.1, 420.0 * r, 200.0, 0.6, 26.0)
+		_noise(b, 0.0, 0.05, 0.6, 0.001, 5000.0, 2500.0, 800.0, 600.0)
+		_add("hit_bow", _to_wav(_reverb(b, 0.08, 0.4), 0.7))
 	# CHARGE: a rising hum while you hold the blow, and a bright "ting" when full.
 	var c := _buffer(0.9)
 	_tone(c, 0.0, 0.9, 90.0, 220.0, 0.5, 0.6)

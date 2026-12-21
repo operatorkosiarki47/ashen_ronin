@@ -41,6 +41,9 @@ func wait_until(condition: Callable, max_frames: int = 300) -> bool:
 
 func fresh(weapon_id: String) -> void:
 	player.equip(weapon_id)
+	player.art_timer = 0.0
+	boss.health = boss.max_health   # (all these tests wear him down: keep him whole)
+	boss.state = 0
 	player._change_state(0)
 	player.velocity = Vector2.ZERO
 	player.global_position = boss.global_position + Vector2(0, 160)
@@ -51,7 +54,7 @@ func fresh(weapon_id: String) -> void:
 func run() -> void:
 	GameFeel.hitstop_enabled = false
 	var W = load("res://player/weapons.gd")
-	check("five weapons in the armoury", W.ORDER.size() == 5)
+	check("eight weapons in the armoury", W.ORDER.size() == 8)
 	change_scene_to_file("res://levels/warden_arena.tscn")
 	await frames(20)
 	arena = current_scene
@@ -166,6 +169,64 @@ func run() -> void:
 	player._start_attack()
 	await wait_until(func(): return player.state == 0)
 	check("...no embers: a plain knife jab, no bolt", get_nodes_in_group("ember_bolt").size() == n_bolts)
+
+	# ---------- Kusarigama: the lash, reel in, binding chain ----------
+	await fresh("kusarigama")
+	player.global_position = boss.global_position + Vector2(0, 240)
+	player.facing = Vector2.UP
+	var k_hp: float = boss.health
+	player._start_attack()
+	player._charge_hold = 0.5
+	await wait_until(func(): return player.state == 0, 90)
+	check("Kusarigama: a full LASH reaches him from 240 px (-%.0f)" % (k_hp - boss.health), k_hp - boss.health > player.attack_damage * 1.5)
+	check("...and REELS you in (%d px from him)" % int(player.global_position.distance_to(boss.global_position)), player.global_position.distance_to(boss.global_position) < 130.0)
+	var ws: float = boss.windup_scale
+	player.art_timer = 0.0
+	check("...Q = BINDING CHAIN: he winds up slower", player.try_art() and is_equal_approx(boss.windup_scale, ws * 1.35))
+	boss.remove_meta("bound")
+	boss.windup_scale = ws
+	boss.move_speed /= 0.7
+
+	# ---------- Iron Fists: momentum, thousand fists ----------
+	await fresh("fists")
+	for i in 3:
+		player._weapon_hit(boss)
+	player._start_attack()
+	check("Iron Fists: 3 hits = momentum 3, the next punch hits +24%% (%.2f)" % player.hitbox.damage, player.momentum == 3 and is_equal_approx(player.hitbox.damage, player.attack_damage * 1.24))
+	player._change_state(0)
+	player._take_damage(1.0, Vector2.ZERO)
+	check("...get hit: momentum gone", player.momentum == 0)
+	await fresh("fists")
+	player.global_position = boss.global_position + Vector2(0, 70)
+	player.art_timer = 0.0
+	var f_hp: float = boss.health
+	check("...Q = THOUSAND FISTS", player.try_art())
+	await frames(60)
+	check("...a barrage of blows (-%.0f), momentum %d" % [f_hp - boss.health, player.momentum], f_hp - boss.health > player.attack_damage * 6.0 and player.momentum >= 6)
+	player.momentum = 0
+
+	# ---------- Yumi: arrows, the draw, arrow rain ----------
+	await fresh("bow")
+	player.global_position = boss.global_position + Vector2(0, 320)
+	player.facing = Vector2.UP
+	var b_hp: float = boss.health
+	player._start_attack()
+	await wait_until(func(): return boss.health < b_hp, 90)
+	check("Yumi: attack shoots an ARROW across the room (-%.0f)" % (b_hp - boss.health), b_hp - boss.health > 0.0)
+	await wait_until(func(): return player.state == 0)
+	await frames(10)
+	b_hp = boss.health
+	player.facing = Vector2.UP
+	player._start_attack()
+	player._charge_hold = 0.7
+	await wait_until(func(): return boss.health < b_hp, 90)
+	check("...a full DRAW hits 2.6x (-%.1f)" % (b_hp - boss.health), b_hp - boss.health > player.attack_damage * 2.2)
+	await wait_until(func(): return player.state == 0)
+	player.art_timer = 0.0
+	b_hp = boss.health
+	check("...Q = ARROW RAIN", player.try_art())
+	await frames(80)
+	check("...arrows fall on him (-%.0f)" % (b_hp - boss.health), b_hp - boss.health >= player.attack_damage * 0.9 * 4.0)
 
 	# ---------- Only the katana earns the Reckoning ----------
 	var run_node: Node = root.get_node("Run")

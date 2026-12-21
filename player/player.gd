@@ -401,9 +401,11 @@ func _change_state(new_state: State) -> void:
 	_weapon_offset(0.0)
 	is_invincible = false
 	_art_iframes = 0.0
-	if _art_sweep:
+	if _art_sweep or _arc_override:
 		_art_sweep = false
+		_arc_override = false
 		hitbox.set_arc(float(weapon.reach), float(weapon.arc))
+	_whip = false
 	visual.modulate = Color.WHITE
 	visual.scale.y = 1.0
 	sword.modulate = Color.WHITE
@@ -570,7 +572,13 @@ func _start_attack() -> void:
 	_cast = ""
 	if has_flag("embers") and embers >= 1.0:
 		_cast = "bolt"     # the talisman throws fire instead of stabbing
-	Sfx.play(_weapon_sound("swing"), 0.0, 0.06)
+	if has_flag("arrows"):
+		_cast = "arrow"    # the bow: every attack is an arrow
+		_arrow_speed = 1.0
+	if has_flag("momentum") and momentum > 0:
+		hitbox.damage *= 1.0 + 0.08 * momentum
+	if not has_flag("arrows"):
+		Sfx.play(_weapon_sound("swing"), 0.0, 0.06)
 	counter_swing = false
 	if counter_timer > 0.0:
 		_begin_counter_swing()
@@ -1033,6 +1041,7 @@ func _heal_through_hit(amount: float, knockback_direction: Vector2) -> void:
 
 
 func _take_damage(amount: float, knockback_direction: Vector2) -> void:
+	momentum = 0   # (Iron Fists: a hit breaks your rhythm)
 	# UNSTOPPABLE (the Ōdachi): mid-swing, a hit hurts less and can't stagger.
 	var armored: bool = _armored()
 	if armored:
@@ -1577,6 +1586,15 @@ func _release_charge() -> void:
 				_cast = "fireball"
 			else:
 				GameFeel.floating_text(get_parent(), global_position + Vector2(0, -100), "not enough embers", Color(1.0, 0.6, 0.3), 14)
+		"whip":   # KUSARIGAMA: the chain cracks out much farther
+			_arc_override = true
+			_whip = true
+			hitbox.set_arc(float(weapon.reach) * (1.2 + 0.35 * charge_level), float(weapon.arc) * 0.55)
+			_active_extra = 0.06
+			sfx.play("chain", -2.0, 0.0, 1.2)
+		"shot":   # BOW: a full draw flies faster
+			_arrow_speed = 1.0 + 0.45 * charge_level
+			sfx.play("bow_draw", -6.0, 0.0, 1.4)
 
 
 ## Slide the weapon along its own length (thrusts).
@@ -1588,6 +1606,17 @@ func _weapon_offset(x: float) -> void:
 ## The talisman's attack: an ash bolt (or a fireball) instead of a cut.
 func _cast_spell() -> void:
 	var scale_by: float = hitbox.damage / maxf(attack_damage, 0.01)   # counters and charges count
+	if _cast == "arrow":
+		var arrow = EmberBoltScript.new()
+		arrow.arrow = true
+		get_parent().add_child(arrow)
+		arrow.launch(global_position + Vector2(0, -aim_height) + attack_direction * 30.0, attack_direction, 1250.0 * _arrow_speed, hitbox.damage, hitbox.posture_damage, self, false)
+		get_node("/root/Sfx").play(_weapon_sound("swing"), -2.0, 0.06, 1.0 / _arrow_speed)
+		kick(-attack_direction, 2.0 + 4.0 * (_arrow_speed - 1.0))
+		if counter_swing:
+			counter_swing = false
+			counter_landed.emit()
+		return
 	var bolt = EmberBoltScript.new()
 	get_parent().add_child(bolt)
 	var from: Vector2 = global_position + Vector2(0, -aim_height) + attack_direction * 34.0
@@ -1611,6 +1640,12 @@ func _cast_spell() -> void:
 
 ## A cut landed: the weapon's own extra (bleed, a crushing charged blow).
 func _weapon_hit(target: Node) -> void:
+	if has_flag("momentum"):
+		momentum = mini(momentum + 1, 8)
+		_momentum_t = 1.6
+	if _whip and has_flag("reel") and target is Node2D:
+		_whip = false
+		_reel_to(target)
 	if target is Node2D and weapon_id != "katana":
 		# each weapon leaves its own mark: a spark in its trail colour
 		var at: Vector2 = target.global_position.lerp(global_position, 0.35) + Vector2(0, -aim_height)
@@ -1706,6 +1741,13 @@ var art_timer: float = 0.0       # seconds until the art is ready again
 var _art_buff: float = 0.0       # War Cry: seconds left
 var _art_iframes: float = 0.0    # Iaijutsu: untouchable for this long
 var _art_sweep: bool = false     # Moon Sweep: this swing spins all around
+var _arc_override: bool = false  # this swing has its own reach (the lash)
+var _whip: bool = false          # a charged kusarigama lash
+var _arrow_speed: float = 1.0    # the bow's draw
+var momentum: int = 0            # Iron Fists: landed hits in a row
+var _momentum_t: float = 0.0
+var _barrage: int = 0            # Thousand Fists: punches left
+var _barrage_t: float = 0.0
 
 
 func art_ready() -> bool:
@@ -1713,6 +1755,16 @@ func art_ready() -> bool:
 
 
 func _tick_art(delta: float) -> void:
+	if _momentum_t > 0.0:
+		_momentum_t -= delta
+		if _momentum_t <= 0.0:
+			momentum = 0
+	if _barrage > 0:
+		_barrage_t -= delta
+		if _barrage_t <= 0.0:
+			_barrage_t = 0.08
+			_barrage -= 1
+			_punch()
 	art_timer = maxf(art_timer - delta, 0.0)
 	if _art_buff > 0.0:
 		_art_buff -= delta
@@ -1764,7 +1816,7 @@ func try_art() -> bool:
 		"yari":     # MOON SWEEP
 			_start_attack()
 			_art_sweep = true
-			hitbox.set_arc(float(weapon.reach) * 0.75, PI)
+			hitbox.set_arc(float(weapon.reach) * 0.75, 180.0)
 			hitbox.damage *= 1.3
 			hitbox.posture_damage *= 1.6
 			sfx.play("big_whoosh", 0.0, 0.0, 1.1)
@@ -1778,6 +1830,18 @@ func try_art() -> bool:
 				bolt.launch(global_position + Vector2(0, -aim_height) + dir * 30.0, dir, 900.0, dmg, float(weapon.get("bolt_posture", 6.0)), self, false)
 			sfx.play("orb", 0.0, 0.0, 0.6)
 			kick(-facing, 6.0)
+		"kusarigama":   # BINDING CHAIN
+			var foe: Node2D = _nearest_foe(450.0)
+			used = foe != null and _bind(foe)
+		"fists":        # THOUSAND FISTS
+			_barrage = 8
+			_barrage_t = 0.0
+			sfx.play("big_whoosh", -4.0, 0.0, 1.6)
+		"bow":          # ARROW RAIN
+			var foe: Node2D = _nearest_foe(900.0)
+			used = foe != null
+			if used:
+				_arrow_rain(foe)
 		_:
 			used = false
 	if not used:
@@ -1851,3 +1915,94 @@ func _mastery_aura() -> void:
 	_aura.color_ramp = ramp
 	_aura.material = GameFeel.unshaded()
 	sword.add_child(_aura)
+
+
+# ================= THE NEW ARMS: kusarigama, fists, bow =================
+## REEL IN (kusarigama): a lash that lands hauls you right up to him.
+func _reel_to(foe: Node2D) -> void:
+	var to: Vector2 = foe.global_position - global_position
+	if to.length() < 130.0:
+		return
+	var spot: Vector2 = foe.global_position - to.normalized() * 80.0
+	var ray := PhysicsRayQueryParameters2D.create(global_position, spot, 1)
+	if not get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
+		return
+	for k in 4:
+		_leave_afterimage()
+	_chain_line(foe)
+	global_position = spot
+	velocity = Vector2.ZERO
+	get_node("/root/Sfx").play("chain", 0.0, 0.0, 0.9)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -120), "REELED IN", Color(0.8, 0.85, 1.0), 18)
+
+
+## A chain flashes from you to him, then fades.
+func _chain_line(foe: Node2D) -> void:
+	var line := Line2D.new()
+	line.width = 3.0
+	line.default_color = Color(0.75, 0.78, 0.85)
+	line.points = PackedVector2Array([global_position + Vector2(0, -aim_height), foe.global_position + Vector2(0, -aim_height)])
+	line.z_index = 6
+	get_parent().add_child(line)
+	var tw := line.create_tween()
+	tw.tween_property(line, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(line.queue_free)
+
+
+## BINDING CHAIN: he winds up and walks slower for 4 s.
+func _bind(foe: Node2D) -> bool:
+	if not ("windup_scale" in foe and "move_speed" in foe):
+		return false
+	if foe.has_meta("bound"):
+		return false
+	foe.set_meta("bound", true)
+	foe.windup_scale *= 1.35
+	foe.move_speed *= 0.7
+	_chain_line(foe)
+	get_node("/root/Sfx").play("chain", 2.0, 0.0, 0.7)
+	GameFeel.floating_text(get_parent(), foe.global_position + Vector2(0, -160), "BOUND", Color(0.8, 0.85, 1.0), 24)
+	get_tree().create_timer(4.0, false).timeout.connect(func():
+		if is_instance_valid(foe) and foe.has_meta("bound"):
+			foe.remove_meta("bound")
+			foe.windup_scale /= 1.35
+			foe.move_speed /= 0.7)
+	return true
+
+
+## One blow of THOUSAND FISTS: whoever is right in front of you.
+func _punch() -> void:
+	var foe: Node2D = _nearest_foe(float(weapon.reach) + 50.0)
+	kick(facing, 2.0)
+	sword_pivot.rotation = randf_range(-0.4, 0.4)
+	if foe == null or not foe.has_method("receive_hit"):
+		get_node("/root/Sfx").play(_weapon_sound("swing"), -6.0, 0.1)
+		return
+	hitbox.damage = attack_damage * 1.2 * (1.0 + 0.08 * momentum)
+	hitbox.posture_damage = attack_posture_damage
+	var result: String = foe.receive_hit(hitbox)
+	if result == "hit":
+		get_node("/root/Sfx").play(_weapon_sound("hit"), -2.0, 0.1)
+		_weapon_hit(foe)
+
+
+## ARROW RAIN: six arrows fall on him, one after another.
+func _arrow_rain(foe: Node2D) -> void:
+	for k in 6:
+		await get_tree().create_timer(0.16, false).timeout
+		if not is_instance_valid(foe) or not foe.has_method("receive_hit") or state == State.DEAD:
+			return
+		var spot: Vector2 = foe.global_position + Vector2(randf_range(-30, 30), randf_range(-20, 20))
+		var line := Line2D.new()
+		line.width = 2.0
+		line.default_color = Color(0.95, 0.95, 0.85)
+		line.points = PackedVector2Array([spot + Vector2(-20, -220), spot + Vector2(0, -30)])
+		line.z_index = 7
+		get_parent().add_child(line)
+		var tw := line.create_tween()
+		tw.tween_property(line, "modulate:a", 0.0, 0.25)
+		tw.tween_callback(line.queue_free)
+		hitbox.damage = attack_damage * 0.9
+		hitbox.posture_damage = attack_posture_damage
+		if foe.receive_hit(hitbox) == "hit":
+			get_node("/root/Sfx").play("hit", -6.0, 0.1, 1.3)
+			GameFeel.spark(get_parent(), spot + Vector2(0, -30), Color(0.95, 0.95, 0.85), 20.0)

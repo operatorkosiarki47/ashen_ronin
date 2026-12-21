@@ -16,10 +16,13 @@ extends RefCounted
 ##     embers      attacks are ash bolts that cost an ember; parries and time refill
 ##     ward        a deflect sets the attacker on fire
 ##     guard_push  deflects batter the attacker's stance harder
+##     reel        a charged lash that lands pulls you up to him (kusarigama)
+##     momentum    every landed hit adds damage until you stop or get hit (fists)
+##     arrows      attacks shoot arrows, no melee (bow)
 ## The Character menu (ui/character_panel.gd) shows all of this to the player.
 
 const DEFAULT: String = "katana"
-const ORDER: Array = ["katana", "odachi", "daggers", "yari", "talisman"]
+const ORDER: Array = ["katana", "odachi", "daggers", "yari", "talisman", "kusarigama", "fists", "bow"]
 
 const WEAPONS := {
 	"katana": {
@@ -135,6 +138,75 @@ const WEAPONS := {
 		"art": {"name": "Ember Storm", "cooldown": 12.0, "text": "Your embers refill at once, and five bolts fly out in a fan."},
 		"trail": Color(1.0, 0.5, 0.12),
 	},
+	"kusarigama": {
+		"name": "Kusarigama",
+		"kind": "Sickle and chain",
+		"blurb": "A farmer's sickle on a long iron chain. Whip him from the middle distance, then catch him with the chain and haul yourself into his face.",
+		"rules": [
+			"CHAIN SWEEPS: long, mid-width swings that reach where swords can't.",
+			"LASH: hold attack, release to crack the chain much farther (up to 2.0x).",
+			"REEL IN: a lash that lands pulls you right up to him.",
+		],
+		"bars": {"damage": 3, "speed": 3, "reach": 4, "posture": 3, "defence": 3, "mobility": 3},
+		"stats": {
+			"attack_damage": 9.0, "attack_posture_damage": 7.0,
+			"attack_windup": 0.1, "attack_active": 0.1, "attack_recovery": 0.22,
+			"combo_length": 3, "combo_cooldown": 0.55, "swing_angle": 1.25,
+			"deflect_window": 0.18,
+			"speed": 262.0, "critical_damage": 50.0,
+		},
+		"reach": 165.0, "arc": 38.0, "style": "swing",
+		"flags": ["charge", "reel"], "charge_kind": "whip", "charge_max": 0.5, "charge_mult": 2.0,
+		"look": {"kind": "kusarigama"},
+		"art": {"name": "Binding Chain", "cooldown": 13.0, "text": "Wrap the chain around him for 4 s: he winds up 35% slower and walks 30% slower."},
+		"trail": Color(0.75, 0.8, 0.95),
+	},
+	"fists": {
+		"name": "Iron Fists",
+		"kind": "Tekko knuckles",
+		"blurb": "Iron bands over bare knuckles. No reach at all: get inside his guard and never stop, because every blow that lands makes the next one hit harder.",
+		"rules": [
+			"SIX-HIT FLURRIES: the fastest attacks of any weapon, and almost no reach.",
+			"MOMENTUM: every hit that lands adds +8% damage (up to +64%). Stop for 1.6 s or get hit, and it's gone.",
+			"IRON GUARD: a wide deflect window, and deflects shove his stance (+60%).",
+		],
+		"bars": {"damage": 2, "speed": 5, "reach": 1, "posture": 3, "defence": 5, "mobility": 4},
+		"stats": {
+			"attack_damage": 3.5, "attack_posture_damage": 4.0,
+			"attack_windup": 0.03, "attack_active": 0.06, "attack_recovery": 0.1,
+			"combo_length": 6, "combo_cooldown": 0.4, "swing_angle": 0.7,
+			"deflect_window": 0.21,
+			"speed": 284.0, "critical_damage": 40.0,
+		},
+		"reach": 72.0, "arc": 70.0, "style": "thrust",
+		"flags": ["momentum", "guard_push"],
+		"look": {"kind": "fists"},
+		"art": {"name": "Thousand Fists", "cooldown": 11.0, "text": "A barrage of eight blows in under a second, each one building your momentum."},
+		"trail": Color(1.0, 0.85, 0.55),
+	},
+	"bow": {
+		"name": "Yumi",
+		"kind": "Longbow",
+		"blurb": "A hunter's longbow. Every attack is an arrow at the cursor. Keep him far away, because up close a bow is just a stick.",
+		"rules": [
+			"ARROWS: attack shoots an arrow at the cursor. No melee at all.",
+			"DRAW: hold attack to draw the string. A full draw flies faster and hits 2.6x.",
+			"WEAK GUARD: a small deflect window. Keep your distance and dodge.",
+		],
+		"bars": {"damage": 3, "speed": 2, "reach": 5, "posture": 2, "defence": 1, "mobility": 4},
+		"stats": {
+			"attack_damage": 7.0, "attack_posture_damage": 4.0,
+			"attack_windup": 0.12, "attack_active": 0.06, "attack_recovery": 0.22,
+			"combo_length": 2, "combo_cooldown": 0.6, "swing_angle": 0.2,
+			"deflect_window": 0.13, "dodge_speed": 800.0,
+			"speed": 270.0, "critical_damage": 46.0,
+		},
+		"reach": 60.0, "arc": 30.0, "style": "thrust",
+		"flags": ["arrows", "charge"], "charge_kind": "shot", "charge_max": 0.7, "charge_mult": 2.6,
+		"look": {"kind": "bow"},
+		"art": {"name": "Arrow Rain", "cooldown": 12.0, "text": "Loose a volley into the sky: six arrows rain down on him over a second."},
+		"trail": Color(0.9, 0.95, 0.8),
+	},
 }
 
 
@@ -182,11 +254,11 @@ static func mastery_for(won: bool, rank: String, hard: bool) -> int:
 ## arena -> [weapon, title]
 const TRIALS: Dictionary = {
 	"res://levels/warden_arena.tscn": ["daggers", "Needle in the Forge"],
-	"res://levels/jailer_arena.tscn": ["yari", "Out of Reach"],
+	"res://levels/jailer_arena.tscn": ["kusarigama", "Chain Against Chain"],
 	"res://levels/rhino_arena.tscn": ["odachi", "Horn and Iron"],
-	"res://levels/archer_arena.tscn": ["talisman", "Fire Against Arrows"],
+	"res://levels/archer_arena.tscn": ["bow", "Arrow for Arrow"],
 	"res://levels/duelist_arena.tscn": ["katana", "The Mirror's Blade"],
-	"res://levels/monk_arena.tscn": ["daggers", "Blood for Blood"],
+	"res://levels/monk_arena.tscn": ["fists", "Iron Against Flesh"],
 	"res://levels/widow_arena.tscn": ["talisman", "The Thaw"],
 	"res://levels/shaman_arena.tscn": ["yari", "Lightning Rod"],
 	"res://levels/reaper_arena.tscn": ["odachi", "Gravedigger"],
