@@ -207,6 +207,17 @@ static func rank_for(s: Dictionary, par: float) -> String:
 const RANK_COLORS := {"S": Color(1.0, 0.82, 0.3), "A": Color(0.95, 0.55, 0.3), "B": Color(0.75, 0.75, 0.8), "C": Color(0.6, 0.6, 0.62), "D": Color(0.5, 0.45, 0.45)}
 
 
+## The weapon and charms you won with.
+func _loadout_line() -> String:
+	var line: String = "Weapon:  %s" % player.weapon.get("name", "Katana")
+	var names: Array = []
+	for id in player.charms:
+		names.append(player.Charms.get_charm(str(id)).get("name", id))
+	if not names.is_empty():
+		line += "   ·   Charms:  " + ", ".join(names)
+	return line
+
+
 func _stats_line() -> String:
 	var line: String = "Time %s   ·   Deflects %d   ·   Hits taken %d   ·   Potions %d" % [Progress.format_time(stats.time), stats.deflects, stats.hits, stats.potions]
 	if stats.mikiri > 0:
@@ -230,6 +241,7 @@ func _show_victory() -> void:
 	var first_time: bool = Progress.mark_defeated(scene_file_path)
 	var best: Dictionary = Progress.submit_record(scene_file_path, hard, stats.time, rank)
 	text += "\n" + _stats_line()
+	text += "\n" + _loadout_line()
 	if best.time and best.rank:
 		text += "\nNEW BEST TIME AND RANK"
 	elif best.time:
@@ -539,6 +551,15 @@ func _win_achievements(rank: String) -> void:
 			Progress.unlock("ashen_death")
 	if scene_file_path == M.SECRET_FIGHT[2]:
 		Progress.unlock("shadow")
+	# weapons and charms
+	var wid: String = str(player.weapon_id)
+	var per_weapon := {"odachi": "heavy_hand", "daggers": "thousand_cuts", "yari": "long_reach", "talisman": "ash_sorcerer"}
+	if per_weapon.has(wid):
+		Progress.unlock(per_weapon[wid])
+	if Progress.add_to_list("weapons_won", wid) >= player.Weapons.ORDER.size():
+		Progress.unlock("armory")
+	if player.charms.size() >= 2:
+		Progress.unlock("charmed")
 
 
 func _count_fatality() -> void:

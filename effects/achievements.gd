@@ -26,6 +26,12 @@ const LIST: Array = [
 	["self_imposed", "Self-Imposed", "Win a fight with a modifier on."],
 	["ashen_death", "Ashen Death", "Win a fight with every modifier at once."],
 	["shadow", "Face Your Shadow", "Defeat the Hollow Ronin."],
+	["heavy_hand", "Heavy Hand", "Win a fight with the Ōdachi."],
+	["thousand_cuts", "A Thousand Cuts", "Win a fight with the Twin Fangs."],
+	["long_reach", "Long Reach", "Win a fight with the Yari."],
+	["ash_sorcerer", "Ash Sorcerer", "Win a fight with the Ember Talisman."],
+	["armory", "Master of Arms", "Win a fight with every weapon."],
+	["charmed", "Charmed Life", "Win a fight wearing two charms."],
 	["legend", "Ashen Legend", "Unlock every other achievement."],
 ]
 

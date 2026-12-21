@@ -259,6 +259,10 @@ func run() -> void:
 	await frames(10)
 	check("the next fight: you carry it", current_scene.get_node("Player").weapon_id == "daggers")
 	check("...and wear your charms: Second Wind = %d potions" % current_scene.get_node("Player").potions, current_scene.get_node("Player").potions == 4 and current_scene.get_node("Player").has_charm("extra_potion"))
+	var arena: Node = current_scene
+	arena._win_achievements("B")
+	check("a win with the daggers: A Thousand Cuts, and Charmed Life (2 charms)", progress.has_achievement("thousand_cuts") and progress.has_achievement("charmed"))
+	check("the end screen shows the loadout: '%s'" % arena._loadout_line(), arena._loadout_line().contains("Twin Fangs") and arena._loadout_line().contains("Blood Pact"))
 	root.get_node("Progress").charms = []
 	root.get_node("Progress").weapon = "katana"
 
