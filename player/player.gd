@@ -561,7 +561,7 @@ func _start_attack() -> void:
 	_cast = ""
 	if has_flag("embers") and embers >= 1.0:
 		_cast = "bolt"     # the talisman throws fire instead of stabbing
-	Sfx.play("swing", 0.0, 0.06, 0.75 if weapon_id == "odachi" else (1.3 if weapon_id == "daggers" else 1.0))
+	Sfx.play(_weapon_sound("swing"), 0.0, 0.06)
 	counter_swing = false
 	if counter_timer > 0.0:
 		_begin_counter_swing()
@@ -592,7 +592,7 @@ func _state_attack(delta: float) -> void:
 		if Input.is_action_pressed("attack") and _charge_hold < float(weapon.get("charge_max", 0.6)):
 			if not _charging:
 				_charging = true
-				get_node("/root/Sfx").play("bow_draw", -6.0, 0.0, 0.7 if weapon_id == "odachi" else 1.1)
+				get_node("/root/Sfx").play("charge", -4.0, 0.0, 0.75 if weapon_id == "odachi" else (1.0 / float(weapon.get("charge_max", 0.6)) * 0.6))
 			_charge_hold += delta
 			state_time = attack_windup   # time stands still at the top of the swing
 			velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
@@ -651,7 +651,9 @@ func _state_attack(delta: float) -> void:
 
 func _on_sword_hit_landed(target: Node, result: String) -> void:
 	if result == "hit":
-		Sfx.play("hit", 0.0, 0.06, 0.8 if weapon_id == "odachi" else 1.0)
+		Sfx.play("hit", -3.0 if weapon_id != "katana" else 0.0, 0.06)
+		if weapon_id != "katana":
+			Sfx.play(_weapon_sound("hit"), 0.0, 0.06)
 		if counter_swing:
 			_counter_hit(target)
 		_weapon_hit(target)
@@ -1474,6 +1476,7 @@ func equip(id: String) -> void:
 	current_deflect_window = deflect_window
 	if hitbox != null:
 		hitbox.set_arc(float(weapon.reach), float(weapon.arc))
+		hitbox.trail_color = weapon.get("trail", Color(0.7, 0.95, 1.0))
 	_build_weapon_art()
 	weapon_changed.emit()
 
@@ -1593,6 +1596,10 @@ func _cast_spell() -> void:
 
 ## A cut landed: the weapon's own extra (bleed, a crushing charged blow).
 func _weapon_hit(target: Node) -> void:
+	if target is Node2D and weapon_id != "katana":
+		# each weapon leaves its own mark: a spark in its trail colour
+		var at: Vector2 = target.global_position.lerp(global_position, 0.35) + Vector2(0, -aim_height)
+		GameFeel.spark(get_parent(), at, weapon.get("trail", Color.WHITE), 34.0 if weapon_id == "odachi" else 22.0)
 	if has_charm("kindling") and target is Node2D and target.has_method("can_take_status"):
 		_kindle += 1
 		if _kindle % 4 == 0:
@@ -1668,3 +1675,9 @@ func has_charm(flag: String) -> bool:
 		if flag in Charms.get_charm(str(id)).get("flags", []):
 			return true
 	return false
+
+
+## This weapon's own sound ("swing" -> "swing_odachi"), or the shared one.
+func _weapon_sound(kind: String) -> String:
+	var own: String = "%s_%s" % [kind, weapon_id]
+	return own if Sfx.sounds.has(own) else kind

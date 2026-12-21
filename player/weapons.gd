@@ -36,6 +36,7 @@ const WEAPONS := {
 		"reach": 108.0, "arc": 55.0, "style": "swing",
 		"flags": ["reckoning"],
 		"look": {"kind": "katana"},
+		"trail": Color(0.7, 0.95, 1.0),
 	},
 	"odachi": {
 		"name": "Ōdachi",
@@ -57,6 +58,7 @@ const WEAPONS := {
 		"reach": 150.0, "arc": 68.0, "style": "swing",
 		"flags": ["armor", "charge"], "charge_kind": "overhead", "charge_max": 0.8, "charge_mult": 2.4,
 		"look": {"kind": "odachi"},
+		"trail": Color(1.0, 0.72, 0.35),
 	},
 	"daggers": {
 		"name": "Twin Fangs",
@@ -81,6 +83,7 @@ const WEAPONS := {
 		"reach": 84.0, "arc": 62.0, "style": "swing",
 		"flags": ["bleed", "dodges", "blink"], "dodges": 2, "bleed_per_hit": 15.0, "bleed_burst": 0.07,
 		"look": {"kind": "daggers"},
+		"trail": Color(1.0, 0.3, 0.32),
 	},
 	"yari": {
 		"name": "Yari",
@@ -102,6 +105,7 @@ const WEAPONS := {
 		"reach": 185.0, "arc": 11.0, "style": "thrust",
 		"flags": ["charge", "guard_push"], "charge_kind": "lunge", "charge_max": 0.6, "charge_mult": 1.9,
 		"look": {"kind": "yari"},
+		"trail": Color(0.8, 1.0, 0.7),
 	},
 	"talisman": {
 		"name": "Ember Talisman",
@@ -124,6 +128,7 @@ const WEAPONS := {
 		"flags": ["embers", "charge", "ward"], "charge_kind": "fireball", "charge_max": 0.55, "charge_mult": 1.0,
 		"embers": 6, "ember_regen": 2.6, "bolt_damage": 9.0, "bolt_posture": 6.0,
 		"look": {"kind": "talisman"},
+		"trail": Color(1.0, 0.5, 0.12),
 	},
 }
 

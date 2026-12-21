@@ -29,7 +29,7 @@ const RATE: int = 32000  # samples per second
 ## Building every sound takes a second or two, so the first time they're
 ## SAVED (in the user folder) and loaded from there next time. Change any
 ## sound? Bump this number and they're rebuilt once.
-const SOUND_VERSION: int = 6
+const SOUND_VERSION: int = 7
 const CACHE_DIR: String = "user://sfx_cache"
 
 var sounds: Dictionary = {}           # name -> AudioStreamWAV (the first variant)
@@ -497,6 +497,7 @@ func _build_sounds() -> void:
 	_build_voices()
 	_build_ambience()
 	_build_steps()
+	_build_weapon_sounds()
 
 
 
@@ -602,6 +603,66 @@ func stop_ambience(seconds: float = 0.6) -> void:
 	_amb_tween = create_tween()
 	_amb_tween.tween_property(_amb_player, "volume_db", -60.0, seconds)
 	_amb_tween.tween_callback(_amb_player.stop)
+
+
+## WEAPON SOUNDS (player/weapons.gd "sound"): each weapon swings and hits in
+## its own voice. swing_<id> / hit_<id>, plus "charge" (the hum while you hold).
+func _build_weapon_sounds() -> void:
+	for v in 3:
+		var r: float = randf_range(0.92, 1.08)
+		# ŌDACHI: a long, deep, heavy whoosh: a door of steel cutting air.
+		var b := _buffer(0.42)
+		_noise(b, 0.0, 0.4, 1.0, 0.12, 500.0 * r, 1900.0 * r, 80.0, 300.0)
+		_tone(b, 0.02, 0.36, 110.0 * r, 70.0, 0.35, 6.0)
+		_add("swing_odachi", _to_wav(_reverb(b, 0.18, 0.7), 0.6))
+		b = _buffer(0.4)
+		_click(b, 0.0, 1.2)
+		_tone(b, 0.0, 0.35, 120.0 * r, 36.0, 1.5, 10.0)
+		_noise(b, 0.0, 0.14, 1.0, 0.001, 2200.0, 500.0, 120.0, 80.0)
+		_crackle(b, 0.02, 0.15, 5, 0.4)
+		_saturate(b, 2.6)
+		_add("hit_odachi", _to_wav(_reverb(b, 0.2, 0.7), 0.9))
+		# TWIN FANGS: two tiny, thin, very fast "shk-shk".
+		b = _buffer(0.14)
+		_noise(b, 0.0, 0.06, 0.9, 0.01, 9000.0 * r, 6000.0, 2500.0 * r, 2000.0)
+		_noise(b, 0.05, 0.06, 0.7, 0.01, 10000.0, 7000.0, 3000.0 * r, 2500.0)
+		_tone(b, 0.0, 0.1, 520.0 * r, 400.0, 0.08, 20.0)
+		_add("swing_daggers", _to_wav(_reverb(b, 0.08, 0.4), 0.45))
+		b = _buffer(0.2)
+		_click(b, 0.0, 0.7)
+		_noise(b, 0.0, 0.12, 1.0, 0.002, 5000.0 * r, 2000.0, 700.0, 400.0)   # a wet slice
+		_tone(b, 0.0, 0.1, 260.0 * r, 120.0, 0.5, 22.0)
+		_saturate(b, 1.8)
+		_add("hit_daggers", _to_wav(_reverb(b, 0.1, 0.4), 0.7))
+		# YARI: a sharp thrust, "fwip", and the creak of the wooden shaft.
+		b = _buffer(0.22)
+		_noise(b, 0.0, 0.14, 1.0, 0.005, 3000.0 * r, 7000.0 * r, 900.0, 2500.0)
+		_tone(b, 0.0, 0.08, 180.0 * r, 260.0 * r, 0.2, 18.0)
+		_crackle(b, 0.0, 0.05, 2, 0.25)
+		_add("swing_yari", _to_wav(_reverb(b, 0.1, 0.5), 0.5))
+		b = _buffer(0.25)
+		_click(b, 0.0, 1.0)
+		_tone(b, 0.0, 0.2, 340.0 * r, 160.0, 0.8, 16.0)     # a piercing "tock"
+		_noise(b, 0.0, 0.07, 0.9, 0.001, 6000.0, 2500.0, 900.0, 600.0)
+		_saturate(b, 1.9)
+		_add("hit_yari", _to_wav(_reverb(b, 0.12, 0.5), 0.8))
+		# EMBER TALISMAN: a roar of fire and a crackle.
+		b = _buffer(0.3)
+		_noise(b, 0.0, 0.28, 1.0, 0.04, 1500.0 * r, 800.0, 90.0, 60.0)
+		_crackle(b, 0.02, 0.25, 9, 0.5)
+		_add("swing_talisman", _to_wav(_reverb(b, 0.15, 0.6), 0.55))
+		b = _buffer(0.32)
+		_noise(b, 0.0, 0.3, 1.0, 0.002, 2500.0, 600.0, 120.0, 60.0)
+		_tone(b, 0.0, 0.2, 140.0 * r, 60.0, 0.8, 12.0)
+		_crackle(b, 0.0, 0.3, 12, 0.6)
+		_saturate(b, 2.0)
+		_add("hit_talisman", _to_wav(_reverb(b, 0.16, 0.6), 0.8))
+	# CHARGE: a rising hum while you hold the blow, and a bright "ting" when full.
+	var c := _buffer(0.9)
+	_tone(c, 0.0, 0.9, 90.0, 220.0, 0.5, 0.6)
+	_tone(c, 0.0, 0.9, 180.0, 440.0, 0.2, 0.8)
+	_noise(c, 0.0, 0.9, 0.35, 0.6, 1200.0, 4000.0, 300.0, 900.0)
+	_add("charge", _to_wav(_reverb(c, 0.15, 0.6), 0.45))
 
 
 ## FOOTSTEPS: a soft scuff (the hero, light bosses) and a heavy thud (big ones).
