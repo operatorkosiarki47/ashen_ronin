@@ -73,7 +73,7 @@ func _init() -> void:
 	signature_sound = "tell_duelist"
 	signature_color = Color(0.6, 0.8, 1.0)
 	display_name = "THE MIRROR DUELIST"
-	player_potions = 2
+	player_potions = 3
 	short_name = "DUELIST"
 	death_hint = "Don't swing into his guard. Strike right after his combos."
 	color_normal = Color(0.17, 0.16, 0.21)

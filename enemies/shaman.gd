@@ -73,7 +73,7 @@ func _init() -> void:
 	signature_sound = "tell_shaman"
 	signature_color = Color(0.75, 0.75, 1.0)
 	display_name = "THE STORM SHAMAN"
-	player_potions = 2
+	player_potions = 3
 	short_name = "SHAMAN"
 	death_hint = "Deflect his orbs back at him. Step out of the red circles."
 	color_normal = Color(0.2, 0.18, 0.32)

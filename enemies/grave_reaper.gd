@@ -59,7 +59,7 @@ func _init() -> void:
 	signature_color = Color(0.6, 1.0, 0.85)
 	display_name = "THE GRAVE REAPER"
 	short_name = "REAPER"
-	player_potions = 2
+	player_potions = 3
 	death_hint = "Each reap swings twice: once for real, once as a ghost."
 	color_normal = Color(0.1, 0.11, 0.12)
 	color_enraged = Color(0.08, 0.16, 0.14)

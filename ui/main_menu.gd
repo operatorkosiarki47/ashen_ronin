@@ -18,13 +18,13 @@ const FIGHTS: Array = [
 	["THE IRON WARDEN", "the Molten Keep", WARDEN_ARENA, 3, 1],
 	["THE HOOK JAILER", "the Oubliette", "res://levels/jailer_arena.tscn", 3, 1],
 	["THE STONE RHINO", "the Quarry", "res://levels/rhino_arena.tscn", 3, 2],
-	["THE WIND ARCHER", "the Ruins", ARCHER_ARENA, 2, 2],
-	["THE MIRROR DUELIST", "the Cathedral", "res://levels/duelist_arena.tscn", 2, 3],
-	["THE BLOOD MONK", "the Crimson Shrine", "res://levels/monk_arena.tscn", 2, 3],
-	["THE FROST WIDOW", "the Frozen Lake", "res://levels/widow_arena.tscn", 2, 3],
-	["THE STORM SHAMAN", "the Stone Henge", "res://levels/shaman_arena.tscn", 2, 4],
-	["THE GRAVE REAPER", "the Crypt", "res://levels/reaper_arena.tscn", 2, 4],
-	["THE VEILED FOX", "the Dead Forest", "res://levels/fox_arena.tscn", 2, 5],
+	["THE WIND ARCHER", "the Ruins", ARCHER_ARENA, 3, 2],
+	["THE MIRROR DUELIST", "the Cathedral", "res://levels/duelist_arena.tscn", 3, 3],
+	["THE BLOOD MONK", "the Crimson Shrine", "res://levels/monk_arena.tscn", 3, 3],
+	["THE FROST WIDOW", "the Frozen Lake", "res://levels/widow_arena.tscn", 3, 3],
+	["THE STORM SHAMAN", "the Stone Henge", "res://levels/shaman_arena.tscn", 3, 4],
+	["THE GRAVE REAPER", "the Crypt", "res://levels/reaper_arena.tscn", 3, 4],
+	["THE VEILED FOX", "the Dead Forest", "res://levels/fox_arena.tscn", 3, 5],
 	["THE BELL TOLLER", "the Belfry", "res://levels/toller_arena.tscn", 3, 5],
 ]
 
@@ -217,7 +217,7 @@ func _show_scout(index: int) -> void:
 
 ## Under the name: where the fight takes place, and how many potions you get.
 func _scout_text(fight: Array) -> String:
-	var potions: int = maxi(fight[3] - 1, 1) if hard_mode else fight[3]
+	var potions: int = fight[3]
 	var text: String = "Fought in %s.   %d %s for this fight." % [fight[1], potions, "potion" if potions == 1 else "potions"]
 	var best: Dictionary = _progress().record(fight[2], hard_mode)
 	if not best.is_empty():
@@ -466,7 +466,7 @@ func _show_rush_scout() -> void:
 		scout.text = "All eleven, one after another. Slay every boss on the ladder to open it."
 		return
 	var run: Node = get_node("/root/Run")
-	scout.text = "All eleven, one after another. You start with %d potions, and each boss you fell gives one more." % run.RUSH_START_POTIONS
+	scout.text = "All eleven, one after another, 3 potions for each fight. One death ends it."
 	var best: Dictionary = _progress().record("rush")
 	if not best.is_empty():
 		scout.text += "\nBest: %d / %d bosses, %s." % [int(best.bosses), boss_count(), _progress().format_time(float(best.time))]

@@ -106,11 +106,7 @@ func _apply_mode() -> void:
 		boss.windup_scale = run.HARD_WINDUP
 		boss.idle_time *= run.HARD_PAUSES
 		player.damage_taken_scale = run.HARD_DAMAGE_TAKEN
-		player.max_potions = maxi(player.max_potions - 1, 1)
-		player.potions = player.max_potions
-	elif run.is_rush():
-		player.max_potions = maxi(run.rush_potions, player.max_potions)
-		player.potions = run.rush_potions
+	# (Every fight starts with the same 3 potions: normal, hard and the rush.)
 	_apply_modifiers()
 
 

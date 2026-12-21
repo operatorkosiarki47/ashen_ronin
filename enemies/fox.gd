@@ -73,7 +73,7 @@ func _init() -> void:
 	signature_sound = "tell_fox"
 	signature_color = Color(1.0, 0.55, 0.9)
 	display_name = "THE VEILED FOX"
-	player_potions = 2
+	player_potions = 3
 	short_name = "FOX"
 	death_hint = "When he vanishes, he comes from BEHIND. Turn and deflect."
 	color_normal = Color(0.14, 0.14, 0.18)

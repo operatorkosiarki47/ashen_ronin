@@ -1,6 +1,6 @@
 extends "res://tests/test_combat.gd"
 ## Checks the healing potion: drinking, the risk of being hit while
-## drinking, and refilling it with 5 successful deflects.
+## drinking, and refilling it with 3 successful deflects.
 ## Reuses the setup and helpers from test_combat.gd (training arena).
 ## Run (from the project folder):
 ##   Godot_console.exe --headless --path . -s res://tests/test_potion.gd
@@ -50,7 +50,7 @@ func run() -> void:
 	await tap("heal")
 	await frames(2)
 	check("R with NO potion does nothing", player.state == 0 and player.health == 90.0)
-	check("HUD: empty flask, 0/5 dots", hud.liquid.color == hud.LIQUID_EMPTY and hud.pips_box.visible)
+	check("HUD: empty flask, 0/3 dots", hud.liquid.color == hud.LIQUID_EMPTY and hud.pips_box.visible)
 
 	# ---------- Hit while drinking = heal minus damage ----------
 	dummy.idle_time = 1.2
@@ -76,20 +76,20 @@ func run() -> void:
 	check("HIT (80) while drinking (heal 60): 50 - (80 - 60) = 30 (health %d)" % player.health, player.health == 30.0)
 	dummy.hitbox.damage = dummy.attack_damage
 
-	# ---------- Refill with 5 deflects ----------
+	# ---------- Refill with 3 deflects ----------
 	player.health = player.max_health
 	player.parry_charge = 0
-	for i in 4:
+	for i in 2:
 		await deflect_one()
-	check("4 deflects: 4/5 charged, still empty (charge %d, potions %d)" % [player.parry_charge, player.potions], player.parry_charge == 4 and player.potions == 0)
+	check("2 deflects: 2/3 charged, still empty (charge %d, potions %d)" % [player.parry_charge, player.potions], player.parry_charge == 2 and player.potions == 0)
 	await frames(2)
 	var lit := 0
 	for pip in hud.pips:
 		if pip.color == hud.PIP_ON:
 			lit += 1
-	check("HUD shows 4 of 5 dots lit (%d)" % lit, lit == 4)
+	check("HUD shows 2 of 3 dots lit (%d)" % lit, lit == 2)
 	await deflect_one()
-	check("5th deflect: POTION REFILLED (potions %d, charge back to %d)" % [player.potions, player.parry_charge], player.potions == 1 and player.parry_charge == 0)
+	check("3rd deflect: POTION REFILLED (potions %d, charge back to %d)" % [player.potions, player.parry_charge], player.potions == 1 and player.parry_charge == 0)
 	await frames(2)
 	check("HUD: full green flask, dots hidden", hud.liquid.color == hud.LIQUID_FULL and not hud.pips_box.visible)
 

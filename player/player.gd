@@ -94,7 +94,7 @@ signal streak_rewarded(knives_given: int)
 @export var potion_drink_time: float = 0.9    # the whole drinking animation
 @export var potion_heal_point: float = 0.6    # health arrives at this moment (hit before = heal minus damage)
 @export var potion_move_speed: float = 0.35   # you can only shuffle while drinking
-@export var parries_to_refill: int = 5        # successful deflects that refill an empty potion
+@export var parries_to_refill: int = 3        # successful deflects that refill an empty potion
 
 @export_group("Throwing Knives")
 @export var max_knives: int = 5

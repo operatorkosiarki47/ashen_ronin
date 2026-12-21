@@ -60,7 +60,7 @@ func _init() -> void:
 	signature_color = Color(0.6, 0.9, 1.0)
 	display_name = "THE FROST WIDOW"
 	short_name = "WIDOW"
-	player_potions = 2
+	player_potions = 3
 	death_hint = "Her ice armor shatters when you deflect. Then strike."
 	color_normal = Color(0.62, 0.7, 0.8)
 	color_enraged = Color(0.45, 0.6, 0.85)

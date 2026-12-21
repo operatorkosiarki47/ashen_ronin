@@ -114,7 +114,7 @@ func _init() -> void:
 	signature_sound = "tell_archer"
 	signature_color = Color(0.6, 1.0, 0.6)
 	display_name = "THE WIND ARCHER"
-	player_potions = 2
+	player_potions = 3
 	short_name = "ARCHER"
 	death_hint = "Deflect his arrows. Corner him when his leap is recharging."
 	color_normal = Color(0.24, 0.29, 0.24)

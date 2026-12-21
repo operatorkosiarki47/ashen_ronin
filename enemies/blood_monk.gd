@@ -56,7 +56,7 @@ func _init() -> void:
 	signature_color = Color(1.0, 0.35, 0.3)
 	display_name = "THE BLOOD MONK"
 	short_name = "MONK"
-	player_potions = 2
+	player_potions = 3
 	death_hint = "His palms come in chains. Watch his fists, not the rhythm."
 	color_normal = Color(0.46, 0.07, 0.08)
 	color_enraged = Color(0.6, 0.05, 0.05)
