@@ -59,7 +59,7 @@ func _ready() -> void:
 	boss.combo_mastered.connect(_on_combo_mastered)
 	# Phase two: tell the player what a perfect defence now earns.
 	boss.risen.connect(func():
-		if run != null and run.reckonings_enabled:
+		if run != null and run.reckonings_enabled and player.has_flag("reckoning"):
 			GameFeel.floating_text(self, player.global_position + Vector2(0, -130), "Parry %d blows in a row to earn a RECKONING" % boss.reckoning_parries, Color(1.0, 0.8, 0.45), 18))
 	if run != null and run.finishers_enabled:
 		boss.awaits_fatality = true
@@ -306,6 +306,8 @@ func _death_text() -> String:
 func _on_combo_mastered() -> void:
 	if reckoning_active or fight_over or run == null or not run.reckonings_enabled:
 		return
+	if not player.has_flag("reckoning"):
+		return   # only the katana earns the Reckoning
 	if player.health <= 0.0 or player.state == 5:   # (5 = CRITICAL: mid-finisher)
 		return
 	reckoning_active = true

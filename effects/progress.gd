@@ -37,6 +37,9 @@ signal changed
 const SLOTS: int = 3
 var slot: int = 0                 # the file in use (0 = none picked yet)
 var minds: Dictionary = {}        # boss key -> what its mind remembers
+## The weapon you carry (player/weapons.gd), and the charms you wear.
+var weapon: String = "katana"
+var charms: Array = []
 
 
 func _ready() -> void:
@@ -70,6 +73,8 @@ func reset() -> void:
 	unlocked.clear()
 	totals.clear()
 	minds.clear()
+	weapon = "katana"
+	charms = []
 	save_progress()
 	changed.emit()
 
@@ -83,6 +88,8 @@ func save_progress() -> void:
 	config.set_value("achievements", "unlocked", unlocked)
 	config.set_value("achievements", "totals", totals)
 	config.set_value("minds", "bosses", minds)
+	config.set_value("loadout", "weapon", weapon)
+	config.set_value("loadout", "charms", charms)
 	config.set_value("meta", "played", Time.get_unix_time_from_system())
 	config.save(save_path)
 
@@ -93,6 +100,8 @@ func load_progress() -> void:
 	unlocked.clear()
 	totals.clear()
 	minds.clear()
+	weapon = "katana"
+	charms = []
 	if not persist:
 		return
 	var config := ConfigFile.new()
@@ -110,6 +119,10 @@ func load_progress() -> void:
 	var m = config.get_value("minds", "bosses", {})
 	if m is Dictionary:
 		minds = m
+	weapon = str(config.get_value("loadout", "weapon", "katana"))
+	var c = config.get_value("loadout", "charms", [])
+	if c is Array:
+		charms = c
 
 
 # ============================ RECORDS ============================

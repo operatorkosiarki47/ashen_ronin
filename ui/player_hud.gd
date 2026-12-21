@@ -22,6 +22,7 @@ var player: Node
 var pips: Array[ColorRect] = []
 var knife_panel: Control   # the throwing knives left (next to the flask)
 var _throw_key: String = "[Ctrl]"
+var weapon_panel: Control  # the weapon: its name, embers, dodges, the charge
 
 
 func _process(_delta: float) -> void:
@@ -31,6 +32,7 @@ func _process(_delta: float) -> void:
 			return
 		_build_pips(player.parries_to_refill)
 		_build_knife_panel()
+		_build_weapon_panel()
 		var settings: Node = get_node_or_null("/root/Settings")
 		if settings != null and settings.has_method("key_short"):
 			$Root/Key.text = "[%s]" % settings.key_short("heal")
@@ -49,6 +51,8 @@ func _process(_delta: float) -> void:
 		pips[i].color = PIP_ON if i < player.parry_charge else PIP_OFF
 	if knife_panel != null:
 		knife_panel.queue_redraw()
+	if weapon_panel != null:
+		weapon_panel.queue_redraw()
 
 
 ## One little square per deflect needed (5 by default).
@@ -89,3 +93,41 @@ func _build_knife_panel() -> void:
 				var on: bool = i < player.parry_streak % step
 				knife_panel.draw_rect(Rect2(96 + i * 14, -20, 10, 6), Color(0.6, 0.88, 1.0) if on else Color(0.25, 0.25, 0.3, 0.9)))
 	$Root.add_child(knife_panel)
+
+
+## Next to the knives: the weapon you carry, and what it runs on
+## (the talisman's embers, the daggers' second dodge, a charging blow).
+func _build_weapon_panel() -> void:
+	weapon_panel = Control.new()
+	weapon_panel.name = "Weapon"
+	weapon_panel.position = Vector2(0, -118)
+	weapon_panel.size = Vector2(250, 84)
+	weapon_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	weapon_panel.draw.connect(func():
+		if not "weapon" in player or player.weapon.is_empty():
+			return
+		weapon_panel.draw_rect(Rect2(Vector2.ZERO, weapon_panel.size), Color(0, 0, 0, 0.45))
+		var font: Font = weapon_panel.get_theme_font("font")
+		weapon_panel.draw_string(font, Vector2(10, 22), str(player.weapon.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.95, 0.8, 0.5))
+		var y: float = 44.0
+		if player.max_embers > 0:
+			for i in player.max_embers:
+				var fill: float = clampf(player.embers - i, 0.0, 1.0)
+				var c := Vector2(18 + i * 24, y)
+				weapon_panel.draw_circle(c, 8.0, Color(0.2, 0.12, 0.1))
+				if fill > 0.0:
+					weapon_panel.draw_circle(c, 8.0 * fill, Color(1.0, 0.5, 0.15) if fill >= 1.0 else Color(0.7, 0.35, 0.15))
+					if fill >= 1.0:
+						weapon_panel.draw_circle(c, 3.5, Color(1.0, 0.9, 0.6))
+			y += 22.0
+		if player.max_dodges > 1:
+			weapon_panel.draw_string(font, Vector2(10, y + 5), "Dodges", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.72, 0.68))
+			for i in player.max_dodges:
+				weapon_panel.draw_rect(Rect2(66 + i * 22, y - 5, 16, 10), Color(0.6, 0.88, 1.0) if i < player.dodges_left else Color(0.25, 0.25, 0.3))
+			y += 22.0
+		if player._charging:
+			var full: float = float(player.weapon.get("charge_max", 0.6))
+			var level: float = clampf(player._charge_hold / full, 0.0, 1.0)
+			weapon_panel.draw_rect(Rect2(10, 72, 150, 7), Color(0.2, 0.15, 0.1))
+			weapon_panel.draw_rect(Rect2(10, 72, 150 * level, 7), Color(1.0, 0.75, 0.35) if level < 1.0 else Color(1.0, 0.95, 0.7)))
+	$Root.add_child(weapon_panel)

@@ -39,7 +39,7 @@ signal streak_rewarded(knives_given: int)
 @export_group("Dodge")
 @export var dodge_speed: float = 700.0          # speed at the start of the dodge
 @export var dodge_duration: float = 0.22        # seconds the dodge lasts
-@export var dodge_invincible_time: float = 0.16 # seconds of invincibility ("i-frames") at the start
+@export var dodge_invincible_time: float = 0.19 # seconds of invincibility ("i-frames") at the start
 @export var dodge_cooldown: float = 0.3         # seconds after a dodge before you can dodge again
 @export var dodge_buffer_time: float = 0.12     # pressing dodge slightly too early still counts
 
@@ -112,8 +112,8 @@ signal streak_rewarded(knives_given: int)
 @export_group("Dodge Counter")
 ## Dodge a blow at the LAST moment (it lands this soon after the dodge
 ## starts) and a COUNTER window opens: your next swing hits much harder.
-@export var counter_perfect_time: float = 0.11
-@export var counter_window: float = 0.9
+@export var counter_perfect_time: float = 0.13
+@export var counter_window: float = 1.0
 @export var counter_damage_mult: float = 2.2
 @export var counter_posture_mult: float = 2.5
 
@@ -218,6 +218,8 @@ var _camera_boss: Node2D = null
 
 
 func _ready() -> void:
+	var progress: Node = get_node_or_null("/root/Progress")
+	equip(str(progress.weapon) if progress != null and "weapon" in progress else Weapons.DEFAULT)
 	health = max_health
 	potions = max_potions
 	knives = max_knives
@@ -254,6 +256,7 @@ func _physics_process(delta: float) -> void:
 	knife_timer = maxf(knife_timer - delta, 0.0)
 	mikiri_timer = maxf(mikiri_timer - delta, 0.0)
 	counter_timer = maxf(counter_timer - delta, 0.0)
+	_tick_weapon(delta)
 	if late_deflect_timer > 0.0 and Input.is_action_just_pressed("deflect"):
 		_late_deflect()
 
@@ -385,6 +388,12 @@ func _change_state(new_state: State) -> void:
 		combo_count = 0
 
 	hitbox.stop()
+	_charging = false
+	_active_extra = 0.0
+	_lunge_speed = 0.0
+	_cast = ""
+	_cast_done = false
+	_weapon_offset(0.0)
 	is_invincible = false
 	visual.modulate = Color.WHITE
 	visual.scale.y = 1.0
@@ -424,7 +433,7 @@ func _state_move(delta: float) -> void:
 
 
 func _wants_dodge() -> bool:
-	return dodge_buffer_timer > 0.0 and dodge_cooldown_timer <= 0.0
+	return dodge_buffer_timer > 0.0 and dodge_cooldown_timer <= 0.0 and dodges_left > 0
 
 
 func _wants_attack() -> bool:
@@ -434,8 +443,11 @@ func _wants_attack() -> bool:
 # ================= DODGE state: quick dash, can't steer =================
 func _start_dodge(input_direction: Vector2) -> void:
 	action_started.emit("dodge")
+	_end_charge()
 	_change_state(State.DODGE)
 	dodge_buffer_timer = 0.0
+	dodges_left -= 1
+	_dodge_refill = 0.0
 
 	# Dodge where you're holding. Standing still? Dodge the way you last walked.
 	# The mouse does NOT affect the dodge: you can dodge backward while
@@ -475,7 +487,9 @@ func _state_dodge(delta: float) -> void:
 
 	if state_time >= dodge_duration:
 		_change_state(State.MOVE)
-		dodge_cooldown_timer = dodge_cooldown
+		# Dodges left in the chain (Twin Fangs): the next one comes at once.
+		dodge_cooldown_timer = 0.04 if dodges_left > 0 else dodge_cooldown
+		_dodge_refill = dodge_cooldown
 
 
 ## A ghost of the body, left behind where we were: pale blue, fading fast.
@@ -540,7 +554,12 @@ func _start_attack() -> void:
 	swing_side = 1.0 if combo_count % 2 == 1 else -1.0
 	hitbox.damage = attack_damage
 	hitbox.posture_damage = attack_posture_damage
-	Sfx.play("swing")
+	_end_charge()
+	_lunge_speed = 0.0
+	_cast = ""
+	if has_flag("embers") and embers >= 1.0:
+		_cast = "bolt"     # the talisman throws fire instead of stabbing
+	Sfx.play("swing", 0.0, 0.06, 0.75 if weapon_id == "odachi" else (1.3 if weapon_id == "daggers" else 1.0))
 	counter_swing = false
 	if counter_timer > 0.0:
 		_begin_counter_swing()
@@ -551,29 +570,69 @@ func _state_attack(delta: float) -> void:
 	if Input.is_action_just_pressed("deflect"):
 		_start_deflect()
 		return
+	# NEW: a dodge cancels the wind-up (and a charge) too, not only the recovery.
+	if state_time < attack_windup + 0.001 and _wants_dodge():
+		_start_dodge(_read_move_input())
+		return
 
 	var t: float = state_time
 	var start_angle: float = -swing_angle * swing_side
 	var end_angle: float = swing_angle * swing_side
+	var thrust: bool = weapon.get("style", "swing") == "thrust"
+	if thrust:   # a stab: the point goes back, then straight out
+		start_angle = 0.12 * swing_side
+		end_angle = -0.04 * swing_side
+
+	# CHARGE: still holding attack at the top of the first swing's wind-up?
+	# The swing waits there, building up, until you let go (or it's full).
+	if has_flag("charge") and combo_count == 1 and not counter_swing and t >= attack_windup \
+			and (_charging or not _charge_done) and t < attack_windup + 0.05:
+		if Input.is_action_pressed("attack") and _charge_hold < float(weapon.get("charge_max", 0.6)):
+			if not _charging:
+				_charging = true
+				get_node("/root/Sfx").play("bow_draw", -6.0, 0.0, 0.7 if weapon_id == "odachi" else 1.1)
+			_charge_hold += delta
+			state_time = attack_windup   # time stands still at the top of the swing
+			velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
+			_pose_charge(start_angle)
+			return
+		_release_charge()
+		t = state_time
 
 	if t < attack_windup:
 		# WIND-UP
 		sword_pivot.rotation = lerpf(0.0, start_angle, t / attack_windup)
+		if thrust:
+			_weapon_offset(lerpf(0.0, -22.0, t / attack_windup))
 		velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
 
-	elif t < attack_windup + attack_active:
+	elif t < attack_windup + attack_active + _active_extra:
 		# ACTIVE
-		if not hitbox.active:
+		var p: float = clampf((t - attack_windup) / (attack_active + _active_extra), 0.0, 1.0)
+		if _cast != "":
+			if not _cast_done:
+				_cast_done = true
+				_cast_spell()
+		elif not hitbox.active:
 			hitbox.start()
-		var p: float = (t - attack_windup) / attack_active
 		sword_pivot.rotation = lerpf(start_angle, end_angle, p)
-		velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
+		if thrust:
+			_weapon_offset(lerpf(-22.0, 0.0, minf(p * 2.5, 1.0)))
+		if _lunge_speed > 0.0:
+			velocity = attack_direction * _lunge_speed * (1.0 - p * 0.6)
+			if int(t * 60.0) % 2 == 0:
+				_leave_afterimage()
+		else:
+			velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
 
-	elif t < attack_windup + attack_active + attack_recovery:
+	elif t < attack_windup + attack_active + _active_extra + attack_recovery:
 		# RECOVERY
 		hitbox.stop()
-		var p: float = (t - attack_windup - attack_active) / attack_recovery
+		_lunge_speed = 0.0
+		var p: float = (t - attack_windup - attack_active - _active_extra) / attack_recovery
 		sword_pivot.rotation = lerpf(end_angle, 0.0, p)
+		if thrust:
+			_weapon_offset(lerpf(0.0, -6.0, p))
 		velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
 
 		# Recovery can also be cancelled into a dodge or the next swing.
@@ -590,9 +649,10 @@ func _state_attack(delta: float) -> void:
 
 func _on_sword_hit_landed(target: Node, result: String) -> void:
 	if result == "hit":
-		Sfx.play("hit")
+		Sfx.play("hit", 0.0, 0.06, 0.8 if weapon_id == "odachi" else 1.0)
 		if counter_swing:
 			_counter_hit(target)
+		_weapon_hit(target)
 		GameFeel.hitstop(self, 0.05)  # tiny freeze: makes hits feel solid
 		# The blow lands: a flash and sparks where the blade bit, blood, and
 		# the camera knocked along the swing.
@@ -909,6 +969,7 @@ func _resolve_hit(attack: Hitbox) -> String:
 	# UNBLOCKABLE attacks (red "!!" warning) can't be deflected at all: dodge them!
 	if is_in_deflect_window() and angle_off <= deflect_max_angle and not attack.unblockable:
 		_on_deflect_success(to_attacker)
+		_weapon_deflect(attack.attacker)
 		return "deflected"
 
 	var damage: float = attack.damage * damage_taken_scale
@@ -951,6 +1012,10 @@ func _heal_through_hit(amount: float, knockback_direction: Vector2) -> void:
 
 
 func _take_damage(amount: float, knockback_direction: Vector2) -> void:
+	# UNSTOPPABLE (the Ōdachi): mid-swing, a hit hurts less and can't stagger.
+	var armored: bool = _armored()
+	if armored:
+		amount *= 0.7
 	health -= amount
 	_break_streak()
 	damaged.emit(amount)
@@ -974,6 +1039,10 @@ func _take_damage(amount: float, knockback_direction: Vector2) -> void:
 			_die(knockback_direction)
 			return
 	health_bar.set_ratio(health / max_health)
+	if armored:
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "UNSTOPPABLE", Color(1.0, 0.75, 0.4), 15)
+		visual.modulate = Color(1.0, 0.6, 0.45)
+		return
 
 	_change_state(State.HURT)
 	velocity = knockback_direction * hurt_knockback
@@ -1265,6 +1334,9 @@ func _break_streak() -> void:
 func _perfect_dodge(attack: Hitbox) -> void:
 	_counter_spent = true
 	counter_timer = counter_window
+	_charge_potion()   # NEW: a perfect dodge fills the potion like a parry does
+	if has_flag("blink") and attack.attacker is Node2D:
+		_shadow_step(attack.attacker)
 	var sfx: Node = get_node("/root/Sfx")
 	sfx.play("counter_ready", 2.0, 0.0)
 	sfx.play("dodge", 0.0, 0.0, 0.7)
@@ -1336,3 +1408,215 @@ func _counter_hit(target: Node) -> void:
 	GameFeel.hitstop(self, 0.1, 0.05)
 	punch_zoom(0.06)
 	counter_landed.emit()
+
+
+# ================= WEAPONS (player/weapons.gd) =================
+# The weapon you carry replaces the sword's numbers and adds its own rules:
+# a charged blow, an unstoppable swing, bleed, a second dodge, a shadow step,
+# ash bolts... See player/weapons.gd for the list.
+const Weapons = preload("res://player/weapons.gd")
+const EmberBoltScript = preload("res://player/ember_bolt.gd")
+const AfflictionsScript = preload("res://player/afflictions.gd")
+const WeaponArtScript = preload("res://player/weapon_art.gd")
+
+## The weapon changed (the HUD listens).
+signal weapon_changed
+
+var weapon_id: String = Weapons.DEFAULT
+var weapon: Dictionary = {}
+var max_dodges: int = 1
+var dodges_left: int = 1
+var _dodge_refill: float = 0.0
+var max_embers: int = 0
+var embers: float = 0.0
+var charge_level: float = 0.0     # how charged the current blow is (0..1)
+var _charge_hold: float = 0.0
+var _charging: bool = false
+var _charge_done: bool = false
+var _active_extra: float = 0.0    # a charged blow stays out a little longer
+var _lunge_speed: float = 0.0     # the yari's lunge
+var _cast: String = ""            # the talisman's spell this swing: "", "bolt", "fireball"
+var _cast_done: bool = false
+var _base_stats: Dictionary = {}  # the katana's numbers, to go back to
+var weapon_art: Node2D
+
+
+func equip(id: String) -> void:
+	if _base_stats.is_empty():
+		for w in Weapons.WEAPONS.values():
+			for k in w.stats:
+				if not _base_stats.has(k):
+					_base_stats[k] = get(k)
+	weapon_id = id if Weapons.WEAPONS.has(id) else Weapons.DEFAULT
+	weapon = Weapons.get_weapon(weapon_id)
+	for k in _base_stats:
+		set(k, weapon.stats.get(k, _base_stats[k]))
+	max_dodges = int(weapon.get("dodges", 1))
+	dodges_left = max_dodges
+	max_embers = int(weapon.get("embers", 0))
+	embers = float(max_embers)
+	current_deflect_window = deflect_window
+	if hitbox != null:
+		hitbox.set_arc(float(weapon.reach), float(weapon.arc))
+	_build_weapon_art()
+	weapon_changed.emit()
+
+
+func has_flag(flag: String) -> bool:
+	return flag in weapon.get("flags", [])
+
+
+func _build_weapon_art() -> void:
+	if sword == null:
+		return
+	var katana: bool = weapon.get("look", {}).get("kind", "katana") == "katana"
+	for child in sword.get_children():
+		if child != sword_glow and child != weapon_art:
+			child.visible = katana
+	if weapon_art == null or not is_instance_valid(weapon_art):
+		weapon_art = WeaponArtScript.new()
+		weapon_art.name = "WeaponArt"
+		sword.add_child(weapon_art)
+	weapon_art.scale = Vector2(1.0 / sword.scale.x, 1.0 / sword.scale.y)
+	weapon_art.kind = weapon.get("look", {}).get("kind", "katana")
+	weapon_art.reach = float(weapon.reach)
+	weapon_art.player = self
+	weapon_art.visible = not katana
+	weapon_art.queue_redraw()
+
+
+func _tick_weapon(delta: float) -> void:
+	if dodges_left < max_dodges and state != State.DODGE:
+		_dodge_refill -= delta
+		if _dodge_refill <= 0.0:
+			dodges_left = max_dodges
+	if max_embers > 0 and embers < max_embers:
+		embers = minf(embers + delta / float(weapon.get("ember_regen", 3.0)), float(max_embers))
+	if weapon_art != null and weapon_art.visible:
+		weapon_art.queue_redraw()
+
+
+func _end_charge() -> void:
+	_charge_hold = 0.0
+	_charging = false
+	_charge_done = false
+	charge_level = 0.0
+
+
+## Holding at the top of the swing: the weapon trembles and glows hotter.
+func _pose_charge(start_angle: float) -> void:
+	var full: float = float(weapon.get("charge_max", 0.6))
+	var level: float = clampf(_charge_hold / full, 0.0, 1.0)
+	var lift: float = 1.3 if weapon.get("charge_kind") == "overhead" else 1.0
+	sword_pivot.rotation = start_angle * lift + sin(state_time * 0.0 + _charge_hold * 60.0) * 0.03 * level
+	if weapon.get("style") == "thrust":
+		_weapon_offset(-22.0 - 14.0 * level)
+	sword.modulate = Color(1.0 + level * 1.4, 1.0 + level * 0.7, 1.0 + level * 0.2)
+	if level >= 1.0 and _charge_hold - get_physics_process_delta_time() < full:
+		get_node("/root/Sfx").play("glint", -2.0, 0.0, 1.2)
+		GameFeel.glint(get_parent(), global_position + Vector2(0, -aim_height) + attack_direction * 40.0, Color(1.0, 0.85, 0.5))
+
+
+## Let go: a normal swing (a short tap), or the charged blow.
+func _release_charge() -> void:
+	_charge_done = true
+	_charging = false
+	var full: float = float(weapon.get("charge_max", 0.6))
+	if _charge_hold < 0.14:
+		charge_level = 0.0
+		return
+	charge_level = clampf(_charge_hold / full, 0.0, 1.0)
+	var mult: float = lerpf(1.0, float(weapon.get("charge_mult", 2.0)), charge_level)
+	hitbox.damage *= mult
+	hitbox.posture_damage *= mult * 1.1
+	var sfx: Node = get_node("/root/Sfx")
+	match str(weapon.get("charge_kind", "")):
+		"overhead":
+			_active_extra = 0.05
+			sfx.play("big_whoosh", 0.0, 0.0, 0.8)
+		"lunge":
+			_lunge_speed = 650.0 + 650.0 * charge_level
+			_active_extra = 0.12
+			sfx.play("big_whoosh", -2.0, 0.0, 1.3)
+		"fireball":
+			if embers >= 3.0:
+				_cast = "fireball"
+			else:
+				GameFeel.floating_text(get_parent(), global_position + Vector2(0, -100), "not enough embers", Color(1.0, 0.6, 0.3), 14)
+
+
+## Slide the weapon along its own length (thrusts).
+func _weapon_offset(x: float) -> void:
+	if weapon_art != null and is_instance_valid(weapon_art):
+		weapon_art.position.x = x / maxf(sword.scale.x, 0.01)
+
+
+## The talisman's attack: an ash bolt (or a fireball) instead of a cut.
+func _cast_spell() -> void:
+	var scale_by: float = hitbox.damage / maxf(attack_damage, 0.01)   # counters and charges count
+	var bolt = EmberBoltScript.new()
+	get_parent().add_child(bolt)
+	var from: Vector2 = global_position + Vector2(0, -aim_height) + attack_direction * 34.0
+	var dmg: float = float(weapon.get("bolt_damage", 9.0))
+	var pos: float = float(weapon.get("bolt_posture", 6.0))
+	var sfx: Node = get_node("/root/Sfx")
+	if _cast == "fireball":
+		embers -= 3.0
+		bolt.launch(from, attack_direction, 720.0, dmg * 3.2 * maxf(scale_by, 1.0), pos * 3.0, self, true)
+		sfx.play("orb", 0.0, 0.0, 0.7)
+		kick(-attack_direction, 8.0)
+	else:
+		embers -= 1.0
+		bolt.launch(from, attack_direction, 980.0, dmg * scale_by, pos * scale_by, self, false)
+		sfx.play("orb", -4.0, 0.08, 1.3)
+		kick(-attack_direction, 3.0)
+	if counter_swing:
+		counter_swing = false
+		counter_landed.emit()
+
+
+## A cut landed: the weapon's own extra (bleed, a crushing charged blow).
+func _weapon_hit(target: Node) -> void:
+	if has_flag("bleed") and target is Node2D:
+		AfflictionsScript.of(target).add_bleed(float(weapon.get("bleed_per_hit", 14.0)) * (2.0 if counter_swing else 1.0), float(weapon.get("bleed_burst", 0.07)))
+	if charge_level > 0.0 and weapon.get("charge_kind") == "overhead" and target is Node2D:
+		shake(6.0 + 6.0 * charge_level, 0.25)
+		GameFeel.shockwave(get_parent(), target.global_position, Color(1.0, 0.75, 0.4, 0.9), 110.0 + 60.0 * charge_level)
+		GameFeel.hitstop(self, 0.08 + 0.06 * charge_level)
+		punch_zoom(0.05 * charge_level)
+
+
+## We deflected a blow: the weapon's own extra.
+func _weapon_deflect(attacker: Node) -> void:
+	if max_embers > 0:
+		embers = minf(embers + 1.0, float(max_embers))
+	if attacker == null or not is_instance_valid(attacker):
+		return
+	if has_flag("ward") and attacker is Node2D:
+		AfflictionsScript.of(attacker).burn(4.0, 3.0)
+	if has_flag("guard_push") and attacker.has_method("_add_posture") and "max_posture" in attacker:
+		attacker._add_posture(attacker.max_posture * 0.05)
+
+
+## UNSTOPPABLE: mid-swing (or charging) with the Ōdachi.
+func _armored() -> bool:
+	return has_flag("armor") and state == State.ATTACK and (_charging or state_time < attack_windup + attack_active + _active_extra)
+
+
+## SHADOW STEP (Twin Fangs): a perfect dodge blinks you behind the attacker.
+func _shadow_step(foe: Node2D) -> void:
+	var dir: Vector2 = foe.global_position - global_position
+	if dir.length() < 1.0 or dir.length() > 420.0:
+		return
+	var spot: Vector2 = foe.global_position + dir.normalized() * 78.0
+	var ray := PhysicsRayQueryParameters2D.create(global_position, spot, 1)   # walls only (layer 1), not his body
+	if not get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
+		return   # a wall behind him: stay put
+	for k in 4:
+		_leave_afterimage()
+	global_position = spot
+	_change_state(State.MOVE)
+	velocity = Vector2.ZERO
+	mikiri_timer = maxf(mikiri_timer, 0.25)
+	get_node("/root/Sfx").play("vanish", -2.0, 0.0, 1.3)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -130), "SHADOW STEP", Color(0.75, 0.6, 1.0), 20)

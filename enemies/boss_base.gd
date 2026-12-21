@@ -710,6 +710,16 @@ func _on_second_phase() -> void:
 func _is_invulnerable() -> bool:
 	return false
 
+## Can bleed and burning hurt us right now? (player/afflictions.gd)
+func can_take_status() -> bool:
+	return health > 0.0 and state != State.DEAD and state != State.REBORN and state != State.EXECUTED and not _is_invulnerable()
+
+
+## Hurt by bleed or fire: damage only (no posture, no learning).
+func take_status_damage(amount: float) -> void:
+	if can_take_status():
+		_take_damage(amount)
+
 ## True if the current move can't be deflected (its cue flashes red).
 func is_unblockable_move() -> bool:
 	return false

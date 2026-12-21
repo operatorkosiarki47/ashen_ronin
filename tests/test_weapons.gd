@@ -1,0 +1,206 @@
+extends SceneTree
+## THE WEAPONS (player/weapons.gd): every weapon equips with its own numbers
+## and reach, and its special rules work: the Ōdachi's armor and charge, the
+## daggers' bleed, double dodge and shadow step, the yari's lunge, the
+## talisman's bolts, embers, fireball and fire ward. Only the katana earns
+## the Reckoning. The Character menu equips and remembers the weapon.
+## Run: Godot_console.exe --headless --path . -s res://tests/test_weapons.gd
+
+var failures := 0
+var arena: Node
+var player: Node
+var boss: Node
+
+
+func _initialize() -> void:
+	root.get_node("Settings").save_path = "user://test_settings_%d.cfg" % OS.get_process_id()
+	create_timer(170.0, true, false, true).timeout.connect(func():
+		print("FAIL  test timed out (stuck?)")
+		quit(99))
+	run.call_deferred()
+
+
+func check(label: String, ok: bool) -> void:
+	if not ok:
+		failures += 1
+	print(("PASS  " if ok else "FAIL  ") + label)
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+func wait_until(condition: Callable, max_frames: int = 300) -> bool:
+	for i in max_frames:
+		if condition.call():
+			return true
+		await physics_frame
+	return false
+
+
+func fresh(weapon_id: String) -> void:
+	player.equip(weapon_id)
+	player._change_state(0)
+	player.velocity = Vector2.ZERO
+	player.global_position = boss.global_position + Vector2(0, 160)
+	player.health = player.max_health
+	await frames(3)
+
+
+func run() -> void:
+	GameFeel.hitstop_enabled = false
+	var W = load("res://player/weapons.gd")
+	check("five weapons in the armoury", W.ORDER.size() == 5)
+	change_scene_to_file("res://levels/warden_arena.tscn")
+	await frames(20)
+	arena = current_scene
+	player = arena.get_node("Player")
+	boss = arena.boss
+	boss.set_physics_process(false)
+	boss.state = 0
+	check("a fresh game file carries the katana", player.weapon_id == "katana")
+
+	# ---------- Every weapon equips with its own numbers ----------
+	var katana_damage: float = player.attack_damage
+	for id in W.ORDER:
+		player.equip(id)
+		var w: Dictionary = W.get_weapon(id)
+		var ok: bool = is_equal_approx(player.hitbox.arc_radius, w.reach) and is_equal_approx(player.hitbox.arc_half_angle, w.arc)
+		for k in w.stats:
+			ok = ok and is_equal_approx(float(player.get(k)), float(w.stats[k]))
+		ok = ok and (player.weapon_art.visible == (id != "katana"))
+		check("%s: its numbers, reach %d, its own drawing" % [w.name, int(w.reach)], ok)
+	player.equip("katana")
+	check("back to the katana: its numbers come back (damage %d)" % player.attack_damage, player.attack_damage == katana_damage and player.max_dodges == 1 and player.max_embers == 0)
+
+	# ---------- Ōdachi: unstoppable, and the charged overhead ----------
+	await fresh("odachi")
+	player._start_attack()
+	await frames(3)
+	var hp: float = player.health
+	player._take_damage(20.0, Vector2.UP)
+	check("Ōdachi: hit mid-swing -> still swinging (state %d), only 70%% damage (-%d)" % [player.state, int(hp - player.health)], player.state == 2 and is_equal_approx(hp - player.health, 14.0))
+	await fresh("odachi")
+	Input.action_press("attack")
+	await wait_until(func(): return player._charging)
+	await frames(60)
+	Input.action_release("attack")
+	await frames(3)
+	check("Ōdachi: hold attack -> a CHARGED blow (%.0f damage, normal %.0f)" % [player.hitbox.damage, player.attack_damage], player.charge_level >= 0.99 and is_equal_approx(player.hitbox.damage, player.attack_damage * 2.4))
+	await wait_until(func(): return player.state == 0)
+
+	# ---------- Twin Fangs: bleed, two dodges, shadow step ----------
+	await fresh("daggers")
+	var bhp: float = boss.health
+	for i in 7:
+		player._weapon_hit(boss)
+	var aff: Node = boss.get_node_or_null("Afflictions")
+	check("Twin Fangs: 7 cuts of bleed -> BURST for 7%% of his health (-%d)" % int(bhp - boss.health), aff != null and is_equal_approx(bhp - boss.health, boss.max_health * 0.07))
+	check("...and the bleed bar starts over", aff != null and aff.bleed < 20.0)
+	Input.action_press("move_right")
+	player.dodge_buffer_timer = 0.1
+	await wait_until(func(): return player.state == 1)
+	await wait_until(func(): return player.state == 0)
+	player.dodge_buffer_timer = 0.1
+	var second: bool = await wait_until(func(): return player.state == 1, 10)
+	check("Twin Fangs: a SECOND dodge right after the first", second)
+	await wait_until(func(): return player.state == 0)
+	player.dodge_buffer_timer = 0.1
+	var third: bool = await wait_until(func(): return player.state == 1, 10)
+	Input.action_release("move_right")
+	check("...but not a third (cooldown)", not third)
+	await fresh("daggers")
+	var fake := Hitbox.new()
+	boss.add_child(fake)
+	fake.attacker = boss
+	player.global_position = boss.global_position + Vector2(0, 150)
+	player._perfect_dodge(fake)
+	await frames(2)
+	check("Twin Fangs: a perfect dodge SHADOW STEPS behind him (%d px past him)" % int(player.global_position.y - boss.global_position.y), player.global_position.y < boss.global_position.y and player.counter_timer > 0.0)
+	await fresh("katana")
+	player.global_position = boss.global_position + Vector2(0, 150)
+	var before: Vector2 = player.global_position
+	player._perfect_dodge(fake)
+	check("...the katana stays put (no shadow step)", player.global_position == before)
+	player.counter_timer = 0.0
+
+	# ---------- Yari: the lunge, and the guard push ----------
+	await fresh("yari")
+	player.global_position = boss.global_position + Vector2(-500, 0)
+	var start_x: float = player.global_position.x
+	var start_pos: Vector2 = player.global_position
+	Input.action_press("attack")
+	await wait_until(func(): return player._charging)
+	await frames(45)
+	Input.action_release("attack")
+	await wait_until(func(): return player.state == 0)
+	check("Yari: a charged LUNGE carries you forward (%d px, aim %s)" % [int(player.global_position.distance_to(start_pos)), str(player.attack_direction)], player.global_position.distance_to(start_pos) > 120.0)
+	var pos_before: float = boss.posture
+	player._weapon_deflect(boss)
+	check("Yari: a deflect batters his stance (+%d)" % int(boss.posture - pos_before), boss.posture - pos_before >= boss.max_posture * 0.049)
+
+	# ---------- Ember Talisman: bolts, embers, fireball, fire ward ----------
+	await fresh("talisman")
+	check("Ember Talisman: 6 embers", player.max_embers == 6 and player.embers == 6.0)
+	Input.action_press("attack")
+	await frames(3)
+	Input.action_release("attack")
+	var bolt: bool = await wait_until(func(): return not get_nodes_in_group("ember_bolt").is_empty(), 60)
+	check("...attack throws an ASH BOLT and spends an ember (%.1f left)" % player.embers, bolt and player.embers < 5.5)
+	await wait_until(func(): return player.state == 0)
+	player.embers = 2.0
+	player._weapon_deflect(boss)
+	check("...a deflect gives an ember back (%.1f)" % player.embers, player.embers >= 3.0)
+	var aff2: Node = boss.get_node("Afflictions")
+	check("...and the FIRE WARD sets him burning", aff2.burn_time > 0.0)
+	var burn_hp: float = boss.health
+	await create_timer(1.2).timeout
+	check("...burning hurts him over time (-%d)" % int(burn_hp - boss.health), boss.health < burn_hp)
+	player.embers = 0.0
+	player._weapon_deflect(null)
+	player.embers = 0.0
+	await fresh("talisman")
+	player.embers = 0.0
+	var n_bolts: int = get_nodes_in_group("ember_bolt").size()
+	player._start_attack()
+	await wait_until(func(): return player.state == 0)
+	check("...no embers: a plain knife jab, no bolt", get_nodes_in_group("ember_bolt").size() == n_bolts)
+
+	# ---------- Only the katana earns the Reckoning ----------
+	var run_node: Node = root.get_node("Run")
+	run_node.reckonings_enabled = true
+	await fresh("talisman")
+	arena._on_combo_mastered()
+	await frames(2)
+	check("the talisman never starts a Reckoning", not arena.reckoning_active)
+	run_node.reckonings_enabled = false
+	await fresh("katana")
+
+	# ---------- The Character menu ----------
+	change_scene_to_file("res://ui/main_menu.tscn")
+	await frames(10)
+	var menu: Node = current_scene
+	var button: Button = menu.find_child("CharacterButton", true, false)
+	check("the menu has a Character button ('%s')" % (button.text if button else ""), button != null and button.text.contains("Katana"))
+	button.pressed.emit()
+	await frames(2)
+	var panel: Node = menu.character_panel
+	check("...it opens the weapon list", panel.visible and not menu.buttons.visible)
+	panel._buttons["daggers"].pressed.emit()
+	await frames(1)
+	check("...picking a weapon shows its playstyle", panel._name.text == "Twin Fangs" and panel._rules.get_child_count() >= 3)
+	panel.find_child("EquipButton", true, false).pressed.emit()
+	await frames(1)
+	check("...Equip makes it yours", root.get_node("Progress").weapon == "daggers")
+	panel.close()
+	await frames(1)
+	check("...Back returns, the button shows it", menu.buttons.visible and button.text.contains("Twin Fangs"))
+	change_scene_to_file("res://levels/warden_arena.tscn")
+	await frames(10)
+	check("the next fight: you carry it", current_scene.get_node("Player").weapon_id == "daggers")
+	root.get_node("Progress").weapon = "katana"
+
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings_%d.cfg" % OS.get_process_id()))
+	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])
+	quit(failures)

@@ -1,0 +1,103 @@
+extends Node2D
+## An ASH BOLT from the Ember Talisman: a burning shard that flies at the
+## cursor (chest height, like the knives). A FIREBALL (a charged cast) is
+## bigger, slower, and sets the boss BURNING (player/afflictions.gd).
+## Walls stop it (a ray along the floor point below it, like the knives).
+
+const FLOOR_OFFSET: float = 30.0
+const LIFE: float = 1.0
+
+var velocity: Vector2 = Vector2.ZERO
+var big: bool = false
+var hitbox: Hitbox
+var _life: float = LIFE
+var _t: float = 0.0
+var _done: bool = false
+
+
+func _init() -> void:
+	hitbox = Hitbox.new()
+	hitbox.name = "Hitbox"
+	hitbox.collision_layer = 0
+	hitbox.collision_mask = 4
+	hitbox.area_kind = "shape"
+	hitbox.show_trail = false
+	var shape := CollisionShape2D.new()
+	shape.shape = CircleShape2D.new()
+	(shape.shape as CircleShape2D).radius = 12.0
+	hitbox.add_child(shape)
+	add_child(hitbox)
+
+
+func launch(from: Vector2, direction: Vector2, speed: float, damage: float, posture: float, by: Node2D, fireball: bool) -> void:
+	global_position = from
+	velocity = direction.normalized() * speed
+	big = fireball
+	hitbox.attacker = by
+	hitbox.damage = damage
+	hitbox.posture_damage = posture
+	if big:
+		(hitbox.get_child(0).shape as CircleShape2D).radius = 26.0
+		_life = 1.3
+	hitbox.start()
+
+
+func _ready() -> void:
+	add_to_group("ember_bolt")
+	material = GameFeel.unshaded()
+	z_index = 3
+	hitbox.hit_landed.connect(_on_hit_landed)
+
+
+func _physics_process(delta: float) -> void:
+	if _done:
+		return
+	_t += delta
+	_life -= delta
+	if _life <= 0.0:
+		_burst(false)
+		return
+	var floor_before: Vector2 = global_position + Vector2(0, FLOOR_OFFSET)
+	position += velocity * delta
+	var query := PhysicsRayQueryParameters2D.create(floor_before, global_position + Vector2(0, FLOOR_OFFSET), 1)
+	var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		var thing: Object = hit.collider
+		if thing != null and thing.has_method("receive_hit"):
+			thing.receive_hit(hitbox)   # a barrel: it goes off
+		_burst(false)
+	queue_redraw()
+
+
+func _on_hit_landed(target: Node, result: String) -> void:
+	if _done:
+		return
+	if result == "hit":
+		if big and target is Node2D and target.has_method("can_take_status"):
+			(load("res://player/afflictions.gd") as GDScript).of(target).burn(6.0, 5.0)
+		_burst(true)
+	elif result == "deflected":
+		_burst(false)
+
+
+func _burst(on_target: bool) -> void:
+	_done = true
+	hitbox.stop()
+	var sfx: Node = get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.play("hit" if on_target else "orb", -6.0 if not big else 0.0, 0.08, 0.7 if big else 1.5)
+	GameFeel.impact(get_parent(), global_position, velocity.normalized(), Color(1.0, 0.55, 0.2), 1.6 if big else 0.6)
+	if big:
+		GameFeel.shockwave(get_parent(), global_position + Vector2(0, FLOOR_OFFSET), Color(1.0, 0.5, 0.2, 0.9), 120.0)
+	queue_free()
+
+
+func _draw() -> void:
+	var r: float = 16.0 if big else 7.0
+	var dir: Vector2 = velocity.normalized()
+	# A tail of embers, then the burning core.
+	for k in 6:
+		var back: Vector2 = -dir * (k * (9.0 if big else 6.0)) + Vector2(sin(_t * 30.0 + k) * 2.0, cos(_t * 27.0 + k) * 2.0)
+		draw_circle(back, r * (1.0 - k * 0.14), Color(1.0, 0.45 - k * 0.05, 0.1, 0.55 - k * 0.08))
+	draw_circle(Vector2.ZERO, r, Color(1.0, 0.6, 0.2, 0.95))
+	draw_circle(Vector2.ZERO, r * 0.55, Color(1.0, 0.95, 0.7, 1.0))

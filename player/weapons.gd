@@ -1,0 +1,136 @@
+extends RefCounted
+## THE ARMOURY: every weapon the Ashen Ronin can carry.
+## Each weapon changes HOW you fight, not just the numbers:
+##   stats  - the hero's own tuning, replaced while this weapon is held
+##            (any @export of player/player.gd: damage, swing timing, the
+##            deflect window, the dodge...). Missing = the katana's value.
+##   reach / arc   - the swing's hitbox (how far, how wide, in degrees)
+##   style  - "swing" (a sweep) or "thrust" (a straight stab)
+##   rules  - what makes it special (flags read by the player):
+##     reckoning   parry enough blows in a row -> the Reckoning skill check
+##     armor       swings can't be interrupted: hits hurt less, never stagger
+##     charge      hold attack: a charged blow (what it does: charge_kind)
+##     bleed       hits build up BLEED on the boss: it bursts for a chunk of health
+##     dodges      dodges in a row before the cooldown
+##     blink       a perfect dodge blinks you behind the attacker
+##     embers      attacks are ash bolts that cost an ember; parries and time refill
+##     ward        a deflect sets the attacker on fire
+##     guard_push  deflects batter the attacker's stance harder
+## The Character menu (ui/character_panel.gd) shows all of this to the player.
+
+const DEFAULT: String = "katana"
+const ORDER: Array = ["katana", "odachi", "daggers", "yari", "talisman"]
+
+const WEAPONS := {
+	"katana": {
+		"name": "Katana",
+		"kind": "Balanced blade",
+		"blurb": "The Ashen Ronin's own sword. Quick cuts, a generous deflect, a clean dodge. It rewards the perfect parry: a duelist's weapon.",
+		"rules": [
+			"RECKONING: parry the boss's blows enough times in a row and time stops for a skill check. Hit it for a critical blow.",
+			"Three-cut combo.",
+			"Perfect dodge opens a counter strike.",
+		],
+		"bars": {"damage": 3, "speed": 3, "reach": 3, "posture": 3, "defence": 4, "mobility": 3},
+		"stats": {},
+		"reach": 108.0, "arc": 55.0, "style": "swing",
+		"flags": ["reckoning"],
+		"look": {"kind": "katana"},
+	},
+	"odachi": {
+		"name": "Ōdachi",
+		"kind": "Great blade",
+		"blurb": "A blade taller than a man. Every swing is slow, wide and crushing, and nothing interrupts it. Trade blows, smash his stance, finish him.",
+		"rules": [
+			"UNSTOPPABLE: while you swing, hits can't stagger you and hurt 30% less.",
+			"CHARGE: hold attack to raise it high, release for an overhead that breaks guards (up to 2.4x).",
+			"Huge posture damage. A smaller, slower deflect.",
+		],
+		"bars": {"damage": 5, "speed": 1, "reach": 5, "posture": 5, "defence": 2, "mobility": 2},
+		"stats": {
+			"attack_damage": 21.0, "attack_posture_damage": 19.0,
+			"attack_windup": 0.2, "attack_active": 0.14, "attack_recovery": 0.36,
+			"combo_length": 2, "combo_cooldown": 0.75, "swing_angle": 1.5,
+			"deflect_window": 0.17, "deflect_recovery": 0.32,
+			"speed": 232.0, "critical_damage": 62.0,
+		},
+		"reach": 150.0, "arc": 68.0, "style": "swing",
+		"flags": ["armor", "charge"], "charge_kind": "overhead", "charge_max": 0.8, "charge_mult": 2.4,
+		"look": {"kind": "odachi"},
+	},
+	"daggers": {
+		"name": "Twin Fangs",
+		"kind": "Paired daggers",
+		"blurb": "Two short blades and no armour. Dance around him: five fast cuts, two dodges in a row, and every cut opens a wound that bursts.",
+		"rules": [
+			"BLEED: every cut builds bleed on the boss. When it fills, it BURSTS for 7% of his health.",
+			"TWO DODGES in a row, longer invincibility, a faster dash.",
+			"SHADOW STEP: a perfect dodge blinks you behind him, ready to counter (3x).",
+			"Weak deflect: a small window. Dodge instead.",
+		],
+		"bars": {"damage": 1, "speed": 5, "reach": 1, "posture": 1, "defence": 1, "mobility": 5},
+		"stats": {
+			"attack_damage": 4.5, "attack_posture_damage": 3.0,
+			"attack_windup": 0.035, "attack_active": 0.07, "attack_recovery": 0.11,
+			"combo_length": 5, "combo_cooldown": 0.42, "swing_angle": 1.1,
+			"deflect_window": 0.15,
+			"dodge_speed": 860.0, "dodge_invincible_time": 0.26, "dodge_duration": 0.24, "dodge_cooldown": 0.55,
+			"counter_perfect_time": 0.16, "counter_damage_mult": 3.0,
+			"speed": 292.0, "critical_damage": 42.0,
+		},
+		"reach": 84.0, "arc": 62.0, "style": "swing",
+		"flags": ["bleed", "dodges", "blink"], "dodges": 2, "bleed_per_hit": 15.0, "bleed_burst": 0.07,
+		"look": {"kind": "daggers"},
+	},
+	"yari": {
+		"name": "Yari",
+		"kind": "Spear",
+		"blurb": "Reach is life. Stab from where he can't touch you, and when he opens up, cross the whole arena in one lunge.",
+		"rules": [
+			"THRUSTS: a long, narrow line straight at the cursor. Aim matters.",
+			"LUNGE: hold attack, release to dash forward with the point (up to 1.9x).",
+			"GUARD PUSH: your deflects hit his stance 60% harder.",
+		],
+		"bars": {"damage": 3, "speed": 3, "reach": 5, "posture": 3, "defence": 3, "mobility": 3},
+		"stats": {
+			"attack_damage": 12.0, "attack_posture_damage": 9.0,
+			"attack_windup": 0.09, "attack_active": 0.1, "attack_recovery": 0.24,
+			"combo_length": 3, "combo_cooldown": 0.6,
+			"deflect_window": 0.21,
+			"speed": 258.0, "critical_damage": 50.0,
+		},
+		"reach": 185.0, "arc": 11.0, "style": "thrust",
+		"flags": ["charge", "guard_push"], "charge_kind": "lunge", "charge_max": 0.6, "charge_mult": 1.9,
+		"look": {"kind": "yari"},
+	},
+	"talisman": {
+		"name": "Ember Talisman",
+		"kind": "Ash sorcery",
+		"blurb": "Paper charms soaked in the ashes of the dead. Burn him from afar. Up close you only have a short knife, so keep your distance and keep your embers.",
+		"rules": [
+			"ASH BOLTS: attack throws a fire bolt at the cursor for 1 ember. No embers: a weak knife jab.",
+			"EMBERS (6): +1 for every deflect, and they slowly return on their own.",
+			"FIREBALL: hold attack, release for a big blast (3 embers) that sets him BURNING.",
+			"FIRE WARD: deflecting a blow sets the attacker on fire.",
+		],
+		"bars": {"damage": 3, "speed": 3, "reach": 5, "posture": 2, "defence": 3, "mobility": 4},
+		"stats": {
+			"attack_damage": 5.0, "attack_posture_damage": 3.0,
+			"attack_windup": 0.06, "attack_active": 0.08, "attack_recovery": 0.2,
+			"combo_length": 2, "combo_cooldown": 0.5, "swing_angle": 1.0,
+			"speed": 270.0, "critical_damage": 44.0,
+		},
+		"reach": 82.0, "arc": 50.0, "style": "swing",
+		"flags": ["embers", "charge", "ward"], "charge_kind": "fireball", "charge_max": 0.55, "charge_mult": 1.0,
+		"embers": 6, "ember_regen": 2.6, "bolt_damage": 9.0, "bolt_posture": 6.0,
+		"look": {"kind": "talisman"},
+	},
+}
+
+
+static func get_weapon(id: String) -> Dictionary:
+	return WEAPONS.get(id, WEAPONS[DEFAULT])
+
+
+static func has_flag(id: String, flag: String) -> bool:
+	return flag in get_weapon(id).get("flags", [])

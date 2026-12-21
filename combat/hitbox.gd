@@ -67,6 +67,19 @@ func _ready() -> void:
 	z_index = 2
 
 
+## Change a swing's reach and width (the player's weapons do).
+func set_arc(radius: float, half_angle: float) -> void:
+	arc_radius = radius
+	arc_half_angle = half_angle
+	var shape_node: CollisionShape2D = get_node_or_null("CollisionShape2D")
+	if area_kind == "arc" and shape_node != null:
+		var poly := ConvexPolygonShape2D.new()
+		poly.points = arc_polygon()
+		shape_node.shape = poly
+		shape_node.position = Vector2.ZERO
+	queue_redraw()
+
+
 func start() -> void:
 	active = true
 	_already_hit.clear()
