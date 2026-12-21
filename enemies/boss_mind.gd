@@ -40,6 +40,7 @@ const TACTICS := {
 	"hunt":   {"on": 0.6,  "off": 0.4,  "text": "HUNTS YOU DOWN"},
 	"mercy":  {"on": 0.5,  "off": -1.0, "text": "SHOWS NO MERCY"},
 	"lead":   {"on": 0.5,  "off": 0.3,  "text": "READS YOUR FOOTWORK"},
+	"knives": {"on": 0.5, "off": -1.0, "text": "SWATS YOUR KNIVES"},
 }
 ## Tips for the YOU DIED screen: what it adapted to, and how to beat that.
 const TIPS := {
@@ -49,6 +50,7 @@ const TIPS := {
 	"hunt": "It hunts players who keep away. Stand your ground and deflect.",
 	"mercy": "It rushes you when you drink. Heal right after you stagger it, or from far away.",
 	"lead": "It aims where you're GOING, not where you are. Stop and deflect, or change direction as it strikes.",
+	"knives": "It learned to swat your knives away. Throw them while it attacks or staggers, not while it waits.",
 }
 
 var boss: Node        # the BossBase this mind belongs to
@@ -63,6 +65,7 @@ var distance: float = 0.0
 var strafe: float = 0.0       # how much you sidestep while it winds up (0..1)
 var blows_seen: int = 0      # its blows that reached you (hit, deflected or dodged)
 var potions_seen: int = 0
+var knives_seen: int = 0
 
 # ---- What it does about it ----
 var tactics: Dictionary = {}           # tactic name -> true while it's on
@@ -135,6 +138,10 @@ func _on_action(what: String) -> void:
 		"dodge":
 			_last_dodge = _clock
 		"knife":
+			knives_seen += 1
+			if knives_seen >= 5 and not has("knives"):
+				tactics["knives"] = true
+				adapted.emit("knives", TACTICS.knives.text)
 			distance = lerpf(distance, 1.0, MEMORY * 0.5)   # sniping from afar: it will come for you
 		"potion":
 			potions_seen += 1
@@ -272,7 +279,7 @@ func summary() -> String:
 
 ## For the YOU DIED screen: what it adapted to, and how to beat that.
 func death_tip() -> String:
-	for tactic in ["timing", "dodge", "lead", "greed", "mercy", "hunt"]:
+	for tactic in ["timing", "dodge", "lead", "knives", "greed", "mercy", "hunt"]:
 		if has(tactic):
 			return TIPS[tactic]
 	return ""
@@ -286,6 +293,7 @@ func to_state() -> Dictionary:
 		"deflects": deflects, "dodges": dodges, "greed": greed,
 		"aggression": aggression, "distance": distance,
 		"blows_seen": blows_seen, "potions_seen": potions_seen,
+		"knives_seen": knives_seen,
 		"strafe": strafe,
 		"tactics": tactics.duplicate(), "combo_scores": combo_scores.duplicate(),
 		"remembers_combo": remembers_combo,
@@ -303,6 +311,7 @@ func restore(state: Dictionary) -> void:
 	strafe = float(state.get("strafe", 0.0))
 	blows_seen = int(state.get("blows_seen", 0))
 	potions_seen = int(state.get("potions_seen", 0))
+	knives_seen = int(state.get("knives_seen", 0))
 	var t = state.get("tactics", {})
 	tactics = t.duplicate() if t is Dictionary else {}
 	var c = state.get("combo_scores", {})

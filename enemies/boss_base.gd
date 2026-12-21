@@ -409,6 +409,12 @@ func _walk_bob(delta: float) -> void:
 func receive_hit(attack: Hitbox) -> String:
 	if state == State.DEAD or state == State.REBORN or _is_invulnerable():
 		return "dodged"
+	# It learned your knives: waiting or resting, it swats them out of the air.
+	if mind.has("knives") and (state == State.IDLE or state == State.RECOVER) and attack.get_parent() != null \
+			and attack.get_parent().is_in_group("knife") and randf() < 0.65:
+		Sfx.play("deflect", -4.0, 0.1, 1.4)
+		GameFeel.spark(get_parent(), attack.global_position, Color(1.0, 0.85, 0.6), 26.0)
+		return "deflected"
 	if state != State.BROKEN:
 		_add_posture(attack.posture_damage * hit_posture_factor)
 	mind.on_boss_hit(state == State.IDLE or state == State.RECOVER)
