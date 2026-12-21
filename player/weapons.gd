@@ -175,3 +175,26 @@ static func mastery_for(won: bool, rank: String, hard: bool) -> int:
 		return 20
 	var xp: int = 100 + {"S": 60, "A": 40, "B": 20}.get(rank, 0)
 	return xp + (50 if hard else 0)
+
+
+# ============================ WEAPON TRIALS ============================
+## Every foe has a trial: beat him with THIS weapon (any mode) for its title.
+## arena -> [weapon, title]
+const TRIALS: Dictionary = {
+	"res://levels/warden_arena.tscn": ["daggers", "Needle in the Forge"],
+	"res://levels/jailer_arena.tscn": ["yari", "Out of Reach"],
+	"res://levels/rhino_arena.tscn": ["odachi", "Horn and Iron"],
+	"res://levels/archer_arena.tscn": ["talisman", "Fire Against Arrows"],
+	"res://levels/duelist_arena.tscn": ["katana", "The Mirror's Blade"],
+	"res://levels/monk_arena.tscn": ["daggers", "Blood for Blood"],
+	"res://levels/widow_arena.tscn": ["talisman", "The Thaw"],
+	"res://levels/shaman_arena.tscn": ["yari", "Lightning Rod"],
+	"res://levels/reaper_arena.tscn": ["odachi", "Gravedigger"],
+	"res://levels/fox_arena.tscn": ["daggers", "Faster Than the Fox"],
+	"res://levels/toller_arena.tscn": ["odachi", "Bell Breaker"],
+	"res://levels/ronin_arena.tscn": ["katana", "The First Blade"],
+}
+
+
+static func trial_for(arena: String) -> Array:
+	return TRIALS.get(arena, [])

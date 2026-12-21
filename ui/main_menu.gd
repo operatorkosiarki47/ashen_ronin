@@ -105,6 +105,12 @@ func _ready() -> void:
 	var settings: Node = get_node_or_null("/root/Settings")
 	if hint_label != null and settings != null and settings.has_method("controls_hint"):
 		hint_label.text = settings.controls_hint()
+	if hint_label is Label:
+		# under the buttons (it hides with them when a panel opens), never over them
+		hint_label.reparent(buttons, false)
+		hint_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		hint_label.size_flags_horizontal = Control.SIZE_FILL
+		hint_label.add_theme_font_size_override("font_size", 15)
 	settings_panel.closed.connect(func():
 		if hint_label != null and settings != null and settings.has_method("controls_hint"):
 			hint_label.text = settings.controls_hint())
@@ -233,6 +239,13 @@ func _scout_text(fight: Array) -> String:
 	var best: Dictionary = _progress().record(fight[2], hard_mode)
 	if not best.is_empty():
 		text += "   Best: %s, rank %s." % [_progress().format_time(float(best.time)), best.rank]
+	var trial: Array = (load("res://player/weapons.gd") as GDScript).trial_for(fight[2])
+	if not trial.is_empty():
+		var wname: String = (load("res://player/weapons.gd") as GDScript).get_weapon(trial[0]).name
+		if fight[2] in _progress().totals.get("trials", []):
+			text += "\nWeapon trial done:  \u201C%s\u201D" % trial[1]
+		else:
+			text += "\nWeapon trial:  beat him with the %s to earn \u201C%s\u201D." % [wname, trial[1]]
 	if hard_mode:
 		text += "\nHard: faster attacks, a tougher foe that hits harder."
 	return text
@@ -244,6 +257,8 @@ func _card_line(fight: Array) -> String:
 	var best: Dictionary = _progress().record(fight[2], hard_mode)
 	if not best.is_empty():
 		line += "   ·   %s  %s" % [_progress().format_time(float(best.time)), best.rank]
+	if fight[2] in _progress().totals.get("trials", []):
+		line += "   ⚔"
 	return line
 
 

@@ -326,6 +326,7 @@ func run() -> void:
 	var arena: Node = current_scene
 	arena._win_achievements("B")
 	check("a win with the daggers: A Thousand Cuts, and Charmed Life (2 charms)", progress.has_achievement("thousand_cuts") and progress.has_achievement("charmed"))
+	check("the Warden's weapon trial is the Twin Fangs: TRIAL COMPLETE ('%s')" % arena._trial_line().strip_edges(), arena._trial_line().contains("Needle in the Forge") and "res://levels/warden_arena.tscn" in progress.totals.get("trials", []))
 	check("the end screen shows the loadout: '%s'" % arena._loadout_line(), arena._loadout_line().contains("Twin Fangs") and arena._loadout_line().contains("Blood Pact"))
 	root.get_node("Progress").charms = []
 	root.get_node("Progress").weapon = "katana"

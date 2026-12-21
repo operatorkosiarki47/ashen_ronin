@@ -19,6 +19,7 @@ var _buttons: Dictionary = {}
 var _name: Label
 var _kind: Label
 var _mastery: Label
+var _next_perk: String = ""
 var _blurb: Label
 var _bars: Control
 var _rules: VBoxContainer
@@ -175,8 +176,8 @@ func _show(id: String) -> void:
 	var W = load("res://player/weapons.gd")
 	var xp: int = int(_progress().mastery.get(id, 0))
 	var lvl: int = W.mastery_level(xp)
-	var next_text: String = "MASTERED" if lvl >= W.MASTERY_MAX else "%d / %d xp  →  next: %s" % [xp, W.MASTERY_XP[lvl + 1], W.MASTERY_PERKS[lvl + 1][1]]
-	_mastery.text = "Mastery %d  ·  %s   (%s)" % [lvl, W.MASTERY_PERKS[lvl][0], next_text]
+	_mastery.text = "Mastery %d  ·  %s  ·  %s" % [lvl, W.MASTERY_PERKS[lvl][0], "MASTERED" if lvl >= W.MASTERY_MAX else "%d / %d xp" % [xp, W.MASTERY_XP[lvl + 1]]]
+	_next_perk = "" if lvl >= W.MASTERY_MAX else "Next mastery level:  %s" % W.MASTERY_PERKS[lvl + 1][1]
 	_blurb.text = w.blurb
 	for child in _rules.get_children():
 		child.queue_free()
@@ -197,6 +198,12 @@ func _show(id: String) -> void:
 		q.add_theme_font_size_override("font_size", 15)
 		q.add_theme_color_override("font_color", Color(1.0, 0.82, 0.5))
 		_rules.add_child(q)
+	if _next_perk != "":
+		var np := Label.new()
+		np.text = _next_perk
+		np.add_theme_font_size_override("font_size", 14)
+		np.modulate = DIM
+		_rules.add_child(np)
 	_art.kind = w.look.kind
 	_art.reach = minf(float(w.reach), 200.0)
 	_art.queue_redraw()

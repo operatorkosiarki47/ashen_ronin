@@ -130,7 +130,7 @@ func run() -> void:
 
 	# ---------- 7) Achievements ----------
 	var list: Array = load("res://effects/achievements.gd").LIST
-	check("31 achievements", list.size() == 31)
+	check("32 achievements", list.size() == 32)
 	check("a new one unlocks", progress.unlock("first_blood"))
 	check("...only once", not progress.unlock("first_blood"))
 	for a in list:

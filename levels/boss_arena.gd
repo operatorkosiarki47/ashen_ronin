@@ -212,6 +212,18 @@ const RANK_COLORS := {"S": Color(1.0, 0.82, 0.3), "A": Color(0.95, 0.55, 0.3), "
 
 
 ## The weapon and charms you won with.
+## WEAPON TRIAL (weapons.gd TRIALS): won with his trial weapon? Its title.
+func _trial_line() -> String:
+	var trial: Array = player.Weapons.trial_for(scene_file_path)
+	if trial.is_empty() or str(trial[0]) != str(player.weapon_id):
+		return ""
+	var first: bool = not scene_file_path in Progress.totals.get("trials", [])
+	var done: int = Progress.add_to_list("trials", scene_file_path)
+	if done >= 11:
+		Progress.unlock("trial_master")
+	return ("\nWEAPON TRIAL COMPLETE:  \u201C%s\u201D" if first else "\nWeapon trial:  \u201C%s\u201D") % trial[1]
+
+
 ## Mastery experience for this fight, and a level up if one came.
 func _mastery_line(won: bool, rank: String, hard: bool) -> String:
 	var W = player.Weapons
@@ -261,6 +273,7 @@ func _show_victory() -> void:
 	text += "\n" + _stats_line()
 	text += "\n" + _loadout_line()
 	text += _mastery_line(true, rank, hard)
+	text += _trial_line()
 	if best.time and best.rank:
 		text += "\nNEW BEST TIME AND RANK"
 	elif best.time:
