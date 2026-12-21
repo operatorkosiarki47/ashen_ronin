@@ -1,5 +1,9 @@
 extends CharacterBody2D
-## A training dummy that fights back, so you can practice deflecting.
+## TEST EQUIPMENT ONLY (not in the game): a sparring dummy with a perfectly
+## predictable rhythm, so the tests can check deflect timing, dodging,
+## potions... to the frame. The tests folder is never exported with the game.
+##
+## (Originally: a training dummy that fights back, so you can practice deflecting.)
 ##
 ## It stands still and, when you're close, attacks with COMBO STRINGS:
 ## a series of 2-4 swings with a recognizable RHYTHM, like a drum pattern.

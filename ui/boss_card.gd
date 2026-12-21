@@ -11,10 +11,9 @@ extends Button
 ##   NEXT     - the boss you're up against now: its border breathes gold.
 ##   OPEN     - unlocked (beaten before or not): fight it any time.
 ##   SLAIN    - you've beaten it: a red brush-stroke and a "SLAIN" tag.
-##   TRAINING - the practice dummy, always open.
 ## The card draws all of this itself (see _draw), on top of the button.
 
-enum State { LOCKED, NEXT, OPEN, SLAIN, TRAINING }
+enum State { LOCKED, NEXT, OPEN, SLAIN }
 
 const GOLD := Color(0.88, 0.72, 0.45)
 const PALE := Color(0.72, 0.68, 0.62)
@@ -91,15 +90,12 @@ func _draw() -> void:
 			medal_edge = DIM
 		State.SLAIN:
 			medal_fill = Color(0.3, 0.05, 0.04)
-		State.TRAINING:
-			medal_fill = Color(0.06, 0.1, 0.12)
-			medal_edge = Color(0.5, 0.7, 0.75)
 	draw_colored_polygon(medal, medal_fill)
 	draw_polyline(medal + PackedVector2Array([medal[0]]), medal_edge, 1.5, true)
 	if state == State.LOCKED:
 		_draw_padlock(mid, DIM)
 	else:
-		var numeral: String = "~" if state == State.TRAINING else roman(rank)
+		var numeral: String = roman(rank)
 		var ns: int = 15 if numeral.length() <= 2 else 12
 		var nw: float = font.get_string_size(numeral, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x
 		draw_string(font, mid + Vector2(-nw * 0.5, ns * 0.36), numeral, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, medal_edge)
@@ -123,15 +119,12 @@ func _draw() -> void:
 			desc_color = Color(0.32, 0.3, 0.3)
 			shown_name = "? ? ?"
 			shown_desc = locked_hint
-		State.TRAINING:
-			name_color = Color(0.72, 0.85, 0.88)
-			desc_color = Color(0.5, 0.62, 0.65)
 	if hot and state != State.LOCKED:
 		name_color = name_color.lightened(0.25)
 	# Room for the name: leave space for a tag in the top-right corner.
 	var room: float = w - x - 10.0
-	if state == State.NEXT or state == State.TRAINING or state == State.SLAIN:
-		room -= {State.NEXT: 40.0, State.TRAINING: 62.0, State.SLAIN: 48.0}[state]
+	if state == State.NEXT or state == State.SLAIN:
+		room -= 40.0 if state == State.NEXT else 48.0
 	var name_size: int = 17
 	while name_size > 11 and font.get_string_size(shown_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x > room:
 		name_size -= 1
@@ -139,16 +132,13 @@ func _draw() -> void:
 	draw_string(font, Vector2(x, h * 0.5 + 16), shown_desc, HORIZONTAL_ALIGNMENT_LEFT, w - x - 8, 13, desc_color)
 
 	# --- Difficulty: five small diamonds in the bottom-right corner.
-	if state != State.TRAINING:
-		for i in 5:
-			var c := Vector2(w - 14 - (4 - i) * 11, h - 11)
-			var d := PackedVector2Array([c + Vector2(0, -4), c + Vector2(4, 0), c + Vector2(0, 4), c + Vector2(-4, 0)])
-			if i < difficulty:
-				draw_colored_polygon(d, DIM if state == State.LOCKED else BLOOD.lightened(0.15))
-			else:
-				draw_polyline(d + PackedVector2Array([d[0]]), Color(0.35, 0.3, 0.28), 1.0)
-	else:
-		_draw_tag("PRACTICE", Vector2(w - 8, 13), Color(0.5, 0.7, 0.75))
+	for i in 5:
+		var c := Vector2(w - 14 - (4 - i) * 11, h - 11)
+		var d := PackedVector2Array([c + Vector2(0, -4), c + Vector2(4, 0), c + Vector2(0, 4), c + Vector2(-4, 0)])
+		if i < difficulty:
+			draw_colored_polygon(d, DIM if state == State.LOCKED else BLOOD.lightened(0.15))
+		else:
+			draw_polyline(d + PackedVector2Array([d[0]]), Color(0.35, 0.3, 0.28), 1.0)
 
 	# --- NEXT: a small tag. SLAIN: a red brush-stroke and the word.
 	if state == State.NEXT:

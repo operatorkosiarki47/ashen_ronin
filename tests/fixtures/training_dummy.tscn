@@ -1,6 +1,6 @@
 [gd_scene load_steps=9 format=3]
 
-[ext_resource type="Script" path="res://enemies/training_dummy.gd" id="1_script"]
+[ext_resource type="Script" path="res://tests/fixtures/training_dummy.gd" id="1_script"]
 
 [ext_resource type="Script" path="res://combat/hitbox.gd" id="2_hitbox"]
 

@@ -21,7 +21,7 @@ var failures := 0
 
 # ---------- setup hooks (other test files override these) ----------
 func level_path() -> String:
-	return "res://levels/training_arena.tscn"
+	return "res://tests/fixtures/training_arena.tscn"
 
 func enemy_node_name() -> String:
 	return "TrainingDummy"
@@ -206,7 +206,7 @@ func run_combo_tests() -> void:
 	check("...and the dummy is NOT staggered", dummy.state != 4)
 
 	# e) The default dummy really has varied strings (2, 3 and 4 hits; different rhythms).
-	var fresh: Node = load("res://enemies/training_dummy.tscn").instantiate()
+	var fresh: Node = load("res://tests/fixtures/training_dummy.tscn").instantiate()
 	var lengths := {}
 	for p in fresh.combo_patterns:
 		lengths[p.size()] = true

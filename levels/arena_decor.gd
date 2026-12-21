@@ -22,7 +22,7 @@ extends Node2D
 ##   glacier   THE FROST WIDOW   - a frozen lake under the snow, ice crystals
 ##   belfry    THE BELL TOLLER   - the floor of a ruined bell tower: wide and
 ##                                 open, so his rings of sound have room to roll
-##   yard      (training)        - a grim graveyard courtyard
+##   yard      (test arena)      - a grim graveyard courtyard (tests/fixtures only)
 ##
 ## Put this node (named "Decor") in an arena scene and pick `theme`.
 ## Obstacles become its children (find them with find_child("Pillar2")).

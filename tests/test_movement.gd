@@ -6,7 +6,7 @@ var mark := Vector2.ZERO
 var max_speed := 0.0
 
 func _initialize() -> void:
-	var main = load("res://levels/training_arena.tscn").instantiate()
+	var main = load("res://tests/fixtures/training_arena.tscn").instantiate()
 	main.get_node("TrainingDummy").free()  # this test is about the player alone
 	root.add_child(main)
 	player = main.get_node("Player")

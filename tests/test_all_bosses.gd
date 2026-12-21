@@ -27,8 +27,6 @@ func check(label: String, ok: bool) -> void:
 func run() -> void:
 	for fight in MainMenu.FIGHTS:
 		var path: String = fight[2]
-		if path == MainMenu.TRAINING:
-			continue
 		var arena = load(path).instantiate()
 		root.add_child(arena)
 		var boss = arena.get_tree().get_first_node_in_group("boss")

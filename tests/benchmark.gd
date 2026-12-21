@@ -3,7 +3,7 @@ extends SceneTree
 ## and how many draw calls they need. Run it WITH a window (not headless):
 ##   Godot_console.exe --path . -s res://tests/benchmark.gd
 ## (ONLY=monk runs just one arena.) Lower numbers = faster.
-var arenas := ["warden","jailer","rhino","archer","duelist","monk","widow","shaman","reaper","fox","toller","training"]
+var arenas := ["warden","jailer","rhino","archer","duelist","monk","widow","shaman","reaper","fox","toller"]
 func _initialize() -> void:
 	run.call_deferred()
 func run() -> void:

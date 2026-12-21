@@ -45,7 +45,7 @@ func run() -> void:
 	var menu = current_scene
 	check("title: '%s'" % menu.get_node("Center/Box/Title").text, menu.get_node("Center/Box/Title").text == "PARRY THE PLATYPUS")
 	check("first fight button has keyboard focus", menu.warden_button.has_focus())
-	check("%d fights to choose from (11 bosses + training)" % menu.fights.get_child_count(), menu.fights.get_child_count() == 12)
+	check("%d bosses to choose from (no training dummy)" % menu.fights.get_child_count(), menu.fights.get_child_count() == 11)
 
 	# Settings
 	menu.settings_button.pressed.emit()
@@ -55,7 +55,7 @@ func run() -> void:
 	await frames(1)
 	check("Back returns to the menu buttons", menu.buttons.visible and not menu.settings_panel.visible)
 
-	# Locks: on a fresh start only the first boss (and training) are open.
+	# Locks: on a fresh start only the first boss is open.
 	var progress = root.get_node("Progress")
 	check("a fresh game: the archer is LOCKED", menu.archer_button.is_locked())
 	menu.archer_button.pressed.emit()
@@ -86,12 +86,6 @@ func run() -> void:
 	check("...boss bar shows his name", current_scene.get_node("BossHUD").name_label.text == "THE IRON WARDEN")
 	current_scene.get_node("EndScreen").menu_button.pressed.emit()
 	check("end screen 'Main menu' goes back to the menu", await scene_is(MENU))
-
-	# Training
-	current_scene.training_button.pressed.emit()
-	check("'TRAINING GROUNDS' loads the dummy's arena", await scene_is("res://levels/training_arena.tscn"))
-	current_scene.get_node("PauseMenu").menu_button.pressed.emit()   # (training has no end screen)
-	await scene_is(MENU)
 
 	# A new boss
 	current_scene.fight_buttons["res://levels/jailer_arena.tscn"].pressed.emit()

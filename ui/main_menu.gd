@@ -7,27 +7,25 @@ extends Control
 ## beaten is saved by the Progress autoload (effects/progress.gd).
 ##
 ## The boss cards are built from the FIGHTS list below. Each line:
-##   [name, short description, arena scene, scouting tip, potions, difficulty 1-5]
-## The tip shows in the scouting panel when you hover over (or select) a card.
+##   [name, where the fight takes place, arena scene, potions, difficulty 1-5]
+## No hints about HOW a boss fights: you find out in the fight.
 
 const MAIN_MENU: String = "res://ui/main_menu.tscn"
 const WARDEN_ARENA: String = "res://levels/warden_arena.tscn"
 const ARCHER_ARENA: String = "res://levels/archer_arena.tscn"
-const TRAINING: String = "res://levels/training_arena.tscn"
 
 const FIGHTS: Array = [
-	["THE IRON WARDEN", "slow, heavy, relentless", WARDEN_ARENA, "Deflect the slashes and slams. Dodge the red thrust.", 3, 1],
-	["THE HOOK JAILER", "drags you in", "res://levels/jailer_arena.tscn", "Dodge the hook, then punish him while he reels it in.", 3, 1],
-	["THE STONE RHINO", "make it crash", "res://levels/rhino_arena.tscn", "Dodge its charge in front of a pillar: let it crash.", 3, 2],
-	["THE WIND ARCHER", "agile, keeps his distance", ARCHER_ARENA, "Deflect his arrows. Corner him when his leap is recharging.", 2, 2],
-	["THE MIRROR DUELIST", "parries you back", "res://levels/duelist_arena.tscn", "Don't swing into his guard. Strike right after his combos.", 2, 3],
-	["THE BLOOD MONK", "fists like rain", "res://levels/monk_arena.tscn", "His palms come in chains. Watch his fists, not the rhythm.", 2, 3],
-	["THE FROST WIDOW", "shatter her ice", "res://levels/widow_arena.tscn", "Her ice armor shatters when you deflect. Then strike.", 2, 3],
-	["THE STORM SHAMAN", "reflect his magic", "res://levels/shaman_arena.tscn", "Deflect his orbs back at him. Step out of the red circles.", 2, 4],
-	["THE GRAVE REAPER", "every swing echoes", "res://levels/reaper_arena.tscn", "Each reap swings twice: once for real, once as a ghost.", 2, 4],
-	["THE VEILED FOX", "strikes from behind", "res://levels/fox_arena.tscn", "When he vanishes, he comes from BEHIND. Turn and deflect.", 2, 5],
-	["THE BELL TOLLER", "dodge through the toll", "res://levels/toller_arena.tscn", "You can't outrun the toll. Dodge THROUGH the ring.", 3, 5],
-	["TRAINING GROUNDS", "practice on the dummy", TRAINING, "No pressure: learn the deflect timing on a dummy that never gives up.", 0, 0],
+	["THE IRON WARDEN", "the Molten Keep", WARDEN_ARENA, 3, 1],
+	["THE HOOK JAILER", "the Oubliette", "res://levels/jailer_arena.tscn", 3, 1],
+	["THE STONE RHINO", "the Quarry", "res://levels/rhino_arena.tscn", 3, 2],
+	["THE WIND ARCHER", "the Ruins", ARCHER_ARENA, 2, 2],
+	["THE MIRROR DUELIST", "the Cathedral", "res://levels/duelist_arena.tscn", 2, 3],
+	["THE BLOOD MONK", "the Crimson Shrine", "res://levels/monk_arena.tscn", 2, 3],
+	["THE FROST WIDOW", "the Frozen Lake", "res://levels/widow_arena.tscn", 2, 3],
+	["THE STORM SHAMAN", "the Stone Henge", "res://levels/shaman_arena.tscn", 2, 4],
+	["THE GRAVE REAPER", "the Crypt", "res://levels/reaper_arena.tscn", 2, 4],
+	["THE VEILED FOX", "the Dead Forest", "res://levels/fox_arena.tscn", 2, 5],
+	["THE BELL TOLLER", "the Belfry", "res://levels/toller_arena.tscn", 3, 5],
 ]
 
 const BossCardScript = preload("res://ui/boss_card.gd")
@@ -41,8 +39,7 @@ const BossCardScript = preload("res://ui/boss_card.gd")
 var fight_buttons: Dictionary = {}   # arena scene -> its card
 var warden_button: Button
 var archer_button: Button
-var training_button: Button
-var scout: Label          # the scouting note under the cards
+var scout: Label          # the line under the boss's name (where, how many potions)
 var scout_name: Label     # ...and the boss's name above it
 var path_strip: Control   # "THE PATH: 3 / 11 SLAIN" with a diamond per boss
 
@@ -61,8 +58,8 @@ func _ready() -> void:
 		var card = BossCardScript.new()
 		card.rank = i + 1
 		card.fight_name = fight[0]
-		card.description = fight[1]
-		card.difficulty = fight[5]
+		card.description = fight[1].capitalize()   # where the fight takes place
+		card.difficulty = fight[4]
 		card.custom_minimum_size = Vector2(0, 66)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.pressed.connect(func(): _on_card_pressed(i))
@@ -72,7 +69,6 @@ func _ready() -> void:
 		fight_buttons[fight[2]] = card
 	warden_button = fight_buttons[WARDEN_ARENA]
 	archer_button = fight_buttons[ARCHER_ARENA]
-	training_button = fight_buttons[TRAINING]
 	refresh()
 	_progress().changed.connect(refresh)
 	settings_button.pressed.connect(func():
@@ -94,10 +90,10 @@ static func _progress() -> Node:
 	return (Engine.get_main_loop() as SceneTree).root.get_node("Progress")
 
 
-## Is fight number `index` open? The first boss and training always are;
-## every other boss opens once the boss before it has been beaten.
+## Is fight number `index` open? The first boss always is; every other
+## boss opens once the boss before it has been beaten.
 static func is_unlocked(index: int) -> bool:
-	if index <= 0 or FIGHTS[index][2] == TRAINING:
+	if index <= 0:
 		return true
 	return _progress().is_defeated(FIGHTS[index - 1][2])
 
@@ -105,13 +101,13 @@ static func is_unlocked(index: int) -> bool:
 ## The fight that comes after `arena` on the ladder ([] if it's the last).
 static func next_fight_after(arena: String) -> Array:
 	for i in FIGHTS.size() - 1:
-		if FIGHTS[i][2] == arena and FIGHTS[i + 1][2] != TRAINING:
+		if FIGHTS[i][2] == arena:
 			return FIGHTS[i + 1]
 	return []
 
 
 static func boss_count() -> int:
-	return FIGHTS.size() - 1   # everything but training
+	return FIGHTS.size()
 
 
 static func slain_count() -> int:
@@ -128,9 +124,7 @@ func refresh() -> void:
 	for i in FIGHTS.size():
 		var fight: Array = FIGHTS[i]
 		var card = fight_buttons[fight[2]]
-		if fight[2] == TRAINING:
-			card.set_state(BossCardScript.State.TRAINING)
-		elif not is_unlocked(i):
+		if not is_unlocked(i):
 			card.locked_hint = "Defeat %s" % FIGHTS[i - 1][0].trim_prefix("THE ").capitalize()
 			card.set_state(BossCardScript.State.LOCKED)
 		elif _progress().is_defeated(fight[2]):
@@ -162,7 +156,7 @@ func _on_card_pressed(index: int) -> void:
 	start(FIGHTS[index][2])
 
 
-## The scouting panel: the boss's name, his trick, and how many potions you get.
+## The panel under the cards: the boss's name, where you fight him, and how many potions you get.
 func _show_scout(index: int) -> void:
 	var fight: Array = FIGHTS[index]
 	if not is_unlocked(index):
@@ -175,15 +169,13 @@ func _show_scout(index: int) -> void:
 	scout.text = _scout_text(fight)
 
 
-## The scouting note: the boss's trick, and how many potions you get.
+## Under the name: where the fight takes place, and how many potions you get.
 func _scout_text(fight: Array) -> String:
-	if fight.size() < 5 or fight[4] == 0:
-		return fight[3] if fight.size() > 3 else ""
-	return "%s\n%d %s for this fight" % [fight[3], fight[4], "potion" if fight[4] == 1 else "potions"]
+	return "Fought in %s.   %d %s for this fight." % [fight[1], fight[3], "potion" if fight[3] == 1 else "potions"]
 
 
-## The scouting panel under the cards: a framed box with the boss's name
-## and his trick.
+## The panel under the cards: a framed box with the boss's name
+## and where you fight him.
 func _add_scout_note() -> void:
 	var panel := PanelContainer.new()
 	panel.name = "ScoutPanel"
@@ -198,7 +190,7 @@ func _add_scout_note() -> void:
 	style.content_margin_top = 6
 	style.content_margin_bottom = 8
 	panel.add_theme_stylebox_override("panel", style)
-	panel.custom_minimum_size = Vector2(0, 74)
+	panel.custom_minimum_size = Vector2(0, 58)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
 	panel.add_child(col)

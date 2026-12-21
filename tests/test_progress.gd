@@ -39,14 +39,14 @@ func run() -> void:
 	var last := 0
 	var sorted := true
 	for i in MainMenu.boss_count():
-		var d: int = MainMenu.FIGHTS[i][5]
+		var d: int = MainMenu.FIGHTS[i][4]
 		if d < last or d < 1 or d > 5:
 			sorted = false
 		last = d
 	check("bosses go from easiest to hardest (difficulty never drops)", sorted)
 	check("the Iron Warden is first", MainMenu.FIGHTS[0][0] == "THE IRON WARDEN")
 	check("the Bell Toller is the final boss", MainMenu.FIGHTS[MainMenu.boss_count() - 1][0] == "THE BELL TOLLER")
-	check("training is last, outside the ladder", MainMenu.FIGHTS.back()[2] == MainMenu.TRAINING)
+	check("no training dummy in the menu", not str(MainMenu.FIGHTS).to_lower().contains("training"))
 
 	# ---------------- LOCKS ----------------
 	check("at the start: the first boss is open", MainMenu.is_unlocked(0))
@@ -55,7 +55,6 @@ func run() -> void:
 		if not MainMenu.is_unlocked(i):
 			locked += 1
 	check("...and the other %d are locked" % locked, locked == MainMenu.boss_count() - 1)
-	check("...training is always open", MainMenu.is_unlocked(MainMenu.FIGHTS.size() - 1))
 
 	var menu = load("res://ui/main_menu.tscn").instantiate()
 	root.add_child(menu)
@@ -64,7 +63,6 @@ func run() -> void:
 	var cards: Array = menu.fights.get_children()
 	check("card I is NEXT and has focus", cards[0].state == Card.State.NEXT and cards[0].has_focus())
 	check("card II is LOCKED", cards[1].state == Card.State.LOCKED)
-	check("training card is TRAINING", cards.back().state == Card.State.TRAINING)
 	cards[2].pressed.emit()
 	await frames(5)
 	check("pressing a locked card: it shakes, nothing loads", cards[2]._shake > 0.0 and current_scene == menu)

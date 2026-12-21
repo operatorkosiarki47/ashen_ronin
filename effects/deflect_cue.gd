@@ -8,7 +8,7 @@ extends Node2D
 ##   a small notch on the ring points to where the attack comes from:
 ##   face that way (you can only deflect what you're facing).
 ##
-## It watches every attacker at once (bosses, the training dummy, the fox's
+## It watches every attacker at once (bosses, the fox's
 ## shadow clones, arrows and orbs) and shows the one that will land first.
 ## Turn it off in Settings ("Deflect timing ring").
 

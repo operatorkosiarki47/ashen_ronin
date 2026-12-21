@@ -7,7 +7,7 @@ var iframes := 0
 var dodge_frames := 0
 
 func _initialize() -> void:
-	var main = load("res://levels/training_arena.tscn").instantiate()
+	var main = load("res://tests/fixtures/training_arena.tscn").instantiate()
 	main.get_node("TrainingDummy").free()  # this test is about the player alone
 	root.add_child(main)
 	player = main.get_node("Player")
