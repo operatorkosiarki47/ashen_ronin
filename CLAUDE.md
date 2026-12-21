@@ -13,7 +13,7 @@
 - Compile check (also needed after adding a `class_name`): `"$G" --headless --path . --import`
 - **All tests, in parallel (~2.5 min):** `tests/run_tests.sh` · some tests only: `tests/run_tests.sh fox music` · `-j N` jobs (default 6)
 - One test: `"$G" --headless --path . -s res://tests/test_X.gd`
-- Screenshot: run non-headless with `SHOT_DIR` set, then `root.get_viewport().get_texture().get_image().save_png(...)`. Delete temporary `tests/_*.gd` (and `.uid`) files afterwards.
+- Screenshot: run non-headless with `SHOT_DIR` set and ON THE SECOND SCREEN (`--position -1700,80`; user rule for any test window), then `root.get_viewport().get_texture().get_image().save_png(...)`. Delete temporary `tests/_*.gd` (and `.uid`) files afterwards.
 - No Python. Use perl or sed. In perl replacements, escape `@` and `$` (`\@export`, `\$Node`). For non-ASCII text (Ō, ·, —) run perl with `-CSD -Mutf8`: a plain perl edit that inserts a `\x{...}` character re-encodes the whole file and garbles every existing symbol.
 
 ## Layout
@@ -41,7 +41,7 @@
 - Controls: `Settings.ACTIONS`, `rebind()`, `key_name()/key_short()`, `reset_controls()`, saved in section "controls"; UI in `settings_panel.gd` (_add_controls).
 - Unlocks: every boss (and the Ronin) is open. Challenges stay locked: hard mode per boss after a normal win, modifiers after any win (and only apply to slain bosses), rush after all eleven.
 - Sound: `Sfx.play_ambience()/stop_ambience()` (arena loops, `ArenaDecor.AMBIENCE`), footsteps ("step", "step_heavy"; `BossBase.step_sound`), boss voices `play_voice` on their own channels. Music is STEREO (composer `main_side`/`rise_side`, `PAN`, `WIDE`, `_hall`), MUSIC_VERSION 2.
-- Graphics: `GameFeel.add_glow()` (WorldEnvironment bloom, LDR; NOT hdr_2d, which darkens everything), setting `Settings.bloom`. `effects/atmosphere.gdshader` fog + light shafts per theme (`ArenaDecor.ATMOS`).
+- Graphics: `GameFeel.add_glow()` (WorldEnvironment bloom, LDR; NOT hdr_2d, which darkens everything), setting `Settings.bloom`. `effects/atmosphere.gdshader` fog + light shafts per theme (`ArenaDecor.ATMOS`). Fighters: "Visual" is a CanvasGroup with `effects/ink.gdshader` (outline + rim light, `GameFeel.ink`, rim tinted per arena via `set_ink_rim`); `effects/cast_shadow.gd` stretches a shadow away from the nearest light in group "shadow_lights" (`GameFeel.soft_shadows`, props have LightOccluder2D). Floor: `_stone()` bevels + `effects/floor_detail.gdshader` (`FLOOR_DETAIL` per theme). Hits: `GameFeel.flash_light()`, additive flares. Shader noise uses a sin-free hash (sin hashes made blocky fog).
 - Comfort: `Settings.shake_amount`, `flash_amount`, `colorblind` (`peril_color()`, `cue_color()`).
 - Build: `.github/workflows/build.yml` exports the .exe on GitHub (manual run or a `v*` tag makes a Release).
 - Autoloads: `Settings`, `Sfx` (synthesized sounds, cache `SOUND_VERSION`, bump it when a sound changes), `Progress`, `Music` (boss themes from `effects/music_composer.gd`, built in a background thread, cached in `user://music_cache`, bump `MUSIC_VERSION` when a theme changes).

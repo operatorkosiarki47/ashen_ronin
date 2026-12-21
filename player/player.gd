@@ -237,6 +237,8 @@ func _ready() -> void:
 	soul.position = Vector2(0, -30)
 	add_child(soul)
 	FlickerLight.light_up_glows(self)
+	GameFeel.ink(visual)
+	GameFeel.cast_shadow(self)
 	health_bar.set_ratio(1.0)
 	hitbox.hit_landed.connect(_on_sword_hit_landed)
 

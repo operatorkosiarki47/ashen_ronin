@@ -189,6 +189,8 @@ func _ready() -> void:
 	aura.position = Vector2(0, -body_center)
 	add_child(aura)
 	FlickerLight.light_up_glows(self)
+	GameFeel.ink(visual)
+	GameFeel.cast_shadow(self)
 	weapon_outlines = WeaponLook.make_vivid(aim_pivot)
 	mind = BossMind.new(self)
 	mind.adapted.connect(_on_adapted)

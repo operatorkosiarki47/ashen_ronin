@@ -41,7 +41,7 @@ enrage_time = 1.0
 color = Color(0, 0, 0, 0.3)
 polygon = PackedVector2Array(22, 0, 19, 3.8, 11, 6.5, 0, 7.5, -11, 6.5, -19, 3.8, -22, 0, -19, -3.8, -11, -6.5, 0, -7.5, 11, -6.5, 19, -3.8)
 
-[node name="Visual" type="Node2D" parent="."]
+[node name="Visual" type="CanvasGroup" parent="."]
 
 [node name="Train" type="Polygon2D" parent="Visual"]
 color = Color(0.35, 0.42, 0.55, 1)

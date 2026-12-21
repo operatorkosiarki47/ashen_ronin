@@ -38,7 +38,7 @@ enrage_time = 1.3
 color = Color(0, 0, 0, 0.4)
 polygon = PackedVector2Array(32, 0, 27.7, 5, 16, 8.5, 0, 10, -16, 8.5, -27.7, 5, -32, 0, -27.7, -5, -16, -8.5, 0, -10, 16, -8.5, 27.7, -5)
 
-[node name="Visual" type="Node2D" parent="."]
+[node name="Visual" type="CanvasGroup" parent="."]
 
 [node name="Bell" type="Node2D" parent="Visual"]
 position = Vector2(-14, -108)

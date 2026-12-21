@@ -292,6 +292,9 @@ func _ready() -> void:
 		var moon := FlickerLight.make(Color(0.7, 0.8, 1.0), 900.0, 0.55, false)
 		moon.position = Vector2(-w * 0.3, top - 100)
 		add_child(moon)
+	for light in get_children():   # torches, lanterns and moonlight throw shadows
+		if light is PointLight2D:
+			GameFeel.soft_shadows(light)
 	_add_particles()
 	if theme == "forest":
 		_add_fog(14, 0.16)
@@ -299,6 +302,7 @@ func _ready() -> void:
 		_add_fog(6, 0.08)
 	_add_atmosphere()
 	_add_post_fx()
+	GameFeel.set_ink_rim((cfg.accent as Color).lerp(Color(1, 0.97, 0.9), 0.55))   # fighters catch the arena's light
 	var sfx: Node = get_node_or_null("/root/Sfx")
 	if sfx != null and sfx.has_method("play_ambience"):
 		var amb: Array = AMBIENCE.get(theme, ["amb_wind", -16.0])
@@ -347,6 +351,15 @@ func bake(art: Node2D, area: Rect2, z: int) -> void:
 	picture.position = area.position
 	picture.scale = Vector2.ONE / BAKE_SCALE
 	picture.z_index = z
+	var mat := ShaderMaterial.new()   # grit, stains and wear over the painted floor
+	mat.shader = load("res://effects/floor_detail.gdshader")
+	mat.set_shader_parameter("world_size", area.size)
+	var detail: Array = FLOOR_DETAIL.get(theme, [0.11, 0.22, Color(0.3, 0.24, 0.2), 0.08])
+	mat.set_shader_parameter("grit", detail[0])
+	mat.set_shader_parameter("stains", detail[1])
+	mat.set_shader_parameter("stain_color", detail[2])
+	mat.set_shader_parameter("wear", detail[3])
+	picture.material = mat
 	add_child(picture)
 
 
@@ -529,6 +542,18 @@ const ATMOS := {
 	"peak": [0.16, 0.0, Color(1.0, 0.5, 0.4), 0.4],
 }
 
+## The floor's surface (effects/floor_detail.gdshader):
+## theme -> [grit, stains, stain colour, wear in the middle]
+const FLOOR_DETAIL := {
+	"keep": [0.12, 0.3, Color(0.22, 0.14, 0.1), 0.08], "ruins": [0.12, 0.25, Color(0.3, 0.28, 0.22), 0.1],
+	"cathedral": [0.05, 0.12, Color(0.2, 0.2, 0.3), 0.12], "henge": [0.1, 0.3, Color(0.2, 0.28, 0.22), 0.04],
+	"quarry": [0.14, 0.25, Color(0.35, 0.26, 0.18), 0.1], "forest": [0.1, 0.35, Color(0.16, 0.24, 0.12), 0.04],
+	"oubliette": [0.12, 0.4, Color(0.16, 0.24, 0.12), 0.06], "yard": [0.12, 0.25, Color(0.3, 0.1, 0.08), 0.08],
+	"shrine": [0.08, 0.22, Color(0.35, 0.08, 0.06), 0.12], "crypt": [0.12, 0.3, Color(0.16, 0.22, 0.24), 0.08],
+	"glacier": [0.06, 0.2, Color(0.7, 0.85, 1.0), 0.1], "belfry": [0.12, 0.25, Color(0.3, 0.24, 0.16), 0.1],
+	"peak": [0.14, 0.3, Color(0.3, 0.1, 0.08), 0.08],
+}
+
 ## What the arena sounds like under the fight (effects/sfx.gd, play_ambience).
 const AMBIENCE := {
 	"keep": ["amb_fire", -13.0], "ruins": ["amb_wind", -15.0], "cathedral": ["amb_cave", -15.0],
@@ -608,6 +633,7 @@ class FloorArt extends Node2D:
 			"crypt": _flagstones(w, top, bottom, base, 56.0)
 			"belfry": _flagstones(w, top, bottom, base, 90.0, true)
 			"glacier": _ice(w, top, bottom, base)
+			"peak": _gravel(w, top, bottom, base, false)
 		match decor.theme:
 			"keep":   # glowing cracks of magma
 				for i in 7:
@@ -656,6 +682,7 @@ class FloorArt extends Node2D:
 			draw_rect(Rect2(-w + m, top + m, w * 2 - m * 2, bottom - top - m * 2), shade, false, 12.0)
 
 	func _flagstones(w: float, top: float, bottom: float, base: Color, size: float, broken: bool = false) -> void:
+		draw_rect(Rect2(-w - 60, top - 60, w * 2 + 120, bottom - top + 120), base.darkened(0.35))   # the grout between stones
 		var y: float = top
 		var row: int = 0
 		while y < bottom:
@@ -664,9 +691,13 @@ class FloorArt extends Node2D:
 				var shade: float = rng.randf_range(-0.05, 0.05)
 				var stone := base.lightened(0.06 + shade) if shade > 0 else base.darkened(-shade)
 				if broken and rng.randf() < 0.18:
+					var hole := Rect2(x + 2, y + 2, size - 4, size * 0.62 - 4)
+					draw_rect(hole, Color(0.16, 0.13, 0.1).lerp(base, 0.3))
+					for k in 6:   # pebbles in the bare earth
+						draw_circle(hole.position + Vector2(rng.randf() * hole.size.x, rng.randf() * hole.size.y), rng.randf_range(1.5, 3.5), base.lightened(rng.randf_range(0.0, 0.15)))
 					x += size
 					continue   # a missing tile: bare earth shows through
-				draw_rect(Rect2(x + 2, y + 2, size - 4, size * 0.62 - 4), stone)
+				_stone(Rect2(x + 2, y + 2, size - 4, size * 0.62 - 4), stone)
 				if rng.randf() < 0.15:
 					_crack(Vector2(x + size * 0.5, y + size * 0.3), base.darkened(0.5), 1.5)
 				x += size
@@ -682,7 +713,7 @@ class FloorArt extends Node2D:
 			var col: int = 0
 			while x < w:
 				var dark: bool = (row + col) % 2 == 0
-				draw_rect(Rect2(x, y, size, size * 0.6), Color(0.08, 0.07, 0.09) if dark else Color(0.2, 0.19, 0.2))
+				_stone(Rect2(x + 1, y + 1, size - 2, size * 0.6 - 2), Color(0.08, 0.07, 0.09) if dark else Color(0.2, 0.19, 0.2), true)
 				x += size
 				col += 1
 			y += size * 0.6
@@ -708,10 +739,17 @@ class FloorArt extends Node2D:
 			var a: float = TAU * i / 8.0
 			draw_line(Vector2(0, 20) + Vector2(cos(a) * 120, sin(a) * 66), Vector2(0, 20) + Vector2(cos(a) * 190, sin(a) * 104), rune, 3.0)
 
-	func _gravel(w: float, top: float, bottom: float, base: Color) -> void:
-		for i in 500:
+	func _gravel(w: float, top: float, bottom: float, base: Color, tracks: bool = true) -> void:
+		for i in 1300:   # pebbles, each with its shadow and a glint of light on top
 			var p := Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom))
-			draw_circle(p, rng.randf_range(1.5, 4.5), base.lightened(rng.randf_range(0.0, 0.25)) if rng.randf() < 0.5 else base.darkened(rng.randf_range(0.1, 0.4)))
+			var r: float = rng.randf_range(1.2, 4.5)
+			var col := base.lightened(rng.randf_range(0.0, 0.25)) if rng.randf() < 0.5 else base.darkened(rng.randf_range(0.1, 0.4))
+			draw_circle(p + Vector2(0.8, r * 0.45), r, base.darkened(0.45))
+			draw_circle(p, r, col)
+			if r > 2.2:
+				draw_circle(p - Vector2(r * 0.3, r * 0.35), r * 0.35, col.lightened(0.2))
+		if not tracks:
+			return
 		# Old cart tracks.
 		for y in [-300.0, 380.0]:
 			draw_line(Vector2(-w, y), Vector2(w, y), Color(0.3, 0.2, 0.12), 6.0)
@@ -742,7 +780,17 @@ class FloorArt extends Node2D:
 			var shade: float = rng.randf_range(-0.06, 0.06)
 			var plank := base.lightened(shade) if shade > 0 else base.darkened(-shade)
 			draw_rect(Rect2(-w, y, w * 2, 28), plank)
-			draw_line(Vector2(-w, y), Vector2(w, y), base.darkened(0.5), 2.0)
+			for k in 3:   # the grain of the wood
+				var gy: float = y + rng.randf_range(5, 24)
+				var pts := PackedVector2Array()
+				var gx: float = -w
+				while gx <= w:
+					pts.append(Vector2(gx, gy + sin(gx / rng.randf_range(60, 140) + k) * 2.0))
+					gx += 40.0
+				draw_polyline(pts, plank.darkened(rng.randf_range(0.08, 0.2)), 1.2)
+			draw_rect(Rect2(-w, y + 2, w * 2, 2), plank.lightened(0.14))   # the lit edge
+			draw_rect(Rect2(-w, y + 24, w * 2, 4), plank.darkened(0.3))   # the shadowed edge
+			draw_line(Vector2(-w, y), Vector2(w, y), base.darkened(0.6), 2.0)
 			var x: float = -w + rng.randf_range(0, 200)
 			while x < w:   # plank ends and nails
 				draw_line(Vector2(x, y), Vector2(x, y + 28), base.darkened(0.45), 2.0)
@@ -758,6 +806,24 @@ class FloorArt extends Node2D:
 		for i in 10:   # shine
 			var p := Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom))
 			draw_line(p, p + Vector2(40, -14), Color(1, 1, 1, 0.25), 3.0)
+
+	## One floor stone with some depth: a lit top edge, a shadowed bottom
+	## edge, a worn, paler middle and a few pits.
+	func _stone(r: Rect2, col: Color, polished: bool = false) -> void:
+		draw_rect(r, col)
+		var worn := Rect2(r.position + r.size * 0.12, r.size * 0.76)
+		draw_rect(worn, col.lightened(0.035))
+		draw_rect(Rect2(r.position + r.size * 0.25, r.size * 0.5), col.lightened(0.06))
+		draw_rect(Rect2(r.position, Vector2(r.size.x, 2.5)), col.lightened(0.22 if polished else 0.16))
+		draw_rect(Rect2(r.position, Vector2(2.0, r.size.y)), col.lightened(0.09))
+		draw_rect(Rect2(r.position + Vector2(0, r.size.y - 3.5), Vector2(r.size.x, 3.5)), col.darkened(0.32))
+		draw_rect(Rect2(r.position + Vector2(r.size.x - 2.5, 0), Vector2(2.5, r.size.y)), col.darkened(0.2))
+		if polished:   # a soft reflection across the polished stone
+			draw_line(r.position + Vector2(r.size.x * 0.15, r.size.y * 0.7), r.position + Vector2(r.size.x * 0.55, r.size.y * 0.2), Color(1, 1, 1, 0.05), 6.0)
+		else:
+			for k in rng.randi_range(1, 4):
+				var p := r.position + Vector2(rng.randf_range(4, r.size.x - 4), rng.randf_range(4, r.size.y - 4))
+				draw_circle(p, rng.randf_range(0.8, 2.0), col.darkened(0.3))
 
 	func _crack(at: Vector2, color: Color, width: float) -> void:
 		var pts := PackedVector2Array([at])

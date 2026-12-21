@@ -39,10 +39,18 @@ func _ready() -> void:
 		shape.shape = rect
 		shape.position = Vector2(0, -footprint.y * 0.5)
 	add_child(shape)
+	if not glow and kind != "candelabra":   # it blocks torchlight: a shadow on the floor
+		var blocker := LightOccluder2D.new()
+		var occ := OccluderPolygon2D.new()
+		occ.polygon = footprint_polygon()
+		blocker.occluder = occ
+		add_child(blocker)
 	if glow:
 		var fire: bool = kind in ["brazier", "candelabra"]
 		var light := FlickerLight.make(accent, 260.0 if fire else 170.0, 1.1 if fire else 0.7, fire)
 		light.position = Vector2(0, -height)
+		if fire:
+			GameFeel.soft_shadows(light)
 		add_child(light)
 	set_process(kind in ["brazier", "candelabra"] or glow)
 

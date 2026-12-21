@@ -43,7 +43,7 @@ enrage_time = 1.2
 color = Color(0, 0, 0, 0.3)
 polygon = PackedVector2Array(24, 0, 20.8, 4, 12, 7, 0, 8, -12, 7, -20.8, 4, -24, 0, -20.8, -4, -12, -7, 0, -8, 12, -7, 20.8, -4)
 
-[node name="Visual" type="Node2D" parent="."]
+[node name="Visual" type="CanvasGroup" parent="."]
 position = Vector2(0, -14)
 
 [node name="Tatters" type="Polygon2D" parent="Visual"]

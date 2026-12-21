@@ -42,6 +42,42 @@ static func spark(parent: Node, where: Vector2, color: Color, size: float = 26.0
 	tween.tween_property(star, "scale", Vector2.ONE * 1.5, 0.18).set_ease(Tween.EASE_OUT)
 	tween.tween_property(star, "modulate:a", 0.0, 0.18)
 	tween.chain().tween_callback(star.queue_free)
+	# A hot glowing core and a flare across it, and the floor lights up
+	# (not for dull puffs of smoke).
+	if color.get_luminance() < 0.5:
+		return
+	var core := Sprite2D.new()
+	core.texture = FlickerLight.soft_texture()
+	core.material = _additive()
+	core.modulate = color.lightened(0.3)
+	core.z_index = 51
+	parent.add_child(core)
+	core.global_position = where
+	var ct := core.create_tween().set_parallel(true)
+	ct.tween_property(core, "scale", Vector2.ONE * size / 70.0, 0.22).from(Vector2.ONE * size / 200.0).set_ease(Tween.EASE_OUT)
+	ct.tween_property(core, "modulate:a", 0.0, 0.22)
+	ct.chain().tween_callback(core.queue_free)
+	for k in 2:
+		var flare := Line2D.new()
+		flare.points = PackedVector2Array([Vector2(-size * 2.6, 0), Vector2.ZERO, Vector2(size * 2.6, 0)])
+		flare.width = size * 0.16
+		var taper := Curve.new()
+		taper.add_point(Vector2(0, 0))
+		taper.add_point(Vector2(0.5, 1))
+		taper.add_point(Vector2(1, 0))
+		flare.width_curve = taper
+		flare.default_color = Color(1, 1, 1).lerp(color, 0.35)
+		flare.material = _additive()
+		flare.z_index = 52
+		parent.add_child(flare)
+		flare.global_position = where
+		flare.rotation = k * PI * 0.5
+		flare.scale = Vector2(1.0, 1.0) if k == 0 else Vector2(0.45, 1.0)
+		var ft := flare.create_tween().set_parallel(true)
+		ft.tween_property(flare, "scale:x", 0.05, 0.2).set_ease(Tween.EASE_IN)
+		ft.tween_property(flare, "modulate:a", 0.0, 0.2)
+		ft.chain().tween_callback(flare.queue_free)
+	flash_light(parent, where, color, size * 9.0, 1.4, 0.2)
 
 
 ## A flat ring that spreads across the floor and fades: a slam's shockwave.
@@ -96,16 +132,16 @@ static func floating_text(parent: Node, where: Vector2, text: String, color: Col
 ##   strength - 1 = a normal hit, 2 = a critical, 0.5 = a glancing touch
 static func impact(parent: Node, where: Vector2, dir: Vector2, color: Color, strength: float = 1.0) -> void:
 	# 1) The flash: a bright disc that pops and vanishes in a tenth of a second.
-	var flash := Polygon2D.new()
-	flash.polygon = _circle(Vector2.ZERO, 22.0 * strength, 14)
-	flash.color = Color(1.0, 1.0, 1.0, 0.95)
+	var flash := Sprite2D.new()
+	flash.texture = FlickerLight.soft_texture()
+	flash.modulate = Color(1.0, 1.0, 1.0, 0.95)
 	flash.z_index = 60
-	flash.material = unshaded()
+	flash.material = _additive()
 	parent.add_child(flash)
 	flash.global_position = where
 	var t := flash.create_tween().set_parallel(true)
-	t.tween_property(flash, "scale", Vector2.ONE * 0.2, 0.1).from(Vector2.ONE * 1.3)
-	t.tween_property(flash, "modulate", Color(color.r, color.g, color.b, 0.0), 0.1)
+	t.tween_property(flash, "scale", Vector2.ONE * 0.05 * strength, 0.12).from(Vector2.ONE * 0.42 * strength)
+	t.tween_property(flash, "modulate", Color(color.r, color.g, color.b, 0.0), 0.12)
 	t.chain().tween_callback(flash.queue_free)
 	# 2) Streaks: thin lines shooting out, like the air splitting.
 	var count: int = int(5 + 4 * strength)
@@ -155,6 +191,7 @@ static func impact(parent: Node, where: Vector2, dir: Vector2, color: Color, str
 	sparks.global_position = where
 	sparks.emitting = true
 	sparks.finished.connect(sparks.queue_free)
+	flash_light(parent, where, color.lerp(Color.WHITE, 0.3), 160.0 + 90.0 * strength, 0.9 + 0.5 * strength, 0.16)
 
 
 ## BLOOD: dark drops spraying from a wound (they fall, and leave a stain on
@@ -334,3 +371,77 @@ static func add_glow(parent: Node) -> void:
 	world.name = "Glow"
 	world.environment = env
 	parent.add_child(world)
+
+
+## THE INK LOOK: a dark outline and a rim of light around a whole figure
+## (effects/ink.gdshader). `figure` must be a CanvasGroup (each fighter's
+## "Visual"). One material shared by everyone; the arena tints its rim.
+static var _ink: ShaderMaterial = null
+
+static func ink_material() -> ShaderMaterial:
+	if _ink == null:
+		_ink = ShaderMaterial.new()
+		_ink.shader = load("res://effects/ink.gdshader")
+	return _ink
+
+static func ink(figure: Node) -> void:
+	if figure is CanvasGroup:
+		figure.material = ink_material()
+		figure.fit_margin = 6.0
+
+static func set_ink_rim(color: Color, strength: float = 0.85) -> void:
+	ink_material().set_shader_parameter("rim_color", color)
+	ink_material().set_shader_parameter("rim", strength)
+
+
+## Torches throw this figure's SHADOW across the floor (effects/cast_shadow.gd),
+## as wide as the dark spot at its feet ("Shadow").
+static func cast_shadow(body: Node2D) -> void:
+	var spot: Polygon2D = body.get_node_or_null("Shadow") as Polygon2D
+	if spot == null or spot.polygon.is_empty():
+		return
+	var widest: float = 0.0
+	for p in spot.polygon:
+		widest = maxf(widest, absf(p.x))
+	var shadow := CastShadow.new()
+	shadow.name = "CastShadow"
+	shadow.reach = widest
+	shadow.position = spot.position
+	body.add_child(shadow)
+	body.move_child(shadow, spot.get_index() + 1)   # on the floor, under the figure
+
+
+## A light that throws soft shadows (from pillars, trees, fighters...).
+static func soft_shadows(light: Light2D) -> void:
+	light.add_to_group("shadow_lights")
+	light.shadow_enabled = true
+	light.shadow_filter = Light2D.SHADOW_FILTER_PCF13
+	light.shadow_filter_smooth = 4.0
+
+
+## A blow LIGHTS UP its surroundings for a moment: the floor, the fighters
+## and the pillars nearby flash in its colour.
+static func flash_light(parent: Node, where: Vector2, color: Color, radius: float, energy: float, time: float) -> void:
+	if DisplayServer.get_name() == "headless" or parent == null or not parent.is_inside_tree():
+		return
+	var light := PointLight2D.new()
+	light.texture = FlickerLight.soft_texture()
+	light.texture_scale = radius / 128.0
+	light.color = color
+	light.energy = energy
+	parent.add_child(light)
+	light.global_position = where
+	var t := light.create_tween()
+	t.tween_property(light, "energy", 0.0, time).set_ease(Tween.EASE_IN)
+	t.tween_callback(light.queue_free)
+
+
+## Glow that ADDS light (sparks, flares): never darkens, never lit by others.
+static var _add_mat: CanvasItemMaterial = null
+
+static func _additive() -> CanvasItemMaterial:
+	if _add_mat == null:
+		_add_mat = CanvasItemMaterial.new()
+		_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		_add_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	return _add_mat
