@@ -297,6 +297,7 @@ func _ready() -> void:
 		_add_fog(14, 0.16)
 	elif theme in ["henge", "oubliette", "cathedral", "crypt", "glacier"]:
 		_add_fog(6, 0.08)
+	_add_atmosphere()
 	_add_post_fx()
 	var run: Node = get_node_or_null("/root/Run")
 	if run != null and run.hazards_enabled:
@@ -511,6 +512,40 @@ class Fog extends Sprite2D:
 			position.x = -signf(position.x) * limit
 
 
+# ============================ THE AIR ============================
+## Rolling fog and soft light shafts over the whole arena (effects/atmosphere.gdshader).
+## theme -> [fog amount, light-shaft amount, shaft colour, shaft slant]
+const ATMOS := {
+	"keep": [0.10, 0.0, Color(1, 0.8, 0.6), 0.4], "ruins": [0.12, 0.10, Color(0.7, 0.8, 1.0), 0.45],
+	"cathedral": [0.10, 0.22, Color(0.75, 0.8, 1.0), 0.35], "henge": [0.15, 0.0, Color(0.7, 0.8, 1.0), 0.4],
+	"quarry": [0.12, 0.12, Color(1.0, 0.85, 0.6), 0.5], "forest": [0.13, 0.18, Color(0.8, 1.0, 0.75), 0.25],
+	"oubliette": [0.14, 0.14, Color(0.7, 0.9, 0.8), 0.05], "yard": [0.10, 0.0, Color(1, 0.8, 0.6), 0.4],
+	"shrine": [0.10, 0.10, Color(1.0, 0.7, 0.6), 0.4], "crypt": [0.16, 0.12, Color(0.6, 0.7, 1.0), 0.3],
+	"glacier": [0.14, 0.14, Color(0.8, 0.95, 1.0), 0.55], "belfry": [0.12, 0.16, Color(1.0, 0.85, 0.6), 0.3],
+	"peak": [0.16, 0.0, Color(1.0, 0.5, 0.4), 0.4],
+}
+
+func _add_atmosphere() -> void:
+	var a: Array = ATMOS.get(theme, [0.1, 0.0, Color.WHITE, 0.4])
+	var w: float = cfg.half_width
+	var rect := ColorRect.new()
+	rect.name = "Atmosphere"
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.position = Vector2(-w - 60, cfg.top - 260)
+	rect.size = Vector2(w * 2 + 120, cfg.bottom - cfg.top + 320)
+	rect.z_index = 60
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://effects/atmosphere.gdshader")
+	mat.set_shader_parameter("fog_color", (cfg.tint as Color) * 0.8)
+	mat.set_shader_parameter("fog_amount", a[0] * 2.4)
+	mat.set_shader_parameter("ray_amount", a[1] * 2.6)
+	mat.set_shader_parameter("ray_color", a[2])
+	mat.set_shader_parameter("ray_angle", a[3])
+	mat.set_shader_parameter("world_size", rect.size)
+	rect.material = mat
+	add_child(rect)
+
+
 # ============================ THE SCREEN EFFECT ============================
 func _add_post_fx() -> void:
 	var layer := CanvasLayer.new()
@@ -526,6 +561,7 @@ func _add_post_fx() -> void:
 	rect.material = mat
 	layer.add_child(rect)
 	add_child(layer)
+	GameFeel.add_glow(self)
 
 
 # ============================ THE FLOOR ============================

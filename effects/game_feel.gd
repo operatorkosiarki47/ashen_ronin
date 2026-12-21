@@ -305,3 +305,32 @@ static func unshaded() -> CanvasItemMaterial:
 		_unshaded = CanvasItemMaterial.new()
 		_unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	return _unshaded
+
+
+## BLOOM: bright things (fire, sparks, glints, eyes, magic) glow and bleed
+## light into the dark around them. Needs the project's 2D HDR (on), and is
+## switched off in Settings ("Bloom") for slow PCs.
+static func add_glow(parent: Node) -> void:
+	var settings: Node = parent.get_tree().root.get_node_or_null("Settings") if parent.is_inside_tree() else null
+	if settings != null and "bloom" in settings and not settings.bloom:
+		return
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CANVAS
+	env.glow_enabled = true
+	env.glow_normalized = false
+	env.glow_intensity = 0.55
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.02
+	env.glow_hdr_threshold = 0.72
+	env.glow_hdr_scale = 2.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.set_glow_level(0, 0.0)
+	env.set_glow_level(1, 0.6)
+	env.set_glow_level(2, 1.0)
+	env.set_glow_level(3, 0.8)
+	env.set_glow_level(4, 0.5)
+	env.set_glow_level(5, 0.3)
+	var world := WorldEnvironment.new()
+	world.name = "Glow"
+	world.environment = env
+	parent.add_child(world)

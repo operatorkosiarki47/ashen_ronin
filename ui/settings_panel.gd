@@ -18,6 +18,7 @@ signal closed
 @onready var flash_value: Label = $FlashRow/Value
 @onready var colorblind_box: CheckBox = $ColorblindBox
 @onready var taunts_box: CheckBox = $TauntsBox
+@onready var bloom_box: CheckBox = $BloomBox
 @onready var back_button: Button = $BackButton
 
 var _last_preview_ms: int = -1000
@@ -50,6 +51,7 @@ func _ready() -> void:
 	flash_slider.value = Settings.flash_amount * 100.0
 	colorblind_box.button_pressed = Settings.colorblind
 	taunts_box.button_pressed = Settings.taunts
+	bloom_box.button_pressed = Settings.bloom
 	shake_slider.value_changed.connect(func(v: float):
 		Settings.shake_amount = v / 100.0
 		Settings.apply()
@@ -60,6 +62,10 @@ func _ready() -> void:
 		_update_labels())
 	colorblind_box.toggled.connect(func(on: bool): Settings.colorblind = on)
 	taunts_box.toggled.connect(func(on: bool): Settings.taunts = on)
+	bloom_box.toggled.connect(func(on: bool):
+		Settings.bloom = on
+		for g in get_tree().root.find_children("Glow", "WorldEnvironment", true, false):
+			g.environment.glow_enabled = on)
 	_add_controls()
 	_update_labels()
 	back_button.pressed.connect(close)

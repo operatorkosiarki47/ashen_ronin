@@ -37,6 +37,7 @@
 - Mind upgrades: `_style_bias` (combo shape vs your habits), tactic "lead" (`aim_lead`, used in `BossBase._face_player` during windups), `on_mikiri`, knives raise `distance`. Taunts: `AGAIN` lines when the boss remembers you.
 - Controls: `Settings.ACTIONS`, `rebind()`, `key_name()/key_short()`, `reset_controls()`, saved in section "controls"; UI in `settings_panel.gd` (_add_controls).
 - Unlocks: every boss (and the Ronin) is open. Challenges stay locked: hard mode per boss after a normal win, modifiers after any win (and only apply to slain bosses), rush after all eleven.
+- Graphics: `GameFeel.add_glow()` (WorldEnvironment bloom, LDR; NOT hdr_2d, which darkens everything), setting `Settings.bloom`. `effects/atmosphere.gdshader` fog + light shafts per theme (`ArenaDecor.ATMOS`).
 - Comfort: `Settings.shake_amount`, `flash_amount`, `colorblind` (`peril_color()`, `cue_color()`).
 - Build: `.github/workflows/build.yml` exports the .exe on GitHub (manual run or a `v*` tag makes a Release).
 - Autoloads: `Settings`, `Sfx` (synthesized sounds, cache `SOUND_VERSION`, bump it when a sound changes), `Progress`, `Music` (boss themes from `effects/music_composer.gd`, built in a background thread, cached in `user://music_cache`, bump `MUSIC_VERSION` when a theme changes).

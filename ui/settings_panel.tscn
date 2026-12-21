@@ -141,6 +141,10 @@ text = "Colour-blind attack colours"
 layout_mode = 2
 text = "Boss taunts (crude language)"
 
+[node name="BloomBox" type="CheckBox" parent="."]
+layout_mode = 2
+text = "Bloom (glowing light; off for slow PCs)"
+
 [node name="BackButton" type="Button" parent="."]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2

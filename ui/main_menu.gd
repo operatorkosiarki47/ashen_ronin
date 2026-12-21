@@ -432,6 +432,7 @@ func _add_atmosphere() -> void:
 	fx.material = mat
 	layer.add_child(fx)
 	add_child(layer)
+	GameFeel.add_glow(self)
 
 
 ## Next to Settings and Quit: the HARD MODE switch and the BOSS RUSH.

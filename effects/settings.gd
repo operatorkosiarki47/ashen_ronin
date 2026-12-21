@@ -28,9 +28,10 @@ var flash_amount: float = 1.0
 ## Colour-blind friendly attack colours: magenta instead of red, cyan instead of white.
 var colorblind: bool = false
 var taunts: bool = true   # bosses taunt you (crude language)
+var bloom: bool = true    # bright things glow (GameFeel.add_glow); off for slow PCs
 
 ## Every setting above, as first set (a NEW game file starts from these).
-const KEYS: Array = ["master_volume", "sfx_volume", "music_volume", "muted", "deflect_ring", "shake_amount", "flash_amount", "colorblind", "taunts"]
+const KEYS: Array = ["master_volume", "sfx_volume", "music_volume", "muted", "deflect_ring", "shake_amount", "flash_amount", "colorblind", "taunts", "bloom"]
 var _defaults: Dictionary = {}
 
 const PERIL_RED := Color(1.0, 0.18, 0.1)
@@ -117,6 +118,7 @@ func save_settings() -> void:
 	config.set_value("comfort", "flash", flash_amount)
 	config.set_value("comfort", "colorblind", colorblind)
 	config.set_value("gameplay", "taunts", taunts)
+	config.set_value("comfort", "bloom", bloom)
 	for action in _bound:
 		config.set_value("controls", action, _bound[action])
 	config.save(save_path)
@@ -135,6 +137,7 @@ func load_settings() -> void:
 	flash_amount = config.get_value("comfort", "flash", flash_amount)
 	colorblind = config.get_value("comfort", "colorblind", colorblind)
 	taunts = config.get_value("gameplay", "taunts", taunts)
+	bloom = config.get_value("comfort", "bloom", bloom)
 	if config.has_section("controls"):
 		for action in config.get_section_keys("controls"):
 			var e = config.get_value("controls", action, {})
