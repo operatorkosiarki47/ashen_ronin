@@ -199,9 +199,11 @@ const TALK: Dictionary = {
 }
 
 
-## A random line ("meet" or "kill") for a boss, or "" if it has none.
+## A random line ("meet", "kill", "rise" or "potion") for a boss, or "" if it has none.
 static func pick(boss_key: String, when: String) -> String:
-	var lines: Array = LINES.get(boss_key, {}).get(when, [])
+	if when == "potion":
+		return POTION.pick_random()
+	var lines: Array = LINES.get(boss_key, {}).get(when, []) + X_LINES.get(boss_key, {}).get(when, [])
 	return "" if lines.is_empty() else lines.pick_random()
 
 
@@ -245,3 +247,81 @@ const ARMS: Dictionary = {
 		"Cute magic trick. Now watch me walk straight through it.",
 	],
 }
+
+
+## X (Twitter) BRAWL LINES: the reply-guy dialect (ratio, cope, skill issue,
+## who asked, touch grass, blocked...), spoken in each boss's own voice.
+## Mixed into "meet" and "kill"; "rise" is said when he gets up for round two.
+const X_LINES: Dictionary = {
+	"warden": {
+		"meet": ["Who the fuck asked you to come in here? Nobody. Literally nobody.", "Hot take: you're about to die. Very hot. Forge hot.", "Imagine walking into MY keep with that build. Couldn't be me."],
+		"kill": ["L + ratio + melted.", "Skill issue. A molten fucking skill issue.", "Stay mad. Oh wait, you can't. You're slag."],
+		"rise": ["You thought that was it? Cope.", "Get back here. I'm not done ratioing you."],
+	},
+	"jailer": {
+		"meet": ["Your mentions are about to be a crime scene, sweetheart.", "I've read your whole history. You're getting chained for being cringe.", "Everyone's a tough guy online. Everyone's a tough guy until the hook."],
+		"kill": ["Screenshot this. Your last pose.", "Blocked, reported, and hung on a meat hook.", "Cry about it in your cell. I'll read every tear."],
+		"rise": ["Oh, you thought you WON? Delete that, sweetheart.", "Round two. Bring your little screenshots."],
+	},
+	"rhino": {
+		"meet": ["(It reads your opinion. It snorts. It disagrees with its entire body.)", "(It looks at you like a reply guy it's about to flatten.)", "(It doesn't argue. It just charges. Absolute fucking unit.)"],
+		"kill": ["(It ratio'd you. With its horn. Through your ass.)", "(Touch grass, it says. The grass is you now.)", "(It didn't read your last words. It sat on them.)"],
+		"rise": ["(It gets back up. It's not done with this thread.)", "(It snorts out blood. Now it's personal.)"],
+	},
+	"archer": {
+		"meet": ["Nobody asked you to climb up here, reply guy.", "I've been dunking on idiots from a distance my whole life. Hi.", "Keep running. Your cardio is the only thing about you worth following."],
+		"kill": ["Called it. Hit it. Ratio'd it.", "Imagine dying to someone you never even saw. Embarrassing as fuck.", "Log off. Permanently."],
+		"rise": ["Missed me? Course you did. You miss everything.", "Reloading. Unlike your brain."],
+	},
+	"duelist": {
+		"meet": ["Ah, a reply guy with a sword. How fucking quaint.", "I've read better arguments scratched on a latrine wall.", "You bring a hot take to a duel. I bring a blade."],
+		"kill": ["Didn't read all that. Merely won.", "Your form is cringe, your stance is cringe, and your corpse is mid.", "Kindly log off, peasant. Forever."],
+		"rise": ["A small correction to your victory, darling: no.", "You thought you had the last word? Adorable. I edit."],
+	},
+	"monk": {
+		"meet": ["I have considered your point of view. It is shit.", "Breathe in. Breathe out. Shut the fuck up.", "Your inner peace has been reported for spam."],
+		"kill": ["Touch grass, child. Ah, you are. Face first.", "The universe has ratio'd you, my son.", "Cope. Seethe. Bleed. In that order."],
+		"rise": ["My faith is unbroken. Unlike your fucking spine.", "You mistook my silence for losing the argument?"],
+	},
+	"widow": {
+		"meet": ["Oh, a man with opinions. How chilling.", "Slide into my lake, darling. It's as cold as my replies.", "You look like you lose every argument and post about it after."],
+		"kill": ["Frozen mid-sentence. Like every one of your threads.", "Sorry, I don't date men who finish this fast.", "Left on read. Left on ice."],
+		"rise": ["Finished? Darling, I haven't even started being cruel.", "Another round. Try to last longer this time, sweetie."],
+	},
+	"shaman": {
+		"meet": ["The spirits have seen your posts. They're embarrassed for you.", "I predicted this fight three moons ago. You lose. Hot take.", "The storm doesn't care about your feelings. Neither do I."],
+		"kill": ["Fried. Like your little brain in every argument you've ever had.", "The spirits ran a poll. You lost the poll.", "The thunder says: who the fuck asked?"],
+		"rise": ["The storm is trending. You are not.", "Up again! The spirits demand a sequel."],
+	},
+	"reaper": {
+		"meet": ["Your name's been on my list longer than you've been posting shit.", "Nobody will quote you after today. Nobody quoted you before either.", "I've buried better takes than yours."],
+		"kill": ["Account deactivated.", "Even your followers skipped the funeral. All three of them.", "Rest in piss."],
+		"rise": ["Death doesn't log off, little soul.", "You can't block me. I'm inevitable."],
+	},
+	"fox": {
+		"meet": ["lmaooo look at this guy. LOOK at him!", "Ratio incoming. From behind you. Get it?", "You fight like you type: slow and wrong."],
+		"kill": ["L. Massive L. Biggest L I've seen all week.", "Skill issue, dumbass! Git gud lmao.", "Hahaha! Screenshotting this for the group chat!"],
+		"rise": ["Nope! Not done! Round two, dumbass!", "You really thought you won? Delete your account."],
+	},
+	"toller": {
+		"meet": ["The bell tolls for every idiot who thought he was right. Ding, dumbass.", "I've heard your argument. The bell is louder, and smarter.", "Ring ring. That's your last reply."],
+		"kill": ["Ding dong, your take is dead.", "Ring it once for the corpse. Twice for the ratio.", "The whole town heard you lose. Every fucking bell."],
+		"rise": ["The bell isn't done ringing. Neither am I.", "Second toll. Louder. For the idiots in the back."],
+	},
+	"ronin": {
+		"meet": ["Look at you. Every bad take you ever had, holding a sword.", "I'm your alt account, and I'm better at this than you.", "I've read all your drafts. They're shit."],
+		"kill": ["Even your alt account is ashamed of you.", "Main character? You were an extra in your own fucking life.", "I win the argument. I always win the argument with you."],
+		"rise": ["You can't mute your own voice.", "Get up. We're not done arguing with ourselves."],
+	},
+}
+
+## Said by any boss when you drink a potion (now and then).
+const POTION: Array = [
+	"Imagine needing a potion. Couldn't be me.",
+	"Drink up, crybaby. Mommy can't hear you.",
+	"Healing? Cope harder.",
+	"Oh, a little drink? Is the big bad hero thirsty?",
+	"Chug your little juice box, loser.",
+	"Ratio'd so hard you need medicine.",
+	"Sip your cope, it won't help.",
+]

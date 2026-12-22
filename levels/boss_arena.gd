@@ -64,6 +64,9 @@ func _ready() -> void:
 				_taunt.call_deferred("arms"))
 	# Phase two: tell the player what a perfect defence now earns.
 	boss.risen.connect(func():
+		get_tree().create_timer(1.2).timeout.connect(func():
+			if is_instance_valid(boss) and not get_tree().paused:
+				_taunt("rise"))
 		if run != null and run.reckonings_enabled and player.has_flag("reckoning"):
 			GameFeel.floating_text(self, player.global_position + Vector2(0, -130), "Parry %d blows in a row to earn a RECKONING" % boss.reckoning_parries, Color(1.0, 0.8, 0.45), 18))
 	if run != null and run.finishers_enabled:
@@ -138,6 +141,8 @@ func _watch_player() -> void:
 	player.action_started.connect(func(what: String):
 		if what == "potion":
 			stats.potions += 1
+			if stats.potions <= 2 and randf() < 0.6 and is_instance_valid(boss) and boss.state != boss.State.DEAD:
+				_taunt.call_deferred("potion")
 		elif what == "knife":
 			stats.knives += 1)
 	player.mikiri_countered.connect(func():
@@ -657,6 +662,10 @@ func _taunt(when: String) -> String:
 			line = TauntScript.ARMS.get(str(player.weapon_id), [line]).pick_random()   # ...and your weapon
 	if line == "" or boss == null or not is_instance_valid(boss):
 		return ""
+	var old: Node = get_node_or_null("Taunt")
+	if old != null:
+		old.name = "OldTaunt"
+		old.queue_free()
 	var bubble = TauntBubbleScript.new()
 	bubble.name = "Taunt"
 	bubble.target = boss
