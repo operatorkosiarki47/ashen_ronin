@@ -59,10 +59,15 @@ func run() -> void:
 	root.add_child(menu)
 	current_scene = menu
 	await frames(3)
+	menu.go("journey")
+	var waited := 0
+	while menu._busy and waited < 600:
+		waited += 1
+		await process_frame
 	var cards: Array = menu.fights.get_children()
 	check("card I is NEXT and has focus", cards[0].state == Card.State.NEXT and cards[0].has_focus())
 	check("card II is open too", cards[1].state == Card.State.OPEN)
-	check("challenges are locked: no modifiers, no rush, no hard mode", menu.modifier_button.disabled and menu.rush_button.disabled and not menu.hard_toggle.visible)
+	check("challenges are locked: no modifiers, no rush, no hard mode", menu.modifier_button.disabled and menu.rush_button.disabled and menu.hard_toggle.disabled)
 
 	# ---------------- WINNING UNLOCKS THE NEXT ----------------
 	menu.queue_free()

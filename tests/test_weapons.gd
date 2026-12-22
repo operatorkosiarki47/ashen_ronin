@@ -351,11 +351,11 @@ func run() -> void:
 	await frames(10)
 	var menu: Node = current_scene
 	var button: Button = menu.find_child("CharacterButton", true, false)
-	check("the menu has a Character button ('%s')" % (button.text if button else ""), button != null and button.text.contains("Katana"))
+	check("the menu has an Armory button ('%s')" % (button.subtitle if button else ""), button != null and button.subtitle.contains("Katana"))
 	button.pressed.emit()
-	await frames(2)
+	await create_timer(0.5).timeout
 	var panel: Node = menu.character_panel
-	check("...it opens the weapon list", panel.visible and not menu.buttons.visible)
+	check("...it opens the weapon list", panel.is_visible_in_tree() and not menu.buttons.is_visible_in_tree())
 	panel._buttons["daggers"].pressed.emit()
 	await frames(1)
 	check("...picking a weapon shows its playstyle", panel._name.text == "Twin Fangs" and panel._rules.get_child_count() >= 3)
@@ -363,11 +363,11 @@ func run() -> void:
 	await frames(1)
 	check("...Equip makes it yours", root.get_node("Progress").weapon == "daggers")
 	panel.close()
-	await frames(1)
-	check("...Back returns, the button shows it", menu.buttons.visible and button.text.contains("Twin Fangs"))
+	await create_timer(0.5).timeout
+	check("...Back returns, the button shows it", menu.buttons.is_visible_in_tree() and button.subtitle.contains("Twin Fangs"))
 	var progress: Node = root.get_node("Progress")
 	button.pressed.emit()
-	await frames(1)
+	await create_timer(0.5).timeout
 	panel._charms_button.pressed.emit()
 	await frames(1)
 	check("Charms: locked until his boss falls", panel._charm_view.visible and panel._charm_buttons["blood_pact"].disabled)

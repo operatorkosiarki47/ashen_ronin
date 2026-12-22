@@ -43,17 +43,22 @@ func run() -> void:
 	await frames(3)
 	check("game starts on the save-file screen", ProjectSettings.get_setting("application/run/main_scene") == "res://ui/save_select.tscn")
 	var menu = current_scene
-	check("title: '%s'" % menu.get_node("Center/Box/Title").text, menu.get_node("Center/Box/Title").text == "ASHEN RONIN")
-	check("first fight button has keyboard focus", menu.warden_button.has_focus())
-	check("%d bosses to choose from (no training dummy)" % menu.fights.get_child_count(), menu.fights.get_child_count() == 11)
+	check("the hub opens with JOURNEY chosen", menu.current == "hub" and menu.journey_item.has_focus())
+	menu.journey_item.pressed.emit()
+	await create_timer(0.5).timeout
+	check("JOURNEY opens the boss list, the first boss chosen", menu.current == "journey" and menu.warden_button.has_focus())
+	check("%d bosses to choose from (no training dummy)" % menu.fight_buttons.size(), menu.fight_buttons.size() == 11)
+	menu.back()
+	await create_timer(0.5).timeout
+	check("Back returns to the hub", menu.current == "hub" and menu.buttons.is_visible_in_tree())
 
 	# Settings
 	menu.settings_button.pressed.emit()
-	await frames(1)
-	check("Settings opens the audio panel", menu.settings_panel.visible and not menu.buttons.visible)
+	await create_timer(0.5).timeout
+	check("Settings opens the audio panel", menu.settings_panel.is_visible_in_tree() and not menu.buttons.is_visible_in_tree())
 	menu.settings_panel.back_button.pressed.emit()
-	await frames(1)
-	check("Back returns to the menu buttons", menu.buttons.visible and not menu.settings_panel.visible)
+	await create_timer(0.5).timeout
+	check("Back returns to the menu buttons", menu.buttons.is_visible_in_tree() and not menu.settings_panel.is_visible_in_tree())
 
 	# No locks: every boss is open from the start.
 	check("a fresh game: the archer is already open", not menu.archer_button.is_locked())
@@ -94,7 +99,7 @@ func run() -> void:
 	check("picking File 2 opens the main menu", await scene_is(MENU))
 	check("...on file 2", root.get_node("Progress").slot == 2)
 	var file_button = current_scene.find_child("FileButton", true, false)
-	check("...which has a 'File 2' button", file_button != null and file_button.text == "File 2")
+	check("...which has a Game file button for file 2", file_button != null and file_button.subtitle.contains("File 2"))
 	file_button.pressed.emit()
 	check("...that goes back to the save-file screen", await scene_is("res://ui/save_select.tscn"))
 

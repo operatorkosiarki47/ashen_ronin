@@ -29,7 +29,7 @@ const RATE: int = 32000  # samples per second
 ## Building every sound takes a second or two, so the first time they're
 ## SAVED (in the user folder) and loaded from there next time. Change any
 ## sound? Bump this number and they're rebuilt once.
-const SOUND_VERSION: int = 8
+const SOUND_VERSION: int = 9
 const CACHE_DIR: String = "user://sfx_cache"
 
 var sounds: Dictionary = {}           # name -> AudioStreamWAV (the first variant)
@@ -498,6 +498,7 @@ func _build_sounds() -> void:
 	_build_ambience()
 	_build_steps()
 	_build_weapon_sounds()
+	_build_menu_sounds()
 
 
 
@@ -696,6 +697,27 @@ func _build_weapon_sounds() -> void:
 	_tone(c, 0.0, 0.9, 180.0, 440.0, 0.2, 0.8)
 	_noise(c, 0.0, 0.9, 0.35, 0.6, 1200.0, 4000.0, 300.0, 900.0)
 	_add("charge", _to_wav(_reverb(c, 0.15, 0.6), 0.45))
+
+
+## THE MENU: a soft wooden tick when the cursor moves, a short blade "shing"
+## when you choose, and a low cloth swish when you go back.
+func _build_menu_sounds() -> void:
+	var b := _buffer(0.12)
+	_click(b, 0.0, 0.5)
+	_tone(b, 0.0, 0.08, 1150.0, 900.0, 0.45, 45.0)
+	_tone(b, 0.0, 0.06, 2300.0, 1900.0, 0.15, 60.0)
+	_add("ui_move", _to_wav(_reverb(b, 0.1, 0.4), 0.35))
+	b = _buffer(0.6)
+	_noise(b, 0.0, 0.18, 0.5, 0.02, 8000.0, 5000.0, 2500.0, 2000.0)
+	_click(b, 0.16, 0.8)
+	_tone(b, 0.16, 0.4, 2600.0, 2650.0, 0.45, 9.0)
+	_tone(b, 0.16, 0.35, 3900.0, 3950.0, 0.2, 12.0)
+	_tone(b, 0.16, 0.2, 220.0, 160.0, 0.5, 20.0)
+	_add("ui_select", _to_wav(_reverb(b, 0.25, 0.7), 0.5))
+	b = _buffer(0.25)
+	_noise(b, 0.0, 0.22, 0.6, 0.05, 1800.0, 600.0, 300.0, 150.0)
+	_tone(b, 0.0, 0.15, 300.0, 180.0, 0.3, 25.0)
+	_add("ui_back", _to_wav(_reverb(b, 0.15, 0.5), 0.4))
 
 
 ## FOOTSTEPS: a soft scuff (the hero, light bosses) and a heavy thud (big ones).
