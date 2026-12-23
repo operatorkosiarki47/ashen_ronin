@@ -476,7 +476,7 @@ func _on_combo_mastered() -> void:
 		again[2] = "RECKONING CHAIN"
 		link.setup(again)
 		link.speed = qte.speed * 1.35
-		link.wait = 0.6
+		link.wait = 0.3
 		link.wide = qte.wide
 		link.accent = Color(1.0, 0.45, 0.3)
 		add_child(link)

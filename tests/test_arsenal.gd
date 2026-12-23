@@ -242,7 +242,7 @@ func go() -> void:
 # ---------------- THE RECKONING ----------------
 func reckoning_checks() -> void:
 	var Qte = load("res://ui/qte.gd")
-	check("the skill check gives time to react before the needle moves: %.2f s" % Qte.ready_time, Qte.ready_time >= 0.7 and Qte.ready_time <= 1.2)
+	check("the skill check gives time to react before the needle moves: %.2f s" % Qte.ready_time, Qte.ready_time >= 0.35 and Qte.ready_time <= 0.7)
 	var arena: Node = await open("res://levels/warden_arena.tscn", Vector2(0, -80))
 	var boss: Node = arena.boss
 	var player: Node = arena.get_node("Player")

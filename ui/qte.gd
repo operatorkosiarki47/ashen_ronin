@@ -59,7 +59,7 @@ var perfect: bool = true
 ## Seconds the check stands there before the needle starts: a ring closes on
 ## the dial. You were in the middle of a fight, so clicks do NOTHING yet, and
 ## neither do they while the needle leaves the top (EARLY).
-static var ready_time: float = 0.9
+static var ready_time: float = 0.45
 const EARLY: float = 1.05       # (radians: 60 degrees; the zone never starts before 130)
 var wait: float = -1.0          # this check's own waiting time (-1 = ready_time)
 var wide: float = 1.0           # bigger zones (mastery: "Clear Eye")
