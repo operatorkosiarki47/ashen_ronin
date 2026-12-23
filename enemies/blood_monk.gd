@@ -185,7 +185,7 @@ func _process_attack(delta: float) -> void:
 		Move.KICK:
 			duration = kick_time + 0.12
 			var p: float = minf(state_time / kick_time, 1.0)
-			fist_pivot.rotation = lerpf(-0.9, 0.9, p) * punch_side
+			fist_pivot.rotation = lerpf(-0.9, 0.9, 1.0 - (1.0 - p) * (1.0 - p)) * punch_side
 			fist_pivot.position.x = 30.0
 			visual.rotation = lerpf(-0.15, 0.2, p) * visual.scale.x
 			if not hit_started:

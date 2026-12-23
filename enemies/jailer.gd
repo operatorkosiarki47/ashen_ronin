@@ -263,7 +263,7 @@ func _process_attack(delta: float) -> void:
 		Move.SLAM:
 			var p: float = minf(state_time / slam_drop, 1.0)
 			if not deflected_this_swing:
-				fist.position.x = lerpf(-14.0, 34.0, p)
+				fist.position.x = lerpf(-14.0, 34.0, p * p)
 			if state_time >= slam_drop and not swing_hit_started:
 				swing_hit_started = true
 				slam_hitbox.start()

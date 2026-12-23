@@ -186,7 +186,7 @@ func _process_attack(delta: float) -> void:
 		Move.SWEEP:
 			duration = sweep_time + 0.12
 			if not deflected_this_hit:
-				spear_pivot.rotation = lerpf(-swing_side * 1.5, swing_side * 1.2, minf(state_time / sweep_time, 1.0))
+				spear_pivot.rotation = lerpf(-swing_side * 1.5, swing_side * 1.2, 1.0 - pow(1.0 - minf(state_time / sweep_time, 1.0), 2.0))
 			if not hit_started:
 				hit_started = true
 				sweep_hitbox.start()

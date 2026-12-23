@@ -252,17 +252,39 @@ static func screen_pulse(node: Node, amount: float, hurt: float = 0.0) -> void:
 		tween.tween_method(func(v): screen_material.set_shader_parameter("hurt", v), hurt, 0.0, 0.55).set_ease(Tween.EASE_OUT)
 
 
-## A SILHOUETTE: draws anything as one flat glowing color (keeping its
-## shape and transparency). Used for the dodge's ghosts.
-static var _silhouette: ShaderMaterial = null
+## A GHOST of a whole fighter (his "Visual", a CanvasGroup): one flat shape in
+## `tint`, brightest along its edge, fading out where it stands. Free to call
+## every few frames.
+static var _ghost_mats: Dictionary = {}
+static var _ghost_shader: Shader = null
 
-static func silhouette_material() -> ShaderMaterial:
-	if _silhouette == null:
-		var shader := Shader.new()
-		shader.code = "shader_type canvas_item;\nrender_mode unshaded;\nuniform vec4 tint : source_color = vec4(0.55, 0.85, 1.0, 1.0);\nvoid fragment() { COLOR = vec4(tint.rgb, COLOR.a * texture(TEXTURE, UV).a * tint.a); }\n"
-		_silhouette = ShaderMaterial.new()
-		_silhouette.shader = shader
-	return _silhouette
+static func ghost_material(tint: Color) -> ShaderMaterial:
+	var key: String = tint.to_html()
+	if not _ghost_mats.has(key):
+		var mat := ShaderMaterial.new()
+		if _ghost_shader == null:
+			_ghost_shader = Shader.new()
+			_ghost_shader.code = "shader_type canvas_item;\nrender_mode unshaded;\nuniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear;\nuniform vec4 tint : source_color;\nvarying vec4 fade;\nvoid vertex() { fade = COLOR; }\nvoid fragment() {\n\tfloat a = texture(screen_tex, SCREEN_UV).a;\n\tfloat edge = a * (1.0 - texture(screen_tex, SCREEN_UV + vec2(-0.7, -0.7) * 4.0 * SCREEN_PIXEL_SIZE).a);\n\tCOLOR = vec4(tint.rgb * (0.8 + 0.7 * edge), a * fade.a * (0.75 + 0.6 * edge));\n}\n"
+		mat.shader = _ghost_shader
+		mat.set_shader_parameter("tint", tint)
+		_ghost_mats[key] = mat
+	return _ghost_mats[key]
+
+
+static func leave_ghost(figure: Node2D, parent: Node, where: Transform2D, tint: Color, strength: float = 0.5, time: float = 0.22) -> void:
+	var ghost: Node2D = figure.duplicate(0)   # (0 = the drawing only, no scripts or signals)
+	ghost.material = ghost_material(tint)
+	for child in ghost.find_children("*", "CanvasItem", true, false):
+		child.material = null
+		if child is Light2D:
+			child.queue_free()
+	ghost.modulate = Color(1, 1, 1, strength)
+	ghost.z_index = -1
+	parent.add_child(ghost)
+	ghost.global_transform = where
+	var tween := ghost.create_tween()
+	tween.tween_property(ghost, "modulate:a", 0.0, time)
+	tween.tween_callback(ghost.queue_free)
 
 
 ## A soft round dot, stretched by the particles into a streak of light.
@@ -328,7 +350,7 @@ static func glint(parent: Node, where: Vector2, color: Color) -> void:
 ## draw everything special once, nearly invisible, and throw it away.
 static func warm_up(parent: Node2D) -> void:
 	var tri := PackedVector2Array([Vector2(0, 0), Vector2(4, 0), Vector2(0, 4)])
-	for mat in [silhouette_material(), unshaded()]:
+	for mat in [ghost_material(Color(0.5, 0.85, 1.0)), unshaded()]:
 		var dot := Polygon2D.new()
 		dot.polygon = tri
 		dot.material = mat

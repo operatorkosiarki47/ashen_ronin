@@ -191,6 +191,7 @@ func _ready() -> void:
 	FlickerLight.light_up_glows(self)
 	GameFeel.ink(visual)
 	GameFeel.cast_shadow(self)
+	preload("res://effects/motion.gd").attach(self)
 	weapon_outlines = WeaponLook.make_vivid(aim_pivot)
 	mind = BossMind.new(self)
 	mind.adapted.connect(_on_adapted)
@@ -518,7 +519,7 @@ func _die() -> void:
 	GameFeel.hitstop(self, 0.35, 0.1)
 	Sfx.play("stance_break", 2.0, 0.0)
 	var tween := create_tween().set_parallel(true)
-	tween.tween_property(visual, "rotation", -1.45 * visual.scale.x, death_fall_time).set_ease(Tween.EASE_IN)
+	(get_node("Motion") as Node).fall(tween, -1.45 * visual.scale.x, death_fall_time)
 	tween.tween_property(visual, "modulate", Color(0.6, 0.6, 0.6, 1.0), death_fall_time)
 	tween.tween_property(aim_pivot, "modulate:a", 0.0, 0.4)
 	defeated.emit()
@@ -578,7 +579,7 @@ func _fall_for_rebirth() -> void:
 	GameFeel.hitstop(self, 0.3, 0.1)
 	Sfx.play("stance_break", 2.0, 0.0)
 	var tween := create_tween().set_parallel(true)
-	tween.tween_property(visual, "rotation", -1.45 * visual.scale.x, death_fall_time).set_ease(Tween.EASE_IN)
+	(get_node("Motion") as Node).fall(tween, -1.45 * visual.scale.x, death_fall_time)
 	tween.tween_property(aim_pivot, "modulate:a", 0.0, 0.4)
 
 
@@ -592,7 +593,7 @@ func _process_reborn(_delta: float) -> void:
 	if not second_phase:
 		_become_second_phase()
 	# Rising: back on its feet, trembling with power, the bar refilling.
-	visual.rotation = lerpf(-1.45 * visual.scale.x, 0.0, minf(p * 2.0, 1.0))
+	visual.rotation = lerpf(-1.45 * visual.scale.x, 0.0, smoothstep(0.0, 0.55, p))   # dragged upright, like a puppet
 	visual.position.x = sin(state_time * 50.0) * enrage_tremble * (1.0 - p)
 	body.color = color_broken.lerp(base_color, p)
 	health = max_health * p

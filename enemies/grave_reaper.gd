@@ -177,7 +177,7 @@ func _process_attack(_delta: float) -> void:
 		Move.REAP:
 			if not deflected_this_hit:
 				var p: float = minf(state_time / reap_time, 1.0)
-				scythe_pivot.rotation = lerpf(-swing_side * PULL, swing_side * END, p)
+				scythe_pivot.rotation = lerpf(-swing_side * PULL, swing_side * END, 1.0 - (1.0 - p) * (1.0 - p))
 			if not hit_started:
 				hit_started = true
 				reap_hitbox.start()
@@ -190,7 +190,7 @@ func _process_attack(_delta: float) -> void:
 				reap_hitbox.stop()
 		Move.ECHO:
 			var p: float = minf(state_time / reap_time, 1.0)
-			echo_ghost.rotation = lerpf(-echo_side * PULL, echo_side * END, p)
+			echo_ghost.rotation = lerpf(-echo_side * PULL, echo_side * END, 1.0 - (1.0 - p) * (1.0 - p))
 			if not hit_started:
 				hit_started = true
 				echoes_swung += 1

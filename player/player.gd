@@ -239,6 +239,7 @@ func _ready() -> void:
 	FlickerLight.light_up_glows(self)
 	GameFeel.ink(visual)
 	GameFeel.cast_shadow(self)
+	preload("res://effects/motion.gd").attach(self)
 	health_bar.set_ratio(1.0)
 	hitbox.hit_landed.connect(_on_sword_hit_landed)
 
@@ -478,7 +479,7 @@ func _start_dodge(input_direction: Vector2) -> void:
 	_counter_spent = false
 	afterimage_timer = 0.0
 	# Placeholder "animation": squash down and turn see-through while invincible.
-	visual.scale.y = 0.75
+	visual.scale.y = 0.85   # (effects/motion.gd dives the rest)
 	visual.modulate.a = 0.45
 
 
@@ -507,19 +508,8 @@ func _state_dodge(delta: float) -> void:
 
 ## A ghost of the body, left behind where we were: pale blue, fading fast.
 func _leave_afterimage() -> void:
-	var ghost: Node2D = visual.duplicate(0)   # (0 = copy the drawing only, no scripts or signals)
-	ghost.modulate = Color(1, 1, 1, 0.4)
-	ghost.material = GameFeel.silhouette_material()   # one flat pale-blue shape
-	for child in ghost.find_children("*", "CanvasItem", true, false):
-		child.use_parent_material = true
-		if child is Light2D:
-			child.queue_free()
-	ghost.z_index = -1
-	get_parent().add_child(ghost)
-	ghost.global_position = visual.global_position
-	var tween := ghost.create_tween()
-	tween.tween_property(ghost, "modulate:a", 0.0, 0.22)
-	tween.tween_callback(ghost.queue_free)
+	var motion: Node = get_node("Motion")
+	GameFeel.leave_ghost(visual, get_parent(), motion.pose_now(), Color(0.5, 0.85, 1.0), 0.55, 0.26)
 
 
 ## Turn "ghost mode" against enemy bodies on or off. Both sides must ignore
@@ -622,9 +612,9 @@ func _state_attack(delta: float) -> void:
 
 	if t < attack_windup:
 		# WIND-UP
-		sword_pivot.rotation = lerpf(0.0, start_angle, t / attack_windup)
+		sword_pivot.rotation = lerpf(0.0, start_angle, 1.0 - pow(1.0 - t / attack_windup, 3.0))   # snaps back
 		if thrust:
-			_weapon_offset(lerpf(0.0, -22.0, t / attack_windup))
+			_weapon_offset(lerpf(0.0, -22.0, 1.0 - pow(1.0 - t / attack_windup, 3.0)))
 		velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
 
 	elif t < attack_windup + attack_active + _active_extra:
@@ -636,7 +626,7 @@ func _state_attack(delta: float) -> void:
 				_cast_spell()
 		elif not hitbox.active:
 			hitbox.start()
-		sword_pivot.rotation = lerpf(start_angle, end_angle, p)
+		sword_pivot.rotation = lerpf(start_angle, end_angle, 1.0 - pow(1.0 - p, 2.4))   # explodes out, then bites
 		if _art_sweep:
 			sword_pivot.rotation = start_angle + p * TAU * swing_side
 		if thrust:
@@ -653,7 +643,9 @@ func _state_attack(delta: float) -> void:
 		hitbox.stop()
 		_lunge_speed = 0.0
 		var p: float = (t - attack_windup - attack_active - _active_extra) / attack_recovery
-		sword_pivot.rotation = lerpf(end_angle, 0.0, p)
+		# The blade carries on past the cut, hangs there, then comes home.
+		var carry: float = end_angle * (1.0 + 0.22 * sin(minf(p / 0.55, 1.0) * PI))
+		sword_pivot.rotation = lerpf(carry, 0.0, smoothstep(0.35, 1.0, p))
 		if thrust:
 			_weapon_offset(lerpf(0.0, -6.0, p))
 		velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
@@ -928,14 +920,14 @@ func _state_critical(delta: float) -> void:
 		# WIND-UP: raise the sword way back and stretch up a little.
 		velocity = Vector2.ZERO
 		var p: float = (t - t_windup) / critical_windup
-		sword_pivot.rotation = lerpf(0.0, -2.5, p)
+		sword_pivot.rotation = lerpf(0.0, -2.8, 1.0 - pow(1.0 - p, 3.0))
 		visual.scale.y = lerpf(1.0, 1.15, p)
 		sword.modulate = Color.WHITE.lerp(Color(2.0, 1.4, 1.2), p)  # sword heats up
 
 	elif t < t_follow:
 		# STRIKE: one fast, heavy blow.
 		var p: float = (t - t_strike) / critical_strike
-		sword_pivot.rotation = lerpf(-2.5, 1.9, p)
+		sword_pivot.rotation = lerpf(-2.8, 2.0, 1.0 - pow(1.0 - p, 2.4))
 		visual.scale.y = lerpf(1.15, 0.9, p)
 		if not critical_landed:
 			critical_landed = true
@@ -960,7 +952,7 @@ func _state_critical(delta: float) -> void:
 	elif t < t_end:
 		# FOLLOW-THROUGH: hold the pose a moment, then relax.
 		var p: float = (t - t_follow) / critical_follow
-		sword_pivot.rotation = lerpf(1.9, 0.0, p * p)
+		sword_pivot.rotation = lerpf(2.0 + 0.3 * sin(minf(p * 2.0, 1.0) * PI), 0.0, p * p * p)
 		visual.scale.y = lerpf(0.9, 1.0, p)
 		sword.modulate = Color(2.0, 1.4, 1.2).lerp(Color.WHITE, p)
 
@@ -1086,9 +1078,9 @@ func _die(knockback_direction: Vector2) -> void:
 	health_bar.set_ratio(0.0)
 	_change_state(State.DEAD)
 	velocity = knockback_direction * hurt_knockback
-	# Placeholder death "animation": topple over and go grey.
+	# He hangs for a heartbeat, crashes down, bounces, lies still.
 	var tween := create_tween().set_parallel(true)
-	tween.tween_property(visual, "rotation", 1.4 * signf(visual.scale.x), 0.4)
+	(get_node("Motion") as Node).fall(tween, 1.4 * signf(visual.scale.x), 0.45)
 	tween.tween_property(visual, "modulate", Color(0.5, 0.5, 0.5, 0.8), 0.4)
 	aim_pivot.visible = false
 	died.emit()

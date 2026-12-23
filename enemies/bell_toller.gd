@@ -154,7 +154,7 @@ func _process_attack(_delta: float) -> void:
 			if not deflected_this_hit:
 				var p: float = minf(state_time / swing_time, 1.0)
 				var from: float = -swing_side * PULL if current_move == Move.SWING else swing_side * 1.6
-				club_pivot.rotation = lerpf(from, -from * END / PULL, p)
+				club_pivot.rotation = lerpf(from, -from * END / PULL, 1.0 - (1.0 - p) * (1.0 - p))
 			if not hit_started:
 				hit_started = true
 				swing_hitbox.damage = swing_damage if current_move == Move.SWING else upper_damage

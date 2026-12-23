@@ -170,16 +170,7 @@ func _start_slip() -> void:
 
 
 func _leave_ghost() -> void:
-	var ghost: Node2D = visual.duplicate(0)
-	ghost.modulate = Color(0.9, 0.25, 0.2, 0.45)
-	for child in ghost.find_children("*", "Light2D", true, false):
-		child.queue_free()
-	ghost.z_index = -1
-	get_parent().add_child(ghost)
-	ghost.global_position = visual.global_position
-	var tween := ghost.create_tween()
-	tween.tween_property(ghost, "modulate:a", 0.0, 0.25)
-	tween.tween_callback(ghost.queue_free)
+	GameFeel.leave_ghost(visual, get_parent(), get_node("Motion").pose_now(), Color(1.0, 0.25, 0.2), 0.55, 0.28)
 
 
 func _on_second_phase() -> void:
