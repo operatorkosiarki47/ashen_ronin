@@ -96,6 +96,13 @@ func _draw() -> void:
 			for i in 46:
 				_blade(_edge_spot())
 			_bones(18)
+		"eclipse":
+			draw_rect(all, base)
+			_ring_paving(Vector2(0, 0), Vector2(690, 430), [0.3, 0.5, 0.72, 1.0], 0.2)
+			_engrave_sun(Vector2(0, 0), Vector2(205, 107), 0.3)
+			for i in 34:
+				_blade(_edge_spot())
+			_bones(26)
 		"glacier":
 			draw_rect(all, base)
 			for i in 13:   # shapes under the ice, looking up
@@ -479,10 +486,10 @@ func _engrave_wheel(at: Vector2, r: Vector2) -> void:
 		_round(_on(at, r, a, 0.35), Vector2(8, 6), 2.2)
 
 
-func _engrave_sun(at: Vector2, r: Vector2) -> void:
+func _engrave_sun(at: Vector2, r: Vector2, dark: float = 0.75) -> void:
 	for k in 7:
 		_round(at + Vector2(3, 0), r * (0.5 + k * 0.012), 3.0, 0.5)
-	Brush.flat(self, Brush.ellipse(at, r * 0.5, 40), Color(0.02, 0.02, 0.024, 0.75))
+	Brush.flat(self, Brush.ellipse(at, r * 0.5, 40), Color(0.02, 0.02, 0.024, dark))
 	for k in 24:
 		var a: float = TAU * k / 24.0
 		_carve(PackedVector2Array([_on(at, r, a, 0.62), _on(at, r, a + 0.05, 0.78), _on(at, r, a, 1.0 if k % 2 else 1.7)]), 2.6)

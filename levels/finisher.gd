@@ -37,6 +37,7 @@ const ENDS := {
 	"fox": ["ash", "THE FOX'S LAST TRICK"],
 	"toller": ["shatter", "THE BELL TOLLS FOR HIM"],
 	"ronin": ["split", "YOUR SHADOW FALLS AT LAST"],
+	"black_sun": ["ash", "THE BLACK SUN GOES OUT"],
 }
 
 const BAR: float = 110.0

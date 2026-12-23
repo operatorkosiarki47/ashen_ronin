@@ -17,7 +17,7 @@ extends Node
 ## After that a theme loads instantly. Change a theme? Bump MUSIC_VERSION.
 
 const ComposerScript = preload("res://effects/music_composer.gd")
-const MUSIC_VERSION: int = 2   # 2: stereo, with a hall reverb
+const MUSIC_VERSION: int = 3   # 3: the dead world: slow choirs, bells, low strings
 const CACHE_DIR: String = "user://music_cache"
 const BUS: String = "Music"
 const LEVEL_DB: float = -3.0      # how loud the music sits under the sound effects
@@ -39,7 +39,8 @@ var clear_while_paused: bool = false
 ## Tests run without background building (and never touch the real cache).
 var background: bool = true
 
-var _thread: Thread
+var _threads: Array[Thread] = []   # (a few at once: a slow song takes ~10 s to build)
+var _busy: Array[String] = []      # being built right now
 var _mutex := Mutex.new()
 var _semaphore := Semaphore.new()
 var _queue: Array[String] = []
@@ -55,18 +56,21 @@ func _ready() -> void:
 		background = false    # a test is running
 		return
 	# Build every theme the player doesn't have yet, easiest boss first.
-	_thread = Thread.new()
-	_thread.start(_worker, Thread.PRIORITY_LOW)
+	for i in clampi(OS.get_processor_count() / 2 - 1, 1, 3):
+		var thread := Thread.new()
+		thread.start(_worker, Thread.PRIORITY_LOW)
+		_threads.append(thread)
 	for key in ComposerScript.THEMES:
 		if not _cached(key):
 			_enqueue(key, false)
 
 
 func _exit_tree() -> void:
-	if _thread != null:
-		_stop.now = true
+	_stop.now = true
+	for thread in _threads:
 		_semaphore.post()
-		_thread.wait_to_finish()
+	for thread in _threads:
+		thread.wait_to_finish()
 
 
 static func theme_keys() -> Array:
@@ -288,9 +292,16 @@ func _worker() -> void:
 			return
 		_mutex.lock()
 		var key: String = _queue.pop_front() if not _queue.is_empty() else ""
+		if key in _busy:
+			key = ""      # another thread is on it
+		if key != "":
+			_busy.append(key)
 		_mutex.unlock()
 		if key == "" or _cached(key):
 			if key != "":
+				_mutex.lock()
+				_busy.erase(key)
+				_mutex.unlock()
 				call_deferred("_on_built", key)
 			continue
 		var composer = ComposerScript.new()
@@ -300,6 +311,9 @@ func _worker() -> void:
 			return
 		_save(key, {"version": MUSIC_VERSION, "rate": ComposerScript.RATE, "length": stems.length,
 			"main": _to_bytes(stems.main, stems.get("main_side")), "rise": _to_bytes(stems.rise, stems.get("rise_side"))})
+		_mutex.lock()
+		_busy.erase(key)
+		_mutex.unlock()
 		call_deferred("_on_built", key)
 
 

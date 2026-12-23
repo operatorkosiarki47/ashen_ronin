@@ -9,6 +9,13 @@ uniform float relief = 5.0;
 uniform float rain = 0.0;
 uniform vec4 sky : source_color = vec4(0.3, 0.32, 0.35, 1.0);
 
+// He rose again and the floor split (levels/arena_turn.gd).
+uniform float split = 0.0;            // how far from `heart` it has torn, 0..1
+uniform float split_wide = 1.0;
+uniform float split_seed = 0.0;
+uniform vec2 heart = vec2(860.0, 525.0);
+uniform vec3 split_color = vec3(1.0, 0.4, 0.1);
+
 varying vec2 tilt;
 varying float mirror;
 
@@ -19,6 +26,35 @@ float hash(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
 	return fract((p3.x + p3.y) * p3.z);
+}
+
+vec2 hash2(vec2 p) {
+	return vec2(hash(p), hash(p + 71.3));
+}
+// How far this spot is from the nearest border between shattered slabs.
+float border(vec2 p) {
+	vec2 n = floor(p);
+	vec2 f = fract(p);
+	vec2 near = vec2(0.0);
+	float best = 8.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 r = g + hash2(n + g) - f;
+			float d = dot(r, r);
+			if (d < best) { best = d; near = r; }
+		}
+	}
+	float b = 8.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 r = g + hash2(n + g) - f;
+			vec2 away = r - near;
+			if (dot(away, away) > 0.0001) { b = min(b, dot(0.5 * (near + r), normalize(away))); }
+		}
+	}
+	return b;
 }
 
 void fragment() {
@@ -44,9 +80,31 @@ void fragment() {
 		float ring = smoothstep(0.05, 0.0, abs(d - age * 0.3)) * max(1.0 - age, 0.0);
 		c.rgb += sky.rgb * ring * rain * (0.18 + mirror * 0.5);
 	}
+	vec3 glow = vec3(0.0);
+	if (split > 0.0 && c.a > 0.3) {
+		vec2 far = (w - heart) * vec2(1.0, 1.35);
+		float reach = split * 1150.0;
+		float d = length(far);
+		if (d < reach) {
+			vec2 rough = (vec2(texture(grain_tex, w / 1500.0 + split_seed).r, texture(grain_tex, w / 1500.0 + split_seed + 0.5).r) - 0.5) * 150.0;
+			rough += (vec2(texture(grain_tex, w / 330.0).r, texture(grain_tex, w / 330.0 + 0.5).r) - 0.5) * 20.0;
+			float b = border((w * vec2(1.0, 1.45) + rough) / 250.0 + split_seed * 40.0) * 250.0;
+			float some = texture(grain_tex, w / 1500.0 + 0.21 + split_seed).r;     // some seams stay shut
+			float open = smoothstep(0.36, 0.6, some + 0.16 * exp(-d / 260.0)) * smoothstep(reach, reach - 240.0, d);
+			float wide = (3.0 + 12.0 * open) * open * split_wide * (0.35 + 1.3 * texture(grain_tex, w / 420.0).r);
+			float gap = smoothstep(wide, wide * 0.7, b) * step(0.02, open);
+			float lip = smoothstep(wide + 7.0, wide, b) * open;
+			c.rgb = mix(c.rgb, c.rgb * 0.45, lip);
+			c.rgb = mix(c.rgb, vec3(0.004), gap);
+			float beat = 0.8 + 0.2 * sin(TIME * 1.7 + some * 14.0);
+			float deep = smoothstep(wide * 0.9, 0.0, b);
+			glow = split_color * (gap * (0.05 + 0.47 * deep * deep * deep) + 0.075 * open * exp(-b / (16.0 * split_wide + 6.0))) * beat;
+			slope = mix(slope, vec2(0.0), gap);
+		}
+	}
 	// (a step darker than the fighters: they must stand out from it)
 	tilt = slope;
-	COLOR = vec4(c.rgb * 0.74, step(0.008, c.a));
+	COLOR = vec4(c.rgb * 0.74 + glow, step(0.008, c.a));
 }
 
 void light() {

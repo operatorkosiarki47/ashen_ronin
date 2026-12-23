@@ -77,9 +77,6 @@ signal streak_rewarded(knives_given: int)
 @export var critical_damage: float = 50.0
 @export var critical_distance: float = 60.0   # where we stand during the blow (from enemy)
 @export var critical_step_time: float = 0.12  # stepping in
-@export var critical_windup: float = 0.24     # raising the sword high
-@export var critical_strike: float = 0.06     # the blow itself (fast!)
-@export var critical_follow: float = 0.30     # follow-through, then back to normal
 
 @export_group("Health")
 @export var max_health: float = 100.0
@@ -193,6 +190,8 @@ var current_deflect_window: float = 0.23 # this press's window (shrinks when mas
 var critical_target: Node2D             # the broken enemy we're finishing
 var critical_stand_position: Vector2    # where we step to for the blow
 var critical_landed: bool = false       # has the blow hit yet? (only once!)
+const Execution = preload("res://player/execution.gd")   # every weapon has its own
+var execution: RefCounted = null
 
 var shake_strength: float = 0.0         # screen shake (see shake())
 var shake_time_left: float = 0.0
@@ -215,7 +214,6 @@ var afterimage_timer: float = 0.0
 var camera_kick: Vector2 = Vector2.ZERO        # a jolt, springing back (see kick())
 var zoom_punch: float = 0.0                    # a quick zoom-in, fading (see punch_zoom())
 var camera_zoom: float = 1.0
-var _camera_boss: Node2D = null
 
 
 func _ready() -> void:
@@ -365,14 +363,29 @@ func punch_zoom(amount: float) -> void:
 
 func _update_camera(delta: float) -> void:
 	# Lean toward the boss, and pull back a bit when he's far away.
-	if _camera_boss == null or not is_instance_valid(_camera_boss):
-		_camera_boss = get_tree().get_first_node_in_group("boss") as Node2D
 	var lead := Vector2.ZERO
 	var target_zoom: float = 1.0
-	if _camera_boss != null and _camera_boss.get("health") != null and _camera_boss.health > 0.0:
-		var to_boss: Vector2 = _camera_boss.global_position - global_position
+	var to_boss := Vector2.ZERO
+	var seen: int = 0
+	var frame := Rect2()       # everyone in the fight, seen from the hero
+	for b in get_tree().get_nodes_in_group("boss"):   # (two at once: between them)
+		if b.get("health") != null and b.health > 0.0:
+			to_boss += b.global_position - global_position
+			seen += 1
+			frame = frame.expand(b.global_position - global_position)
+	if seen > 0:
+		to_boss /= seen
 		lead = (to_boss * camera_lead).limit_length(camera_lead_max)
 		target_zoom = lerpf(1.0, camera_far_zoom, clampf((to_boss.length() - 350.0) / 600.0, 0.0, 1.0))
+	if seen > 1:   # keep both of them in the picture
+		var room: Vector2 = get_viewport_rect().size
+		lead = (frame.get_center() + Vector2(0, -40)).limit_length(260.0)
+		target_zoom = clampf(minf(room.x / (frame.size.x + 340.0), room.y / (frame.size.y + 330.0)), 0.66, 0.95)
+	# A very tall boss keeps his head on the screen.
+	for b in get_tree().get_nodes_in_group("boss"):
+		if "head_height" in b and b.head_height > 150.0 and b.visible:
+			var top: float = b.global_position.y - b.head_height - 72.0 - global_position.y
+			lead.y = clampf(top + 324.0 / camera_zoom - CAMERA_HOME.y, -215.0, lead.y)
 	camera.position = camera.position.lerp(CAMERA_HOME + lead, 1.0 - exp(-3.0 * delta))
 	camera_zoom = lerpf(camera_zoom, target_zoom, 1.0 - exp(-2.0 * delta))
 	# Jolts spring back, zoom punches fade.
@@ -868,10 +881,7 @@ func _charge_potion() -> void:
 # When an enemy's stance breaks (posture bar full), it staggers and shows a
 # red marker. Click attack near it and, instead of a normal swing, a short
 # finishing animation plays:
-#   STEP IN      -> glide into position next to the enemy
-#   WIND-UP      -> raise the sword high
-#   STRIKE       -> one heavy blow: big damage, freeze, screen shake
-#   FOLLOW-THROUGH -> sword comes back down, then you're free again
+#   (each weapon has its own: player/execution.gd)
 # You're invincible for the whole animation.
 func _try_start_critical() -> bool:
 	if attack_buffer_timer <= 0.0:
@@ -917,63 +927,49 @@ func _start_critical(target: Node2D) -> void:
 	facing = attack_direction
 	_update_facing_look()
 	swing_side = 1.0
+	execution = Execution.new()
+	execution.start(self, target, critical_stand_position)
 
 
+## The weapon's own execution (player/execution.gd), step by step.
 func _state_critical(delta: float) -> void:
-	var t: float = state_time
-	var t_windup: float = critical_step_time
-	var t_strike: float = t_windup + critical_windup
-	var t_follow: float = t_strike + critical_strike
-	var t_end: float = t_follow + critical_follow
+	is_invincible = true
+	if execution != null and not execution.tick(delta):
+		return
+	_end_execution()
+	critical_target = null
+	_change_state(State.MOVE)
 
-	if t < t_windup:
-		# STEP IN: cover the remaining distance in the remaining time.
-		velocity = (critical_stand_position - global_position) / maxf(t_windup - t, delta)
-		sword_pivot.rotation = move_toward(sword_pivot.rotation, 0.0, 20.0 * delta)
 
-	elif t < t_strike:
-		# WIND-UP: raise the sword way back and stretch up a little.
-		velocity = Vector2.ZERO
-		var p: float = (t - t_windup) / critical_windup
-		sword_pivot.rotation = lerpf(0.0, -2.8, 1.0 - pow(1.0 - p, 3.0))
-		visual.scale.y = lerpf(1.0, 1.15, p)
-		sword.modulate = Color.WHITE.lerp(Color(2.0, 1.4, 1.2), p)  # sword heats up
+func _end_execution() -> void:
+	if execution == null:
+		return
+	execution.stop()
+	execution = null
+	visual.skew = 0.0
+	sword_pivot.rotation = 0.0
 
-	elif t < t_follow:
-		# STRIKE: one fast, heavy blow.
-		var p: float = (t - t_strike) / critical_strike
-		sword_pivot.rotation = lerpf(-2.8, 2.0, 1.0 - pow(1.0 - p, 2.4))
-		visual.scale.y = lerpf(1.15, 0.9, p)
-		if not critical_landed:
-			critical_landed = true
-			if is_instance_valid(critical_target):
-				critical_target.receive_critical(critical_damage)
-				if has_charm("reaper"):
-					health = minf(health + 15.0, max_health)
-					health_bar.set_ratio(health / max_health)
-					GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "+15", Color(0.5, 1.0, 0.6), 18)
-				Sfx.play("critical")
-				var chest: Vector2 = critical_target.global_position + Vector2(0, -40)
-				var dir: Vector2 = (critical_target.global_position - global_position).normalized()
-				GameFeel.impact(get_parent(), chest, dir, Color(1.0, 0.35, 0.2), 2.2)
-				GameFeel.blood(get_parent(), chest, critical_target.global_position, dir, 2.5)
-				kick(dir, 16.0)
-				punch_zoom(0.12)
-				GameFeel.screen_pulse(self, 1.0)
-				_charge_potion()  # a critical hit counts as 1 potion charge, like a deflect
-			GameFeel.hitstop(self, 0.2, 0.03)
-			shake(9.0, 0.35)
 
-	elif t < t_end:
-		# FOLLOW-THROUGH: hold the pose a moment, then relax.
-		var p: float = (t - t_follow) / critical_follow
-		sword_pivot.rotation = lerpf(2.0 + 0.3 * sin(minf(p * 2.0, 1.0) * PI), 0.0, p * p * p)
-		visual.scale.y = lerpf(0.9, 1.0, p)
-		sword.modulate = Color(2.0, 1.4, 1.2).lerp(Color.WHITE, p)
-
-	else:
-		critical_target = null
-		_change_state(State.MOVE)
+## The blow that counts: the damage, the freeze, the blood.
+func land_critical(target: Node2D, dir: Vector2, much: float = 1.0) -> void:
+	if critical_landed or not is_instance_valid(target):
+		return
+	critical_landed = true
+	target.receive_critical(critical_damage)
+	if has_charm("reaper"):
+		health = minf(health + 15.0, max_health)
+		health_bar.set_ratio(health / max_health)
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "+15", Color(0.5, 1.0, 0.6), 18)
+	Sfx.play("critical")
+	var chest: Vector2 = target.global_position + Vector2(0, -40)
+	GameFeel.impact(get_parent(), chest, dir, Color(1.0, 0.35, 0.2), 2.2 * much)
+	GameFeel.blood(get_parent(), chest, target.global_position, dir, 2.5 * much)
+	kick(dir, 16.0 * much)
+	punch_zoom(0.12)
+	GameFeel.screen_pulse(self, 1.0)
+	_charge_potion()  # a critical hit counts as 1 potion charge, like a deflect
+	GameFeel.hitstop(self, 0.2, 0.03)
+	shake(9.0 * much, 0.35)
 
 
 # ================= Getting hit =================

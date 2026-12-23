@@ -22,6 +22,7 @@ const LOOKS: Dictionary = {
 	"fox": ["fox", 0.6, Vector2(0, 0)],
 	"toller": ["bell_toller", 0.5, Vector2(0, 0)],
 	"ronin": ["ronin", 0.7, Vector2(-4, 0)],
+	"black_sun": ["black_sun", -1.05, Vector2(-4, 0)],
 }
 const PIC := Vector2(560, 760)
 const TALL: float = 560.0      # how high a figure stands in the picture

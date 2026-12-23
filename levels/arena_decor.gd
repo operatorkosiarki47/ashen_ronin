@@ -22,12 +22,14 @@ extends Node2D
 ##   glacier   THE FROST WIDOW   - a frozen lake under the snow, ice crystals
 ##   belfry    THE BELL TOLLER   - the floor of a ruined bell tower: wide and
 ##                                 open, so his rings of sound have room to roll
+##   peak      THE HOLLOW RONIN  - a mountaintop over the void (the secret fight)
+##   eclipse   THE BLACK SUN     - the last round floor in the world, and the sun
 ##   yard      (test arena)      - a grim graveyard courtyard (tests/fixtures only)
 ##
 ## Put this node (named "Decor") in an arena scene and pick `theme`.
 ## Obstacles become its children (find them with find_child("Pillar2")).
 
-@export_enum("keep", "ruins", "cathedral", "henge", "quarry", "forest", "oubliette", "yard", "shrine", "crypt", "glacier", "belfry") var theme: String = "keep"
+@export_enum("keep", "ruins", "cathedral", "henge", "quarry", "forest", "oubliette", "yard", "shrine", "crypt", "glacier", "belfry", "peak", "eclipse") var theme: String = "keep"
 
 const Layouts = preload("res://levels/arena_layouts.gd")   # the shape of each arena
 const FloorArt = preload("res://levels/floor_art.gd")
@@ -114,6 +116,21 @@ const THEMES := {
 			["Rock2", "boulder", Vector2(580, 220), Vector2(120, 40), 70.0, false],
 			["Brazier", "candelabra", Vector2(-230, -400), Vector2(30, 14), 90.0, true],
 			["Brazier2", "candelabra", Vector2(230, -400), Vector2(30, 14), 90.0, true],
+		],
+	},
+	# The last fight: one round floor hung in nothing, right under the sun.
+	"eclipse": {
+		"half_width": 740.0, "top": -450.0, "bottom": 480.0,
+		"ambient": Color(0.64, 0.61, 0.63), "tint": Color(1.03, 0.97, 0.96),
+		"floor": Color(0.235, 0.228, 0.232), "stone": Color(0.33, 0.325, 0.325), "accent": Color(0.95, 0.52, 0.3),
+		"particles": "ash_wind",
+		"props": [
+			["Saint", "statue", Vector2(-560, -110), Vector2(60, 26), 160.0, false],
+			["Saint2", "statue", Vector2(560, -110), Vector2(60, 26), 160.0, false],
+			["Saint3", "statue", Vector2(-330, -310), Vector2(60, 26), 150.0, false],
+			["Saint4", "statue", Vector2(330, -310), Vector2(60, 26), 150.0, false],
+			["Candle", "candelabra", Vector2(-470, 230), Vector2(30, 14), 90.0, true],
+			["Candle2", "candelabra", Vector2(470, 230), Vector2(30, 14), 90.0, true],
 		],
 	},
 	"quarry": {
@@ -239,6 +256,9 @@ const THEMES := {
 var cfg: Dictionary
 var flash: float = 0.0          # storm lightning, 0..1
 var _flash_timer: float = 4.0
+var storm: float = 1.0          # how often it strikes (levels/arena_turn.gd)
+var ambient_now: Color         # the darkness as it is now
+var _turn: Node
 var _modulate: CanvasModulate
 var _sky: ShaderMaterial
 var outline: PackedVector2Array    # the floor's shape
@@ -250,6 +270,7 @@ var _map := AStarGrid2D.new()
 func _ready() -> void:
 	Pieces.enter(theme)
 	cfg = THEMES[theme]
+	ambient_now = cfg.ambient
 	y_sort_enabled = true
 	var w: float = cfg.half_width
 	var top: float = cfg.top
@@ -318,7 +339,7 @@ func _ready() -> void:
 	pool.position = Vector2(0, 40)
 	pool.set_meta("no_shadow", true)
 	add_child(pool)
-	if theme in ["cathedral", "ruins", "henge", "glacier", "peak", "forest"]:   # and what the dead sun still gives
+	if theme in ["cathedral", "ruins", "henge", "glacier", "peak", "eclipse", "forest"]:   # and what the dead sun still gives
 		var moon := FlickerLight.make(Color(0.78, 0.84, 0.95), 820.0, 0.5, false)
 		moon.position = Vector2(SKIES[theme][0] * 0.6, top + 10)
 		add_child(moon)
@@ -345,7 +366,7 @@ func _ready() -> void:
 ## The black sun of each arena: [x, y, radius, brightness of the haze]
 const SKIES := {
 	"keep": [420.0, -735.0, 58.0, 0.24], "ruins": [-150.0, -600.0, 118.0, 0.36], "cathedral": [0.0, -686.0, 92.0, 0.42],
-	"henge": [160.0, -625.0, 105.0, 0.33], "peak": [0.0, -650.0, 190.0, 0.38], "quarry": [330.0, -725.0, 62.0, 0.3],
+	"henge": [160.0, -625.0, 105.0, 0.33], "peak": [0.0, -650.0, 190.0, 0.38], "eclipse": [0.0, -665.0, 265.0, 0.36], "quarry": [330.0, -725.0, 62.0, 0.3],
 	"forest": [70.0, -620.0, 118.0, 0.38], "oubliette": [0.0, -900.0, 40.0, 0.14], "yard": [200.0, -640.0, 90.0, 0.32],
 	"shrine": [0.0, -650.0, 150.0, 0.34], "crypt": [0.0, -900.0, 40.0, 0.15], "glacier": [-260.0, -735.0, 74.0, 0.42],
 	"belfry": [120.0, -625.0, 96.0, 0.35],
@@ -388,7 +409,7 @@ func _dress_edges() -> void:
 	var front: Array = {"forest": ["Roots0", "Rubble0", "Roots1"], "henge": ["Rubble0", "MenhirBroken", "Rubble2"], "glacier": ["Shards", "Rubble0"], "quarry": ["Rubble1", "TombHeapB", "Rubble2"]}.get(theme, ["Parapet0", "Parapet1"])
 	var foot: Array = {
 		"keep": ["Rubble0", "Mourner", "Rubble1"], "ruins": ["Rubble0", "Mourners", "Fallen", "SwordGrave", "Rubble2"],
-		"cathedral": ["Mourners", "CandleHeapS", "Rubble2", "Mourner"], "henge": ["Mourner", "Rubble1"], "peak": [],
+		"cathedral": ["Mourners", "CandleHeapS", "Rubble2", "Mourner"], "henge": ["Mourner", "Rubble1"], "peak": [], "eclipse": [],
 		"quarry": ["Grave", "Rubble1", "GraveCross", "Rubble2"], "forest": ["Roots0", "Grave", "Roots1", "Mourner"],
 		"oubliette": ["Rubble1", "MournerB", "Rubble0"], "crypt": ["CandleHeapS", "Mourner", "Rubble1"],
 		"glacier": ["Shards", "MournerB", "Rubble2"], "belfry": ["Rubble0", "Fallen", "Mourner", "Rubble2"],
@@ -686,9 +707,24 @@ func safe_spot(at: Vector2) -> Vector2:
 	return at if is_floor(at, 30.0) else Vector2(_nearest_cell(at)) * NAV_CELL
 
 
+## The boss rises again: the whole place breaks with him.
+func turn(at: Vector2) -> void:
+	if _turn == null:
+		_turn = preload("res://levels/arena_turn.gd").new()
+		_turn.name = "Turn"
+		_turn.decor = self
+		add_child(_turn)
+	_turn.turn(at)
+
+
+func set_ambient(c: Color) -> void:
+	ambient_now = Color(c, 1.0)
+	_modulate.color = ambient_now
+
+
 ## Storm: now and then the sky flashes white (thunder follows).
 func _process(delta: float) -> void:
-	_flash_timer -= delta
+	_flash_timer -= delta * storm
 	if _flash_timer <= 0.0:
 		_flash_timer = randf_range(3.0, 7.0)
 		flash = 1.0
@@ -696,7 +732,7 @@ func _process(delta: float) -> void:
 			Sfx.play("thunder", -14.0)
 	flash = maxf(flash - delta * 3.0, 0.0)
 	var f: float = flash * (0.6 + 0.4 * sin(flash * 40.0))
-	_modulate.color = cfg.ambient.lerp(Color(0.95, 0.97, 1.0), f * 0.7)
+	_modulate.color = ambient_now.lerp(Color(0.95, 0.97, 1.0), f * 0.7)
 	_sky.set_shader_parameter("flash", f)
 
 
@@ -867,7 +903,7 @@ const ATMOS := {
 	"keep": [0.3, 0.3, 0.3], "ruins": [0.34, 0.45, 0.45], "cathedral": [0.32, 0.8, 0.3], "henge": [0.42, 0.0, 0.4],
 	"quarry": [0.32, 0.4, 0.5], "forest": [0.44, 0.5, 0.25], "oubliette": [0.32, 0.6, 0.05], "yard": [0.3, 0.0, 0.4],
 	"shrine": [0.34, 0.25, 0.4], "crypt": [0.36, 0.45, 0.2], "glacier": [0.38, 0.4, 0.5], "belfry": [0.32, 0.6, 0.3],
-	"peak": [0.4, 0.3, 0.1],
+	"peak": [0.4, 0.3, 0.1], "eclipse": [0.36, 0.5, 0.0],
 }
 
 ## What the years did to each floor (effects/floor_paint.gdshader).
@@ -885,6 +921,7 @@ const FLOOR_DETAIL := {
 	"glacier": {"ash": 0.5, "ash_color": Color(0.52, 0.525, 0.535), "ice": 1.0, "cracks": 0.0, "crack_size": 620.0, "relief": 2.6},
 	"belfry": {"ash": 0.56, "cracks": 0.9},
 	"peak": {"ash": 0.66, "ground": 0.7, "cracks": 1.0, "stains": 0.6},
+	"eclipse": {"ash": 0.5, "cracks": 0.7, "stains": 0.5},
 }
 
 ## What the arena sounds like under the fight (effects/sfx.gd, play_ambience).
@@ -893,7 +930,7 @@ const AMBIENCE := {
 	"henge": ["amb_rain", -19.0], "quarry": ["amb_wind", -16.0], "forest": ["amb_forest", -13.0],
 	"oubliette": ["amb_cave", -13.0], "yard": ["amb_wind", -16.0], "shrine": ["amb_forest", -16.0],
 	"crypt": ["amb_cave", -13.0], "glacier": ["amb_wind", -12.0], "belfry": ["amb_wind", -14.0],
-	"peak": ["amb_wind", -11.0],
+	"peak": ["amb_wind", -11.0], "eclipse": ["amb_cave", -11.0],
 }
 
 

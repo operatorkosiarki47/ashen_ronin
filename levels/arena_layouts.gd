@@ -54,6 +54,13 @@ const LAYOUTS := {
 		],
 		"dais": [Vector2(0, -20), Vector2(290, 150)],
 	},
+	# One round floor over nothing.
+	"eclipse": {
+		"round": [22, 735.0, 465.0, 15.0],
+		"both": true,
+		"edge": "void",
+		"dais": [Vector2(0, 0), Vector2(330, 172)],
+	},
 	# Bays dug into the rock: corners to lure the rhino into.
 	"quarry": {
 		"outline": [Vector2(-850, -300), Vector2(-640, -450), Vector2(-200, -450), Vector2(-140, -380), Vector2(140, -380), Vector2(200, -450), Vector2(700, -450), Vector2(850, -290), Vector2(850, -60), Vector2(750, 20), Vector2(750, 170), Vector2(850, 250), Vector2(850, 410), Vector2(760, 480), Vector2(320, 480), Vector2(250, 430), Vector2(-250, 430), Vector2(-320, 480), Vector2(-720, 480), Vector2(-850, 350), Vector2(-850, 130), Vector2(-760, 50), Vector2(-760, -80), Vector2(-850, -160)],

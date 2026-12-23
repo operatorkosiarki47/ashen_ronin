@@ -254,7 +254,7 @@ func slot_info(n: int) -> Dictionary:
 			if String(k).ends_with("|hard"):
 				hard += 1
 	return {
-		"slain": (config.get_value("progress", "defeated", []) as Array).size(),
+		"slain": (config.get_value("progress", "defeated", []) as Array).filter(func(a): return not ("duo_" in str(a) or "ronin" in str(a) or "black_sun" in str(a))).size(),
 		"hard": hard,
 		"achievements": (config.get_value("achievements", "unlocked", []) as Array).size(),
 		"learned": (config.get_value("minds", "bosses", {}) as Dictionary).size(),

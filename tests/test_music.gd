@@ -45,7 +45,7 @@ func run() -> void:
 		var key: String = music.key_for_scene(MainMenu.FIGHTS[i][2])
 		all_have = all_have and Composer.THEMES.has(key)
 		titles[music.theme_title(key)] = true
-	check("every boss on the ladder has his own theme, plus the menu and the secret fight (%d)" % Composer.THEMES.size(), all_have and Composer.THEMES.size() == MainMenu.boss_count() + 2 and Composer.THEMES.has("menu") and Composer.THEMES.has("ronin"))
+	check("every boss on the ladder has his own theme, plus the menu and the two secret fights (%d)" % Composer.THEMES.size(), all_have and Composer.THEMES.size() == MainMenu.boss_count() + 3 and Composer.THEMES.has("menu") and Composer.THEMES.has("ronin") and Composer.THEMES.has("black_sun"))
 	check("...each with its own title", titles.size() == MainMenu.boss_count())
 
 	var tempos := {}
@@ -75,7 +75,7 @@ func run() -> void:
 		tempos[r.bpm] = true
 		shapes[int(seconds)] = true
 		check("%s \"%s\": %.0f s at %d bpm, built in %.1f s" % [key, music.theme_title(key), seconds, r.bpm, ms / 1000.0],
-			seconds > 30.0 and seconds < 60.0)
+			seconds > 30.0 and seconds < 70.0)
 		check("...main layer has music in it (loudness %.2f), never silent for long" % sqrt(sum_main / n), sqrt(sum_main / n) > 0.08 and quiet_seconds <= 1)
 		check("...the second-phase layer adds to it (%.2f)" % sqrt(sum_rise / n), sqrt(sum_rise / n) > 0.03)
 		check("...never too loud for the speakers (peak %.2f)" % peak, peak <= 1.0)

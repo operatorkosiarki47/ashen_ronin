@@ -128,6 +128,18 @@ func _strike() -> void:
 			_dust(8, Color(0.62, 0.68, 0.72))
 			Sfx.play("ice_break", -5.0, 0.12, 1.15)
 			GameFeel.shockwave(get_parent(), global_position, Color(0.72, 0.81, 0.87, 0.8), radius * 1.2)
+		"sun":
+			# A spear of dead light, straight down: a burnt core in a pale sheath.
+			for w in [[radius * 0.62, Color(0.85, 0.36, 0.14, 0.3)], [radius * 0.26, Color(1.0, 0.72, 0.42, 0.75)], [radius * 0.12, Color(0.05, 0.02, 0.02, 1.0)]]:
+				var beam := Polygon2D.new()
+				beam.polygon = PackedVector2Array([Vector2(-w[0] * 0.55, -900), Vector2(w[0] * 0.55, -900), Vector2(w[0], -6), Vector2(0, w[0] * 0.3), Vector2(-w[0], -6)])
+				beam.vertex_colors = PackedColorArray([Color(w[1], 0.0), Color(w[1], 0.0), w[1], w[1], w[1]])
+				beam.use_parent_material = true
+				add_child(beam)
+				create_tween().tween_property(beam, "scale:x", 0.0, 0.3).set_ease(Tween.EASE_IN)
+			_dust(10, Color(0.5, 0.36, 0.28))
+			Sfx.play("thunder", -8.0, 0.08, 0.75)
+			GameFeel.shockwave(get_parent(), global_position, Color(1.0, 0.55, 0.28, 0.85), radius * 1.3)
 		"chain":
 			for i in 3:
 				var link: Polygon2D = _debris(PackedVector2Array([Vector2(-17, -1), Vector2(-13, -5), Vector2(13, -5), Vector2(17, -1), Vector2(17, 2), Vector2(13, 5), Vector2(-13, 5), Vector2(-17, 2)]), Color(0.24, 0.22, 0.215))

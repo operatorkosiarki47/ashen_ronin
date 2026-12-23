@@ -7,6 +7,12 @@ extends CanvasLayer
 
 ## One line per boss, by arena key (effects/music.gd key_for_scene).
 const LINES := {
+	"black_sun": "(It has no mouth. You hear it all the same: COME CLOSER. BE THE LAST LIGHT I EAT.)",
+	"duo_gaolers": "\"Two cells are empty. Pick one, before we pick for you.\"",
+	"duo_blade_arrow": "\"Watch my blade. Do not think about the arrow.\"",
+	"duo_bride_grave": "\"One of us will dance with you. The other one is digging.\"",
+	"duo_smoke_prayer": "\"Pray, little ronin. She likes it when they pray.\"",
+	"duo_thunder_bronze": "\"The bell calls. The sky answers. You only have to die.\"",
 	"ronin": "\"You came all this way to fight yourself.\"",
 	"warden": "\"None leave the Keep. The forge has room for one more.\"",
 	"jailer": "\"Another prisoner... Come closer. Closer.\"",
@@ -28,7 +34,10 @@ const SHORT_LENGTH: float = 2.4  # boss rush
 const BAR_HEIGHT: float = 104.0
 
 var boss: Node2D
+var other: Node2D = null     # two at once (levels/duo_arena.gd)
+var line_key: String = ""    # whose line he says ("" = this arena's)
 var place: String = ""
+var title: String = ""       # (instead of his name)
 var short: bool = false
 
 var _t: float = 0.0
@@ -65,7 +74,7 @@ func _ready() -> void:
 	_art.position = Vector2(screen.x * 0.5, y)
 	_art.draw.connect(_draw_art)
 	add_child(_art)
-	_name = _label(boss.display_name if boss != null else "", 60, Gothic.BONE, screen, y, 9)
+	_name = _label(title if title != "" else (boss.display_name if boss != null else ""), 60 if title.length() < 24 else 50, Gothic.BONE, screen, y, 9)
 	_place = _label(place.capitalize() if place != "" else "", 19, Gothic.ASH, screen, y + 60, 5)
 	_line = _label("" if short else LINES.get(_key(), ""), 22, Gothic.BONE, screen, screen.y - BAR_HEIGHT * 0.5 - 12, 0, true)
 	_line.visible_ratio = 0.0
@@ -81,7 +90,7 @@ func _ready() -> void:
 		_camera.process_mode = Node.PROCESS_MODE_ALWAYS
 		_camera.zoom = Vector2.ONE * 1.15
 		get_parent().add_child(_camera)
-		_camera.global_position = boss.global_position + Vector2(0, -4)   # (he stands above his name)
+		_camera.global_position = (boss.global_position if other == null else (boss.global_position + other.global_position) * 0.5) + Vector2(0, -4)   # (he stands above his name)
 		_camera.make_current()
 	var sfx: Node = get_node_or_null("/root/Sfx")
 	if sfx != null:
@@ -89,6 +98,8 @@ func _ready() -> void:
 
 
 func _key() -> String:
+	if line_key != "":
+		return line_key
 	var path: String = get_parent().scene_file_path if get_parent() != null else ""
 	return path.get_file().get_basename().trim_suffix("_arena")
 

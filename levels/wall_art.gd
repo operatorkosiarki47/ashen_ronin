@@ -36,7 +36,7 @@ func _ready() -> void:
 	match decor.theme:
 		"forest": _wood()
 		"henge": _stones()
-		"peak": _graves()
+		"peak", "eclipse": _graves()
 		"shrine":
 			if wall.flat and wall.half > 200.0:
 				add_child(Pieces.make("ShrineGate", Vector2(0, -14), Vector2(1.3, 1.25)))

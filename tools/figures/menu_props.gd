@@ -95,6 +95,22 @@ func _signs() -> void:
 		_candle(cos(a) * 29.0, -37.0 + sin(a) * 8.6, 11.0 + (i * 5 % 4) * 1.6, 3.0)
 	for x in [-24.0, -9.0, 8.0, 23.0]:
 		_thorn(Vector2(x, -36.0 + (1.0 - x * x / 1024.0) * 6.0), 1.57, 9.0, 2.4, GREY)
+	# TWO GRAVES: two headstones leaning on each other, a sword in each.
+	part("Prop", "SignDuo")
+	for g in [[-15.0, -0.1, Color("4d4b4c")], [15.0, 0.13, Color("5c595a")]]:
+		var at := Vector2(g[0], 0)
+		limb(moved([V(0, -40), V(0, -86)], at, g[1]), 3.4, 2.8, STEEL, STEEL_GREY, {"grain_angle": 1.57, "stain": 0.7})
+		shape(moved([S(-9, -73), V(0, -75.4), S(9, -73), S(8, -70.6), V(0, -72.4), S(-8, -70.6)], at, g[1]), IRON, GREY)
+		limb(moved([V(0, -75), V(0, -88)], at, g[1]), 3.2, 2.8, LEATHER, COAL)
+		shape(oval(at.x + sin(g[1]) * 90.0, -90.0, 2.8, 2.8), IRON, PALE)
+		shape(moved([S(-13, 2), V(-14, -26), V(-12, -42), V(0, -54), V(12, -42), V(14, -26), S(13, 2)], at, g[1]), STONE, g[2], {"bulge": 5.0, "crack": 0.8, "ash": 0.7})
+		shape(moved([V(-8.4, -8), V(-9, -28), V(-7, -38), V(0, -45), V(7, -38), V(9, -28), V(8.4, -8)], at, g[1]), STONE, Color("302f31"), {"bulge": -1.0, "crack": 0.4, "ash": 0.0, "shadow": 0.6})
+		limb(moved([V(0, -38), V(0, -14)], at, g[1]), 2.2, 2.2, STONE, ASH, {"ash": 0.3})
+		limb(moved([V(-5, -30), V(5, -30)], at, g[1]), 2.2, 2.2, STONE, ASH, {"ash": 0.3})
+	limb([V(-27, -30), V(-12, -21), V(4, -25), V(18, -17), V(29, -24)], 2.0, 1.6, IRON, GREY, {"dent": 1.4})
+	for i in 7:
+		_thorn(Vector2(-24 + i * 8.0, -23.6 + 3.0 * sin(i * 1.7)), -1.57 + sin(i * 2.3) * 0.8, 8.0, 2.0, PALE)
+	shape([S(-34, 5), V(-22, -3), V(-6, -5), V(8, -4), V(24, -3), S(34, 5)], STONE, ASH, {"ash": 1.0, "crack": 0.0})
 	# MODIFIERS: a crown of thorns, nails driven through it.
 	part("Prop", "SignCurse")
 	limb([V(-27, -44), V(-20, -54), V(0, -59), V(20, -54), V(27, -44)], 4.0, 4.0, WOOD, Color("393430"))

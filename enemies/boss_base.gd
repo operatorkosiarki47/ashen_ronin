@@ -78,6 +78,8 @@ const CUE_COLOR_UNBLOCKABLE := Color(1.0, 0.18, 0.1)
 @export var second_phase_speedup: float = 0.85  # its windups get this much shorter (again)
 @export var second_phase_tempo: float = 0.75    # ...and its pauses between combos
 @export var second_phase_health: float = 0.7    # it rises with this much of its health (a new, shorter bar)
+## Health bars in all (2 = the usual second phase; the Black Sun has 3).
+@export var phases: int = 2
 
 @export_group("Break free")
 ## Hit it this many times in a row while it's idle or recovering and it
@@ -139,6 +141,18 @@ var second_phase_color: Color = Color(0.5, 0.08, 0.08)
 var second_phase_aura: Color = Color(1.0, 0.25, 0.15)
 var second_phase_combos: Array = []     # new combos, added to everything it already had
 var second_phase: bool = false
+var phase: int = 1                     # 1, 2 (second_phase), 3...
+var third_phase_name: String = ""
+var third_phase_color: Color = Color(0.9, 0.5, 0.45)
+var third_phase_combos: Array = []
+var _risen: bool = false               # (this fall: already back on its feet)
+## TWO AT ONCE (levels/duo_arena.gd): the other one. They take turns, so one
+## blow comes at a time; when one falls, the other GRIEVES (grieve()).
+var partner: BossBase = null
+var grieving: bool = false
+var _turn_wait: float = 0.0
+var _last_blow: float = 0.0            # when my last combo began (my clock)
+var _clock: float = 0.0
 var first_display_name: String = ""
 
 ## The boss's moves are its own enum; the base only stores the number.
@@ -201,11 +215,21 @@ func _ready() -> void:
 	GameFeel.ink(visual)
 	GameFeel.cast_shadow(self)
 	preload("res://effects/motion.gd").attach(self)
+	preload("res://enemies/ruin.gd").attach(self, scene_file_path.get_file().get_basename())
 	weapon_outlines = WeaponLook.make_vivid(aim_pivot)
 	preload("res://enemies/calm_outline.gd").calm(weapon_outlines, 4.0)
 	mind = BossMind.new(self)
 	mind.adapted.connect(_on_adapted)
 	_setup()
+
+
+## How broken he looks over this health bar (enemies/ruin.gd): from .. to.
+func wear_range() -> Vector2:
+	if not rises_again and phase == 1:
+		return Vector2(0.0, 1.0)
+	if phases > 2:
+		return Vector2(float(phase - 1), float(phase)) / phases
+	return Vector2(0.55, 1.0) if second_phase else Vector2(0.0, 0.55)
 
 
 ## Where words and warnings appear: just over the painted head.
@@ -234,6 +258,9 @@ func _physics_process(delta: float) -> void:
 	hit_streak_timer -= delta
 	if hit_streak_timer <= 0.0:
 		hit_streak = 0
+	_clock += delta
+	if partner != null:
+		_watch_partner(delta)
 	_tick(delta)
 	_update_weapon_cue()
 
@@ -253,7 +280,7 @@ func _physics_process(delta: float) -> void:
 			_face_player()
 			if enrage_pending:
 				_start_enrage()
-			else:
+			elif not is_waiting():
 				_decide()
 		State.WINDUP:
 			_process_windup(delta)
@@ -287,6 +314,54 @@ func _physics_process(delta: float) -> void:
 	_move(delta)
 
 
+# ================= TWO AT ONCE =================
+## Still swinging (or about to)? Then the other one holds back.
+func is_striking() -> bool:
+	return state == State.WINDUP or state == State.ATTACK or state == State.LEAP
+
+
+func _watch_partner(delta: float) -> void:
+	if not is_instance_valid(partner) or partner.health <= 0.0:
+		_turn_wait = 0.0
+		return
+	if partner.is_striking():
+		_turn_wait = 0.4          # ...and a breath after he is done
+	elif partner.state == State.EXECUTED or partner.state == State.ENRAGE:
+		_turn_wait = 0.6          # your execution is not interrupted
+	else:
+		_turn_wait = maxf(_turn_wait - delta, 0.0)
+	# They keep out of each other's way.
+	var apart: Vector2 = global_position - partner.global_position
+	if apart.length() < 120.0 and (state == State.IDLE or state == State.RECOVER) and can_move:
+		var side: Vector2 = apart.normalized() if apart.length() > 1.0 else Vector2.RIGHT * strafe_direction
+		velocity += _open_way(side) * acceleration * 0.9 * delta * (1.0 - apart.length() / 120.0)
+
+
+## Not my turn: the other is striking, or he has waited longer than I have.
+func is_waiting() -> bool:
+	if partner == null or not is_instance_valid(partner) or partner.health <= 0.0:
+		return false
+	if _turn_wait > 0.0:
+		return true
+	return partner.state == State.IDLE and _last_blow > partner._last_blow and state_time < 1.6
+
+
+## The other one is dead. What is left of me fights like a second phase, at once.
+func grieve() -> void:
+	if grieving or health <= 0.0 or state == State.DEAD:
+		return
+	grieving = true
+	enrage_pending = false
+	posture = 0.0
+	var left: float = health
+	var full: float = max_health
+	second_phase_health = 1.0
+	_become_next_phase("%s IS ALONE NOW" % short_name)
+	max_health = full
+	health = minf(left + full * 0.3, full)
+	_change_state(State.ENRAGE)
+
+
 # ================= COMBOS =================
 func _pick_combo() -> Array:
 	var pool: Array = combos.duplicate()
@@ -313,6 +388,7 @@ func _start_combo(chosen: Array) -> void:
 	combo = chosen
 	last_combo = chosen
 	combo_index = 0
+	_last_blow = _clock
 	_on_combo_start()
 	_start_windup()
 
@@ -416,9 +492,11 @@ func _idle_footwork(speed: float, backpedal_speed: float, circle_speed: float) -
 	var place: Node = _place()
 	# A melee fighter with a pit between you comes around it.
 	var cut_off: bool = place != null and preferred_distance < 250.0 and d > 110.0 and not place.clear_walk(global_position, player.global_position)
-	if d > preferred_distance + distance_tolerance or cut_off:
+	# (Not his turn: he gives the other one room.)
+	var want: float = preferred_distance + (80.0 if is_waiting() and preferred_distance < 250.0 else 0.0)
+	if d > want + distance_tolerance or cut_off:
 		return (toward if place == null else _way_to(player.global_position)) * speed
-	if d < preferred_distance - distance_tolerance:
+	if d < want - distance_tolerance:
 		return _open_way(-toward) * backpedal_speed
 	var around: Vector2 = toward.orthogonal() * strafe_direction
 	if place != null and not place.is_floor(global_position + around * 75.0, 20.0) and place.is_floor(global_position - around * 75.0, 20.0):
@@ -570,7 +648,7 @@ func _add_posture(amount: float) -> void:
 
 func _die() -> void:
 	health = 0.0
-	if rises_again and not second_phase:
+	if rises_again and phase < phases:
 		_fall_for_rebirth()
 		return
 	if awaits_fatality:
@@ -637,6 +715,7 @@ func _blade_tip() -> Vector2:
 # ================= RISING AGAIN: the second phase =================
 ## Health hit zero for the first time: it FALLS... but it isn't over.
 func _fall_for_rebirth() -> void:
+	_risen = false
 	_change_state(State.REBORN)
 	fell.emit()
 	body.color = color_broken
@@ -660,8 +739,9 @@ func _process_reborn(_delta: float) -> void:
 		visual.rotation = -1.45 * visual.scale.x
 		return
 	var p: float = minf((state_time - rise_start) / (reborn_time - rise_start), 1.0)
-	if not second_phase:
-		_become_second_phase()
+	if not _risen:
+		_risen = true
+		_become_next_phase()
 	# Rising: back on its feet, trembling with power, the bar refilling.
 	visual.rotation = lerpf(-1.45 * visual.scale.x, 0.0, smoothstep(0.0, 0.55, p))   # dragged upright, like a puppet
 	visual.position.x = sin(state_time * 50.0) * enrage_tremble * (1.0 - p)
@@ -674,22 +754,25 @@ func _process_reborn(_delta: float) -> void:
 		_change_state(State.IDLE)
 
 
-func _become_second_phase() -> void:
+func _become_next_phase(words: String = "...AND RISES AGAIN") -> void:
+	phase += 1
 	second_phase = true
 	enraged = true          # phase 2 keeps everything the enraged boss had...
-	first_display_name = display_name
-	if second_phase_name != "":
-		display_name = second_phase_name
-	base_color = second_phase_color
+	if first_display_name == "":
+		first_display_name = display_name
+	var called: String = third_phase_name if phase > 2 else second_phase_name
+	if called != "" and not grieving:
+		display_name = called
+	base_color = third_phase_color if phase > 2 else second_phase_color
 	max_health *= second_phase_health
-	combos = combos + second_phase_combos   # ...plus new moves
+	combos = combos + (third_phase_combos if phase > 2 else second_phase_combos)   # ...plus new moves
 	idle_time *= second_phase_tempo
 	recover_time *= second_phase_tempo
 	var aura: PointLight2D = get_node_or_null("Aura")
 	if aura != null:
 		aura.color = second_phase_aura
 		aura.energy = 0.9
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 60), "...AND RISES AGAIN", Color(1.0, 0.2, 0.15), 32)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 60), words, Color(1.0, 0.2, 0.15), 32)
 	GameFeel.shockwave(get_parent(), global_position, second_phase_aura, 200.0)
 	GameFeel.screen_pulse(self, 0.9)
 	GameFeel.impact(get_parent(), global_position + Vector2(0, -body_center), Vector2.ZERO, second_phase_aura, 1.6)
@@ -697,7 +780,10 @@ func _become_second_phase() -> void:
 	Sfx.play("roar", 2.0, 0.0, roar_pitch * 0.88)
 	if player != null and player.has_method("shake"):
 		player.shake(10.0, 0.6)
-	_on_second_phase()
+	if phase > 2:
+		_on_third_phase()
+	else:
+		_on_second_phase()
 	risen.emit()
 
 
@@ -778,6 +864,10 @@ func _on_enrage() -> void:
 
 ## Its second phase begins: new tricks (each boss adds its own).
 func _on_second_phase() -> void:
+	pass
+
+## Its third (only the Black Sun has one).
+func _on_third_phase() -> void:
 	pass
 
 ## True while it can't be hit (mid-leap...).

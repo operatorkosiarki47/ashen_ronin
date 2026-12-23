@@ -28,6 +28,7 @@ const SETS := {
 	"reaper": [["skill", "fast", "EVERY SWING ECHOES", "Strike in the white zone   [Space / Click]"]],
 	"fox": [["skill", "fast_reverse", "WHICH ONE IS REAL?", "Strike in the white zone   [Space / Click]"]],
 	"ronin": [["skill", "fast_reverse", "MIRROR OF ASH", "Strike in the white zone   [Space / Click]"]],
+	"black_sun": [["skill", "fast", "THE LAST LIGHT", "Strike in the white zone   [Space / Click]"]],
 	"toller": [["skill", "", "THE TOLLING", "Strike in the white zone   [Space / Click]"]],
 }
 
@@ -36,7 +37,7 @@ const TUNE := {
 	"warden": [1.15, 52.0, 13.0], "jailer": [1.1, 50.0, 12.0], "rhino": [1.1, 52.0, 13.0],
 	"archer": [0.95, 46.0, 11.0], "duelist": [1.0, 44.0, 11.0], "monk": [1.0, 46.0, 11.0],
 	"widow": [1.0, 44.0, 10.0], "shaman": [1.05, 46.0, 11.0], "reaper": [0.9, 42.0, 10.0],
-	"fox": [0.9, 40.0, 10.0], "ronin": [0.85, 38.0, 9.0], "toller": [1.05, 48.0, 12.0],
+	"fox": [0.9, 40.0, 10.0], "ronin": [0.85, 38.0, 9.0], "black_sun": [0.85, 36.0, 9.0], "toller": [1.05, 48.0, 12.0],
 }
 
 const Gothic = preload("res://ui/gothic.gd")

@@ -38,6 +38,19 @@ const FIGHTS: Array = [
 ## THE SECRET FIGHT: not on the ladder.
 const SECRET_FIGHT: Array = ["THE HOLLOW RONIN", "the Ashen Peak", "res://levels/ronin_arena.tscn", 3, 5]
 
+## THE LAST FIGHT: opens when the Hollow Ronin has fallen (at the foot of the Journey).
+const LAST_FIGHT: Array = ["THE BLACK SUN", "the Eclipse", "res://levels/black_sun_arena.tscn", 4, 5]
+
+## TWO AT ONCE: [name, place, arena, potions, difficulty, one of them, the other].
+## A pair opens once you have slain both of them alone.
+const DUOS: Array = [
+	["THE TWO GAOLERS", "the Molten Keep", "res://levels/duo_gaolers_arena.tscn", 4, 3, WARDEN_ARENA, "res://levels/jailer_arena.tscn"],
+	["THE BLADE AND THE ARROW", "the Ruins", "res://levels/duo_blade_arrow_arena.tscn", 4, 4, "res://levels/duelist_arena.tscn", ARCHER_ARENA],
+	["THE BRIDE AND THE GRAVE", "the Crypt", "res://levels/duo_bride_grave_arena.tscn", 4, 4, "res://levels/widow_arena.tscn", "res://levels/reaper_arena.tscn"],
+	["SMOKE AND PRAYER", "the Crimson Shrine", "res://levels/duo_smoke_prayer_arena.tscn", 4, 5, "res://levels/fox_arena.tscn", "res://levels/monk_arena.tscn"],
+	["THUNDER AND BRONZE", "the Stone Henge", "res://levels/duo_thunder_bronze_arena.tscn", 4, 5, "res://levels/shaman_arena.tscn", "res://levels/toller_arena.tscn"],
+]
+
 ## Each foe's seal (a kanji) and a line of legend for his dossier.
 const LORE: Dictionary = {
 	WARDEN_ARENA: ["鉄", "Keeper of the Molten Keep. His iron has never cooled."],
@@ -52,6 +65,12 @@ const LORE: Dictionary = {
 	"res://levels/fox_arena.tscn": ["狐", "Something in the dead forest wears a fox's face."],
 	"res://levels/toller_arena.tscn": ["鐘", "The last bell of the belfry tolls for whoever climbs to it."],
 	"res://levels/ronin_arena.tscn": ["灰", "On the Ashen Peak, something waits that fights the way you do."],
+	"res://levels/black_sun_arena.tscn": ["蝕", "It did not burn out. It closed its eye, and waited for one who would climb this far."],
+	"res://levels/duo_gaolers_arena.tscn": ["獄", "One built the cells. One kept the keys. They never needed to speak."],
+	"res://levels/duo_blade_arrow_arena.tscn": ["双", "He keeps you busy. The other one keeps count."],
+	"res://levels/duo_bride_grave_arena.tscn": ["葬", "He dug the grave she froze beside. They have been waiting for the third guest."],
+	"res://levels/duo_smoke_prayer_arena.tscn": ["煙", "The monk bleeds for a god. The fox knows there is none, and laughs."],
+	"res://levels/duo_thunder_bronze_arena.tscn": ["雷", "When the bell answers the thunder, count the seconds. There are none."],
 }
 
 const Kit = preload("res://ui/menu_kit.gd")
@@ -90,6 +109,7 @@ var fight_buttons: Dictionary = {}   # arena scene -> its row
 var warden_button: Button
 var archer_button: Button
 var secret_card: Button
+var sun_door: Button                 # the last fight, under all the niches
 var hard_mode: bool = false
 var hard_toggle: Button              # the HARD tab
 var normal_tab: Button
@@ -105,6 +125,12 @@ var fight_button: Button
 
 # CHALLENGES / MODIFIERS
 var rush_button: Button
+var duo_tile: Button
+var duo_items: Array = []            # one per pair (screen "pairs")
+var _shown_duo: Array = []
+var _duo_page: Control
+var _duo_a: TextureRect
+var _duo_b: TextureRect
 var modifier_button: Button
 var hard_tile: Button
 var _challenge_text: Label
@@ -138,6 +164,7 @@ func _ready() -> void:
 	_build_journey()
 	_build_challenges()
 	_build_modifiers()
+	_build_pairs()
 	_build_armory()
 	_build_trophies()
 	_build_settings()
@@ -212,6 +239,20 @@ static func secret_unlocked() -> bool:
 		if not p.is_defeated_hard(f[2]):
 			return false
 	return true
+
+
+## Is this arena one of the eleven?
+static func on_ladder(arena: String) -> bool:
+	return FIGHTS.any(func(f): return f[2] == arena)
+
+
+## The Black Sun wakes when the Hollow Ronin falls.
+static func sun_unlocked() -> bool:
+	return _progress().is_defeated(SECRET_FIGHT[2])
+
+
+static func duo_open(duo: Array) -> bool:
+	return _progress().is_defeated(duo[5]) and _progress().is_defeated(duo[6])
 
 
 ## Any menu can send you back here with: MainMenu.go_to_menu(get_tree())
@@ -298,6 +339,7 @@ func _focus_screen(screen_name: String) -> void:
 		"hub": journey_item.grab_focus()
 		"journey": next_card().grab_focus()
 		"challenges": hard_tile.grab_focus()
+		"pairs": duo_items[0].grab_focus()
 		"modifiers": (_mod_boxes.values()[0] as Control).grab_focus()
 		"trophies": screens["trophies"].find_child("TrophyBack", true, false).grab_focus()
 		"armory": character_panel.open()
@@ -317,6 +359,9 @@ func _on_enter(screen_name: String) -> void:
 		"challenges":
 			Kit.set_hints(hints, [["←→", "Move"], ["Enter", "Choose"], back_hint])
 			refresh()
+		"pairs":
+			Kit.set_hints(hints, [["↑↓", "Choose a pair"], ["Enter", "Fight"], back_hint])
+			_refresh_pairs()
 		"modifiers":
 			Kit.set_hints(hints, [["↑↓", "Move"], ["Enter", "Switch on / off"], back_hint])
 			_refresh_mods()
@@ -382,7 +427,7 @@ func _build_hub() -> void:
 	col.add_child(buttons)
 	journey_item = _hub_item("JOURNEY", "Face the eleven, in any order.", func(): go("journey"))
 	journey_item.name = "JourneyButton"
-	challenges_item = _hub_item("CHALLENGES", "Hard mode, the Boss Rush, modifiers.", func(): go("challenges"))
+	challenges_item = _hub_item("CHALLENGES", "Hard mode, the Boss Rush, two at once, modifiers.", func(): go("challenges"))
 	challenges_item.name = "ChallengesButton"
 	armory_item = _hub_item("ARMORY", "", func(): go("armory"))
 	armory_item.name = "CharacterButton"
@@ -426,7 +471,7 @@ func _refresh_hub() -> void:
 	trophies_item.badge = "%d / %d" % [_progress().unlocked.size(), AchievementList.LIST.size()]
 	var any_win: bool = slain_count() > 0
 	challenges_item.locked = not any_win
-	challenges_item.subtitle = "Hard mode, the Boss Rush, modifiers." if any_win else "Slay any boss to open them."
+	challenges_item.subtitle = "Hard mode, the Boss Rush, two at once, modifiers." if any_win else "Slay any boss to open them."
 	for b in buttons.get_children():
 		b.queue_redraw()
 	var slot: int = _progress().slot
@@ -462,7 +507,7 @@ func _build_journey() -> void:
 	fights.columns = 6
 	fights.position = Vector2(84, 186)
 	fights.add_theme_constant_override("h_separation", 13)
-	fights.add_theme_constant_override("v_separation", 22)
+	fights.add_theme_constant_override("v_separation", 14)
 	s.add_child(fights)
 	for i in FIGHTS.size():
 		var fight: Array = FIGHTS[i]
@@ -472,7 +517,7 @@ func _build_journey() -> void:
 		card.difficulty = fight[4]
 		card.arena = fight[2]
 		card.gallery = self
-		card.custom_minimum_size = Vector2(152, 366)
+		card.custom_minimum_size = Vector2(152, 322)
 		card.pressed.connect(func(): _on_card_pressed(i))
 		card.focus_entered.connect(func(): _show_dossier(fight))
 		fights.add_child(card)
@@ -487,7 +532,7 @@ func _build_journey() -> void:
 	secret_card.difficulty = SECRET_FIGHT[4]
 	secret_card.arena = SECRET_FIGHT[2]
 	secret_card.gallery = self
-	secret_card.custom_minimum_size = Vector2(152, 366)
+	secret_card.custom_minimum_size = Vector2(152, 322)
 	secret_card.pressed.connect(func():
 		var run: Node = get_node("/root/Run")
 		run.mode = "normal"
@@ -495,7 +540,66 @@ func _build_journey() -> void:
 		start(SECRET_FIGHT[2]))
 	secret_card.focus_entered.connect(func(): _show_dossier(SECRET_FIGHT))
 	fights.add_child(secret_card)
+	_build_sun_door(s)
 	_build_dossier(s)
+
+
+## THE LAST DOOR: a long lintel under the twelve niches. Sealed, it is only a
+## ring in the dark; when the Ronin has fallen, the sun behind it is awake.
+func _build_sun_door(s: Control) -> void:
+	var b := Button.new()
+	b.name = "SunDoor"
+	b.flat = true
+	b.position = Vector2(84, 856)
+	b.size = Vector2(977, 104)
+	b.custom_minimum_size = b.size
+	for st in ["normal", "hover", "pressed", "disabled", "hover_pressed", "focus"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	var frame: Node2D = Kit.frame(b, {"shape": 0, "wall": 11.0, "seed": 0.77, "fill": Color(0.035, 0.035, 0.04, 0.96)})
+	var sun: ColorRect = Gothic.eclipse(Vector2(488, 52), 34.0, Color(0.55, 0.47, 0.38), 1.0)
+	b.add_child(sun)
+	sun.name = "Sun"
+	b.draw.connect(func(): _draw_sun_door(b))
+	b.mouse_entered.connect(func():
+		if not b.has_focus():
+			b.grab_focus())
+	var light := func(to: float):
+		b.create_tween().tween_method(func(v: float):
+			b.set_meta("hot", v)
+			Kit.frame_hot(frame, v * (1.0 if sun_unlocked() else 0.3))
+			b.queue_redraw(), float(b.get_meta("hot", 0.0)), to, 0.18)
+	b.focus_entered.connect(func():
+		Kit.play(self, "ui_move", -12.0)
+		light.call(1.0)
+		_show_dossier(LAST_FIGHT))
+	b.focus_exited.connect(func(): light.call(0.0))
+	b.pressed.connect(func():
+		if not sun_unlocked():
+			get_node("/root/Sfx").play("chain", -8.0, 0.05, 0.7)
+			return
+		var run: Node = get_node("/root/Run")
+		run.mode = "normal"
+		run.intro_pending = true
+		start(LAST_FIGHT[2]))
+	sun_door = b
+	s.add_child(b)
+
+
+func _draw_sun_door(b: Button) -> void:
+	var open: bool = sun_unlocked()
+	var hot: float = b.get_meta("hot", 0.0)
+	var c := Vector2(b.size.x * 0.5, b.size.y * 0.5)
+	if hot > 0.01 and open:
+		Kit.ember_glow(b, c, Vector2(420, 90), 0.42 * hot)
+	var ink: Color = Kit.DIM.lightened(0.12) if not open else Kit.PAPER.lerp(Color(1.0, 0.95, 0.88), hot)
+	Gothic.text(b, c + Vector2(-92, 13), "THE BLACK", 36, ink, 1.0, 7)
+	Gothic.text(b, c + Vector2(92, 13), "SUN", 36, ink, 0.0, 7)
+	var under: String = "Sealed until the Hollow Ronin falls" if not open else ("Slain.  The sky is empty." if _progress().is_defeated(LAST_FIGHT[2]) else "It is awake.  It is looking at you.")
+	b.draw_string(Kit.title_font(), Vector2(c.x + 214, c.y + 10), under, HORIZONTAL_ALIGNMENT_LEFT, 268, 17, Color(0.6, 0.585, 0.56) if not open else Kit.GOLD)
+	if open:
+		Gothic.sword(b, c + Vector2(-378, 1), Vector2.RIGHT, 62, Color(Gothic.BONE, 0.5 + 0.5 * hot))
+	else:
+		Kit.padlock(b, c + Vector2(-420, 0), 12.0, Kit.GOLD_DIM)
 
 
 ## The right-hand page: his likeness in a tall arch, and what is known of him.
@@ -566,6 +670,8 @@ func _build_dossier(s: Control) -> void:
 	fight_button.pressed.connect(func():
 		if _shown_fight == SECRET_FIGHT:
 			secret_card.pressed.emit()
+		elif _shown_fight == LAST_FIGHT:
+			sun_door.pressed.emit()
 		elif not _shown_fight.is_empty():
 			_on_card_pressed(FIGHTS.find(_shown_fight)))
 	d.add_child(fight_button)
@@ -656,6 +762,8 @@ func refresh() -> void:
 		else:
 			card.set_state(BossCardScript.State.OPEN)
 	secret_card.set_state(BossCardScript.State.SLAIN if not _progress().record(SECRET_FIGHT[2], false).is_empty() else BossCardScript.State.OPEN)
+	sun_door.queue_redraw()
+	sun_door.get_node("Sun").modulate = Color.WHITE if sun_unlocked() else Color(0.4, 0.4, 0.42)
 	if rush_button != null:
 		_refresh_challenges()
 	if not _shown_fight.is_empty():
@@ -685,9 +793,10 @@ func _show_dossier(fight: Array) -> void:
 	if _shown_fight != fight or _d_portrait.key == "":
 		_d_portrait.show_boss(fight[2], self)
 	_shown_fight = fight
-	var secret: bool = fight == SECRET_FIGHT
+	var last: bool = fight == LAST_FIGHT
+	var secret: bool = fight == SECRET_FIGHT or last
 	var arena: String = fight[2]
-	var locked: bool = hard_mode and not secret and not _progress().is_defeated(arena)
+	var locked: bool = (hard_mode and not secret and not _progress().is_defeated(arena)) or (last and not sun_unlocked())
 	_d_name.text = fight[0]
 	_d_name.add_theme_color_override("font_color", Color(0.86, 0.52, 0.44) if secret else Kit.PAPER)
 	_d_place.text = ("Fought in %s" % fight[1]) + ("   ·   HARD" if hard_mode and not secret else "")
@@ -695,7 +804,9 @@ func _show_dossier(fight: Array) -> void:
 	for c in _d_info.get_children():
 		c.queue_free()
 	var potions: int = fight[3]
-	if locked:
+	if locked and last:
+		_info_line("Sealed", "Slay the Hollow Ronin on the Ashen Peak. Then it will open its eye.", Kit.BLOOD_HOT)
+	elif locked:
 		_info_line("Closed", "Beat him on normal first: then his hard version opens.", Kit.BLOOD_HOT)
 	else:
 		var best: Dictionary = _progress().record(arena, hard_mode and not secret)
@@ -717,7 +828,9 @@ func _show_dossier(fight: Array) -> void:
 		_info_line("Potions", "%d for this fight" % potions)
 		if hard_mode and not secret:
 			_info_line("Hard", "Faster attacks, a tougher foe, harder hits.", Kit.BLOOD_HOT)
-		if secret:
+		if last:
+			_info_line("The end", "Three lives. Each one darker than the last.", Color(0.86, 0.52, 0.44))
+		elif secret:
 			_info_line("Secret", "Not on the ladder. He waits all the same.", Color(0.86, 0.52, 0.44))
 	var slain: bool = (_progress().is_defeated_hard(arena) if hard_mode else _progress().is_defeated(arena)) if not secret else not _progress().record(arena, false).is_empty()
 	_d_stamp.visible = slain
@@ -744,7 +857,7 @@ func _draw_danger() -> void:
 	if _shown_fight.is_empty():
 		return
 	Gothic.text(_d_danger, Vector2(0, 29), "DANGER", 17, Kit.GOLD_DIM.lightened(0.08), 0.0, 3)
-	var d: int = _shown_fight[4] + (1 if hard_mode and _shown_fight != SECRET_FIGHT else 0)
+	var d: int = _shown_fight[4] + (1 if hard_mode and on_ladder(_shown_fight[2]) else 0)
 	for i in 6 if hard_mode else 5:
 		Kit.thorn(_d_danger, Vector2(136 + i * 42, 20), 21.0, i < d, Color(0.66, 0.24, 0.17) if i < 5 else Color(0.85, 0.5, 0.25))
 
@@ -757,8 +870,8 @@ func _build_challenges() -> void:
 	head.size = Vector2(900, 118)
 	s.add_child(head)
 	var row := HBoxContainer.new()
-	row.position = Vector2(130, 186)
-	row.add_theme_constant_override("separation", 80)
+	row.position = Vector2(92, 186)
+	row.add_theme_constant_override("separation", 32)
 	s.add_child(row)
 	hard_tile = _tile("HARD MODE", "SignHard", "Fight the bosses you have slain again: faster, tougher, crueller.", func():
 		_history.append("challenges")
@@ -773,6 +886,9 @@ func _build_challenges() -> void:
 		get_tree().change_scene_to_file(get_node("/root/Run").start_rush()))
 	rush_button.name = "RushButton"
 	row.add_child(rush_button)
+	duo_tile = _tile("TWO GRAVES", "SignDuo", "Two bosses at once. When one falls, the other stops holding back.", func(): go("pairs"))
+	duo_tile.name = "DuoTile"
+	row.add_child(duo_tile)
 	modifier_button = _tile("MODIFIERS", "SignCurse", "Curse your next fights. Each twist raises your rank.", func(): go("modifiers"))
 	modifier_button.name = "ModifierButton"
 	row.add_child(modifier_button)
@@ -785,7 +901,7 @@ func _build_challenges() -> void:
 ## A tall niche: its relic, its name, what it is, and (when closed) how to open it.
 func _tile(title: String, sign: String, text: String, action: Callable) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(500, 760)
+	b.custom_minimum_size = Vector2(410, 760)
 	b.flat = true
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for st in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
@@ -820,7 +936,7 @@ func _tile(title: String, sign: String, text: String, action: Callable) -> Butto
 	candles.draw.connect(func():
 		var open: bool = b.get_meta("lock") == ""
 		var t: float = Time.get_ticks_msec() / 1000.0
-		Kit.draw_prop(candles, "Ledge", Vector2(b.size.x * 0.5, b.size.y), 4.3)
+		Kit.draw_prop(candles, "Ledge", Vector2(b.size.x * 0.5, b.size.y), 3.55)
 		for c in [[24.0, 60.0], [52.0, 36.0], [b.size.x - 26.0, 48.0]]:
 			Kit.candle(candles, Vector2(c[0], b.size.y - 16.0), c[1], open, t, c[1] * 0.1)
 		candles.get_tree().process_frame.connect(candles.queue_redraw, CONNECT_ONE_SHOT))
@@ -851,12 +967,12 @@ func _draw_tile(b: Button) -> void:
 			Gothic.sword(b, Vector2(w * 0.5 + s * (tw * 0.5 + 14), 508), Vector2(-s, 0), 48, Color(Gothic.BONE, hot))
 	Gothic.text(b, Vector2(w * 0.5, 521), title, 40, Kit.DIM.lightened(0.15) if locked else Kit.PAPER.lerp(Color(1.0, 0.97, 0.92), hot), 0.5, 5)
 	var tf: Font = Kit.title_font()
-	b.draw_multiline_string(tf, Vector2(46, 572), b.get_meta("text"), HORIZONTAL_ALIGNMENT_CENTER, w - 92, 23, -1, Color(0.6, 0.585, 0.56) if locked else Color(0.79, 0.765, 0.72))
+	b.draw_multiline_string(tf, Vector2(40, 566), b.get_meta("text"), HORIZONTAL_ALIGNMENT_CENTER, w - 80, 22, -1, Color(0.6, 0.585, 0.56) if locked else Color(0.79, 0.765, 0.72))
 	var extra: String = b.get_meta("lock") if locked else b.get_meta("extra")
 	if locked:
-		Kit.padlock(b, Vector2(w * 0.5, 648), 13.0, Kit.GOLD_DIM)
+		Kit.padlock(b, Vector2(w * 0.5, 662), 12.0, Kit.GOLD_DIM)
 	if extra != "":
-		b.draw_multiline_string(tf, Vector2(70, 692 if locked else 670), extra, HORIZONTAL_ALIGNMENT_CENTER, w - 140, 21, -1, Color(0.82, 0.45, 0.35) if locked else Kit.GOLD)
+		b.draw_multiline_string(tf, Vector2(44, 698 if locked else 676), extra, HORIZONTAL_ALIGNMENT_CENTER, w - 88, 20, -1, Color(0.82, 0.45, 0.35) if locked else Kit.GOLD)
 
 
 func _refresh_challenges() -> void:
@@ -872,13 +988,127 @@ func _refresh_challenges() -> void:
 	rush_button.set_meta("lock", "" if not rush_button.disabled else "Slay all eleven to open it.  (%d / %d)" % [slain, boss_count()])
 	var best: Dictionary = _progress().record("rush")
 	rush_button.set_meta("extra", "" if best.is_empty() else "Best: %d / %d bosses, %s" % [int(best.bosses), boss_count(), _progress().format_time(float(best.time))])
+	var pairs_open: int = DUOS.filter(duo_open).size()
+	var pairs_won: int = DUOS.filter(func(d): return _progress().is_defeated(d[2])).size()
+	duo_tile.disabled = pairs_open == 0
+	duo_tile.set_meta("lock", "" if pairs_open > 0 else "Slay both of a pair alone, and you may face them together.")
+	duo_tile.set_meta("extra", "%d / %d pairs slain" % [pairs_won, DUOS.size()])
 	modifier_button.disabled = slain == 0
 	modifier_button.set_meta("lock", "" if slain > 0 else "Slay any boss to open them.")
 	var n: int = run.modifiers.size()
 	modifier_button.set_meta("extra", "" if n == 0 else ("%s  ·  +%d rank" % [run.ULTIMATE_NAME, run.mod_bonus()] if run.is_ultimate() else "%d active  ·  +%d rank" % [n, run.mod_bonus()]))
-	for b in [hard_tile, rush_button, modifier_button]:
+	for b in [hard_tile, rush_button, duo_tile, modifier_button]:
 		b.queue_redraw()
 	_challenge_text.text = "" if slain > 0 else "Win one fight on the Journey, and these doors begin to open."
+
+
+# ============================ TWO AT ONCE ============================
+func _build_pairs() -> void:
+	var s: Control = _new_screen("pairs")
+	var head: Control = Kit.header("TWO GRAVES", "双", "Two at once.  They take turns, until one of them is dead.")
+	head.position = Vector2(110, 34)
+	head.size = Vector2(1400, 118)
+	s.add_child(head)
+	s.add_child(Gothic.soot(Rect2(60, 180, 860, 700), 0.55, Vector2(110, 70)))
+	var col := VBoxContainer.new()
+	col.position = Vector2(110, 206)
+	col.add_theme_constant_override("separation", 14)
+	s.add_child(col)
+	for duo in DUOS:
+		var item = MenuItem.new()
+		item.name = duo[2].get_file().get_basename().to_pascal_case()
+		item.title = duo[0]
+		item.font_size = 38
+		item.custom_minimum_size = Vector2(760, 98)
+		item.focus_entered.connect(func(): _show_duo(duo))
+		item.pressed.connect(func(): _start_duo(duo))
+		col.add_child(item)
+		duo_items.append(item)
+	var back_b = MenuItem.new()
+	back_b.title = "Back"
+	back_b.quiet = true
+	back_b.font_size = 30
+	back_b.custom_minimum_size = Vector2(240, 54)
+	back_b.pressed.connect(back)
+	col.add_child(back_b)
+	# Both of them, in one wide arch.
+	_duo_page = Control.new()
+	_duo_page.position = Vector2(1010, 130)
+	_duo_page.size = Vector2(800, 830)
+	_duo_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s.add_child(_duo_page)
+	Kit.frame_hot(Kit.frame(_duo_page, {"shape": 1, "wall": 26.0, "sharp": 0.8, "seed": 0.61, "fill": Color(0.045, 0.045, 0.05, 0.96)}), 0.3)
+	for i in 2:
+		var hold := Control.new()
+		hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hold.clip_contents = true
+		hold.position = Vector2(30 + i * 370, 30)
+		hold.size = Vector2(370, 560)
+		_duo_page.add_child(hold)
+		var p = Portrait.new()
+		p.position = Vector2(-30, 10)
+		p.size = Vector2(430, 560)
+		p.flip_h = i == 1      # they face each other, and you
+		hold.add_child(p)
+		if i == 0:
+			_duo_a = p
+		else:
+			_duo_b = p
+	_duo_page.add_child(Gothic.soot(Rect2(352, 230, 96, 370), 0.96, Vector2(42, 90), Color(0.035, 0.032, 0.036)))   # (a dark between them: their weapons end in it)
+	var words := Control.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	words.draw.connect(func(): _draw_duo(words))
+	_duo_page.add_child(words)
+	_duo_page.set_meta("words", words)
+	_show_duo(DUOS[0])
+
+
+func _start_duo(duo: Array) -> void:
+	if not duo_open(duo):
+		get_node("/root/Sfx").play("chain", -8.0, 0.05, 0.7)
+		return
+	get_node("/root/Run").pick_fight(false)
+	start(duo[2])
+
+
+func _show_duo(duo: Array) -> void:
+	_shown_duo = duo
+	_duo_a.show_boss(duo[5], self)
+	_duo_b.show_boss(duo[6], self)
+	for p in [_duo_a, _duo_b]:
+		p.look("darken", 1.05 if duo_open(duo) else 0.0)
+		p.look("mute", 0.95 if _progress().is_defeated(duo[2]) else 0.3)
+	_duo_page.get_meta("words").queue_redraw()
+
+
+func _draw_duo(ci: Control) -> void:
+	if _shown_duo.is_empty():
+		return
+	var mid: float = ci.size.x * 0.5
+	var open: bool = duo_open(_shown_duo)
+	Kit.draw_prop(ci, "Ledge", Vector2(mid, 606), 6.6)
+	Gothic.text(ci, Vector2(mid, 662), _shown_duo[0], 34, Kit.PAPER if open else Kit.DIM.lightened(0.15), 0.5, 4)
+	var f: Font = Kit.title_font()
+	ci.draw_multiline_string(f, Vector2(90, 696), "\u201C%s\u201D" % LORE[_shown_duo[2]][1], HORIZONTAL_ALIGNMENT_CENTER, ci.size.x - 180, 23, -1, Color(0.76, 0.735, 0.695))
+	var best: Dictionary = _progress().record(_shown_duo[2], false)
+	var line: String = "Never beaten   ·   fought in %s" % _shown_duo[1] if best.is_empty() else "Your best:  %s   ·   rank %s" % [_progress().format_time(float(best.time)), best.rank]
+	if not open:
+		line = "Slay both of them alone first."
+	ci.draw_string(f, Vector2(90, 772), line, HORIZONTAL_ALIGNMENT_CENTER, ci.size.x - 180, 22, Kit.GOLD if open else Color(0.82, 0.45, 0.35))
+
+
+func _refresh_pairs() -> void:
+	for i in DUOS.size():
+		var duo: Array = DUOS[i]
+		var item = duo_items[i]
+		item.locked = not duo_open(duo)
+		var names: Array = [duo[5], duo[6]].map(func(a): return FIGHTS.filter(func(f): return f[2] == a)[0][0].capitalize())
+		item.subtitle = "%s  and  %s" % names if not item.locked else "Slay them both alone first."
+		var best: Dictionary = _progress().record(duo[2], false)
+		item.badge = "" if best.is_empty() else str(best.rank)
+		item.queue_redraw()
+	_show_duo(_shown_duo)
 
 
 # ============================ MODIFIERS ============================

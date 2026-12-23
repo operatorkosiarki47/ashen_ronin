@@ -42,8 +42,10 @@ var rise_side := PackedFloat32Array()
 ## WIDE it sounds (a pad, a choir: spread across the whole hall).
 const PAN := {"harp": -0.45, "koto": -0.4, "harpsi": 0.35, "shamisen": 0.4, "celesta": 0.45, "bell": -0.2,
 	"brass": -0.25, "horn": 0.3, "solo": 0.15, "flute": 0.3, "shaku": -0.15, "spic": 0.25, "tremolo": -0.3,
-	"hat": 0.4, "shaker": -0.4, "tom": -0.25, "frame": 0.3, "anvil": 0.2, "chain": -0.3}
-const WIDE := {"strings": 0.55, "choir": 0.6, "ooh": 0.55, "organ": 0.45, "drone": 0.5, "tremolo": 0.4, "thunder": 0.5, "riser": 0.4, "roll": 0.3}
+	"hat": 0.4, "shaker": -0.4, "tom": -0.25, "frame": 0.3, "anvil": 0.2, "chain": -0.3,
+	"cello": -0.12, "low": 0.15, "tuba": 0.2, "knell": 0.35, "scrape": -0.4}
+const WIDE := {"strings": 0.55, "choir": 0.6, "ooh": 0.55, "organ": 0.45, "drone": 0.5, "tremolo": 0.4, "thunder": 0.5, "riser": 0.4, "roll": 0.3,
+	"monks": 0.6, "requiem": 0.65, "cello": 0.35, "toll": 0.35, "scrape": 0.5}
 const HAAS: int = 300   # samples (12 ms): the delayed copy that makes a sound wide
 var rng := RandomNumberGenerator.new()
 ## Shared with Music: set stop["now"] = true to abandon a recording (game closing).
@@ -60,16 +62,17 @@ const THEMES: Dictionary = {
 	"menu": ["Ash on the Wind", "_menu"],
 	"warden": ["Forge of the Iron Warden", "_warden"],
 	"jailer": ["Chains of the Oubliette", "_jailer"],
-	"rhino": ["Stampede in the Quarry", "_rhino"],
+	"rhino": ["The Quarry of the Dead", "_rhino"],
 	"archer": ["Wind over the Ruins", "_archer"],
-	"duelist": ["Toccata for a Mirror", "_duelist"],
-	"monk": ["Rain of Fists", "_monk"],
+	"duelist": ["Requiem for a Mirror", "_duelist"],
+	"monk": ["Vespers of Blood", "_monk"],
 	"widow": ["Waltz on Black Ice", "_widow"],
 	"shaman": ["The Storm Gathers", "_shaman"],
 	"reaper": ["Every Swing Echoes", "_reaper"],
 	"fox": ["Behind You", "_fox"],
 	"toller": ["The Last Toll", "_toller"],
 	"ronin": ["Duel with a Shadow", "_ronin"],   # the secret fight
+	"black_sun": ["The Sun Went Out", "_black_sun"],   # the end
 }
 
 
@@ -227,7 +230,7 @@ func play(layer: String, instr: String, m: int, bar: float, step: float, steps: 
 		return
 	var note := _note(instr, m, steps)
 	var start := _at(bar, step)
-	if not instr in ["taiko", "boom", "tom", "snare", "roll", "hat", "shaker", "frame", "anvil", "chain", "thunder", "riser"]:
+	if not instr in ["taiko", "boom", "tom", "snare", "roll", "hat", "shaker", "frame", "anvil", "chain", "thunder", "riser", "gran", "toll", "knell"]:
 		start += rng.randi_range(-40, 60)
 	vol *= rng.randf_range(0.92, 1.05)
 	var mid: PackedFloat32Array = main if layer == "main" else rise
@@ -297,11 +300,15 @@ func _note(instr: String, m: int, steps: float) -> PackedFloat32Array:
 		"shaker":  out = _hiss(0.09, 35.0, 0.3)
 		"thunder": out = _thunder()
 		"riser":   out = _riser(dur)
+		"gran":    out = _drum(f, 1.7, 2.7, 0.7, 0.5, 0.05)     # the great drum: soft, deep, slow to die
 		# --- METAL: inharmonic partials = clangs and bells.
 		"anvil":   out = _partials(f, 1.1, [1.0, 2.76, 5.4, 8.93], [1.0, 0.55, 0.35, 0.2], [4.0, 6.0, 9.0, 13.0], 0.5)
 		"chain":   out = _chain(f)
 		"bell":    out = _partials(f, 4.5, [0.5, 1.0, 1.183, 1.506, 2.0, 2.514, 2.662, 3.011, 4.166],
 				[0.7, 1.0, 0.55, 0.45, 0.45, 0.28, 0.22, 0.18, 0.1], [0.45, 0.8, 1.0, 1.2, 1.5, 2.0, 2.2, 2.6, 3.4], 0.3)
+		"toll":    out = _partials(f, 9.0, [0.5, 1.0, 1.19, 1.5, 2.0, 2.51, 2.66, 3.01, 4.1, 5.4],
+				[0.8, 1.0, 0.6, 0.4, 0.55, 0.3, 0.26, 0.2, 0.14, 0.1], [0.28, 0.4, 0.5, 0.62, 0.8, 1.1, 1.3, 1.6, 2.3, 3.2], 0.35)
+		"knell":   out = _partials(f, 5.0, [0.5, 1.0, 1.2, 1.51, 2.0, 2.74], [0.5, 1.0, 0.5, 0.35, 0.3, 0.15], [0.6, 0.7, 0.9, 1.2, 1.7, 2.6], 0.12)
 		"celesta": out = _partials(f, 2.2, [1.0, 2.0, 4.0, 6.27], [1.0, 0.25, 0.22, 0.06], [2.2, 3.5, 6.0, 9.0], 0.05)
 		# --- PLUCKED STRINGS: a burst of noise ringing in a tiny delay line.
 		"harp":    out = _pluck(f, maxf(dur, 1.4) + 0.4, 0.55, 0.996)
@@ -312,6 +319,14 @@ func _note(instr: String, m: int, steps: float) -> PackedFloat32Array:
 		"spic":    out = _spiccato(f)
 		# --- SUSTAINED: a long tone shaped by an envelope (fade in, hold, fade out).
 		"bass":    out = _sustain(instr, f, m, dur, 0.008, 0.15, 0.7)
+		# (low strings, and voices)
+		"cello":   out = _sustain(instr, f, m, dur, 0.16, 0.5, 0.95)
+		"contra":  out = _sustain(instr, f, m, dur, 0.09, 0.4, 0.85)
+		"low":     out = _low_bow(f)
+		"tuba":    out = _sustain(instr, f, m, dur, 0.09, 0.35, 0.85)
+		"monks":   out = _sustain(instr, f, m, dur, 0.5, 0.9, 1.0)
+		"requiem": out = _sustain(instr, f, m, dur, 0.45, 1.1, 1.0)
+		"scrape":  out = _scrape(f, dur)
 		"strings": out = _sustain(instr, f, m, dur, 0.3, 0.45, 1.0)
 		"tremolo": out = _sustain(instr, f, m, dur, 0.15, 0.35, 1.0)
 		"solo":    out = _sustain(instr, f, m, dur, 0.07, 0.3, 1.0)
@@ -521,6 +536,48 @@ func _spiccato(f: float) -> PackedFloat32Array:
 	return out
 
 
+## Low strings, short and rough: the march under a second phase.
+func _low_bow(f: float) -> PackedFloat32Array:
+	var n := int(0.34 * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var table := _saw_table(f, 1.25)
+	var lp := 0.0
+	for v in 3:
+		var inc := f * (1.0 + (v - 1) * 0.005) / RATE
+		var phase := rng.randf()
+		for i in n:
+			var t := float(i) / RATE
+			out[i] += table[int(phase * TABLE)] * minf(t / 0.009, 1.0) * exp(-t * 9.0) * 0.5
+			phase += inc
+			if phase >= 1.0:
+				phase -= 1.0
+	for i in n:   # rosin
+		lp += 0.3 * (_noise[(i * 3) % NOISE] - lp)
+		out[i] += lp * 0.16 * exp(-float(i) / RATE * 30.0)
+	return out
+
+
+## A bow drawn over the edge of a dead bell: tones that do not belong together.
+func _scrape(f: float, dur: float) -> PackedFloat32Array:
+	var n := int((dur + 1.0) * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for r in [[1.0, 1.0], [1.007, 0.8], [1.47, 0.55], [2.09, 0.4], [2.105, 0.35], [2.76, 0.2]]:
+		var phase := rng.randf()
+		var beat_at := rng.randf()
+		var inc: float = f * r[0] / RATE
+		var slow: float = rng.randf_range(0.11, 0.3) / RATE
+		for i in n:
+			var p := float(i) / n
+			out[i] += _sine[int(phase * TABLE)] * r[1] * sin(p * PI) * (0.6 + 0.4 * _sine[int(beat_at * TABLE)]) * 0.5
+			phase += inc
+			if phase >= 1.0: phase -= 1.0
+			beat_at += slow
+			if beat_at >= 1.0: beat_at -= 1.0
+	return out
+
+
 # ---------------- sustained instruments ----------------
 ## A note = a long raw tone (cached per pitch) shaped by an envelope:
 ## fade in over `attack`, hold at `level`, fade out over `release`.
@@ -586,6 +643,22 @@ func _raw_tone(instr: String, f: float, m: int, n: int) -> PackedFloat32Array:
 			_voices(out, _vowel_table(f, m, [700.0, 1150.0, 2700.0]), f, [-11.0, -3.0, 4.0, 12.0], 4.8, 0.005)
 		"ooh":
 			_voices(out, _vowel_table(f, m, [330.0, 800.0, 2400.0]), f, [-9.0, 0.0, 9.0], 4.5, 0.004)
+		"cello":
+			_voices(out, _saw_table(f, 1.4), f, [-8.0, -2.0, 5.0], 4.6, 0.0045)
+			_lowpass(out, 0.24)
+		"contra":
+			_voices(out, _saw_table(f, 1.3), f, [-4.0, 4.0], 3.5, 0.002)
+			_lowpass(out, clampf(f * 11.0 / RATE, 0.05, 0.3))
+		"tuba":
+			_voices(out, _saw_table(f, 1.75), f, [-6.0, 0.0, 6.0], 3.6, 0.0015)
+			_lowpass(out, 0.3)
+		"monks":   # old men, low in the chest
+			_voices(out, _vowel_table(f, m, [410.0, 760.0, 2300.0]), f, [-14.0, -5.0, 3.0, 11.0], 3.6, 0.004)
+			_voices(out, _vowel_table(f, m, [300.0, 640.0, 2100.0]), f * 0.5, [4.0], 3.0, 0.003)
+			_lowpass(out, 0.3)
+		"requiem":
+			_voices(out, _vowel_table(f, m, [620.0, 1020.0, 2600.0]), f, [-15.0, -7.0, 0.0, 6.0, 14.0], 4.4, 0.006)
+			_lowpass(out, 0.42)
 		"organ":
 			_voices(out, _organ_table(f), f * 0.5, [-2.0, 2.0], 0.0, 0.0)
 		"flute", "shaku":
@@ -727,398 +800,411 @@ func _build_table(amps: Array) -> PackedFloat32Array:
 # =====================================================================
 #                              THE THEMES
 # =====================================================================
+# Music for a dead world: low strings, slow choirs, great bells, and a drum
+# far down like a heart that won't stop. The first layer mourns; the second
+# (he rose again) marches. Hardly anything is bright, nothing is happy.
+
+## The slow drum under most themes: thud-thud ... thud-thud ...
+func _heart(layer: String, from: int, to: int, note: String, vol: float = 0.8) -> void:
+	beat(layer, "gran", from, to, "X.o.....x.......", note, vol)
+
 
 ## I. THE IRON WARDEN - "Forge of the Iron Warden"
-## Slow, heavy, relentless: D minor at a marching 84 bpm. Taiko drums and
-## ANVIL strikes on the off-beats (his forge), a low brass theme that
-## plods like his steps, a dark choir. Phase 2: snares, racing strings,
-## the choir sings his theme an octave higher.
+## D minor, 66 bpm. The forge is cold: one anvil still rings, far away. Low
+## strings drag his theme like a sword over stone, monks hold the chord.
+## Risen: the hammers start again.
 func _warden() -> void:
-	setup(84, 16, 16, 1)
-	var roots := ["d2", "d2", "bb1", "a1", "d2", "d2", "g1", "a1", "bb1", "g1", "d2", "a1", "bb1", "c2", "a1", "a1"]
-	var harmony := ["d3+f3+a3", "d3+f3+a3", "bb2+d3+f3", "a2+c#3+e3", "d3+f3+a3", "d3+f3+a3", "g2+bb2+d3", "a2+c#3+e3",
-		"bb2+d3+f3", "g2+bb2+d3", "d3+f3+a3", "a2+c#3+e3", "bb2+d3+f3", "c3+e3+g3", "a2+c#3+e3", "a2+c#3+e3"]
-	beat("main", "taiko", 0, 16, "X.......x.x.....", "d2", 1.0)
-	beat("main", "anvil", 0, 16, "....X.......X...", "a5", 0.22)
-	beat("main", "boom", 0, 1, "X", "d1", 0.9)
-	beat("main", "boom", 8, 9, "X", "d1", 0.9)
-	ostinato("main", "bass", 0, roots, "x-x-x-x-x-x-xxxx", 0.55)
-	chords("main", "choir", 0, harmony, 0.16)
-	line("main", "horn", 0, "d3:6 f3:2 e3:4 d3:4 | a3:12 -:4 | bb3:6 a3:2 g3:4 f3:4 | e3:12 -:4 | d3:6 f3:2 a3:4 d4:4 | c4:6 bb3:2 a3:8 | g3:6 bb3:2 d4:4 c#4:4 | a3:16", 0.5)
-	line("main", "brass", 8, "f4:8 d4:4 bb3:4 | g4:8 d4:4 bb3:4 | a4:8 f4:4 d4:4 | e4:12 c#4:4 | f4:6 g4:2 a4:4 bb4:4 | c5:6 bb4:2 a4:4 g4:4 | a4:16 | a4:8 -:8", 0.42)
-	ostinato("main", "spic", 8, roots.slice(8), "xxoxxfxxoxxfxxox", 0.3)
-	roll("main", 7, 8, 0.5)
-	# --- the second phase
-	beat("rise", "snare", 0, 16, "....X.......X.xx", "c3", 0.55)
-	beat("rise", "tom", 0, 16, "..x...x...x.x.x.", "a2", 0.6)
-	roll("rise", 15, 8, 0.6)
-	ostinato("rise", "spic", 0, roots.slice(0, 8), "xxoxxfxxoxxfxxox", 0.3)
-	line("rise", "choir", 0, "d3:6 f3:2 e3:4 d3:4 | a3:12 -:4 | bb3:6 a3:2 g3:4 f3:4 | e3:12 -:4 | d3:6 f3:2 a3:4 d4:4 | c4:6 bb3:2 a3:8 | g3:6 bb3:2 d4:4 c#4:4 | a3:16", 0.28, 12)
-	line("rise", "choir", 8, "f4:8 d4:4 bb3:4 | g4:8 d4:4 bb3:4 | a4:8 f4:4 d4:4 | e4:12 c#4:4 | f4:6 g4:2 a4:4 bb4:4 | c5:6 bb4:2 a4:4 g4:4 | a4:16 | a4:8 -:8", 0.25, 12)
+	setup(66, 16, 16, 1)
+	var harmony := ["d2+a2+f3", "d2+a2+f3", "bb1+f2+d3", "a1+e2+c#3", "d2+a2+f3", "g1+d2+bb2", "eb2+bb2+g3", "a1+e2+c#3",
+		"bb1+f2+d3", "g1+d2+bb2", "d2+a2+f3", "a1+e2+c#3", "bb1+f2+d3", "eb2+bb2+g3", "a1+e2+c#3", "a1+e2+c#3"]
+	var roots := roots_of(harmony)
+	chords("main", "monks", 0, harmony, 0.2)
+	ostinato("main", "contra", 0, roots, "x-------x---x---", 0.42)
+	_heart("main", 0, 16, "d1")
+	beat("main", "anvil", 0, 16, "............X...", "d4", 0.16)
+	beat("main", "toll", 0, 1, "X", "d2", 0.42)
+	beat("main", "toll", 8, 9, "X", "d2", 0.42)
+	var theme := "d3:6 f3:2 e3:4 d3:4 | a3:12 g3:4 | bb3:6 a3:2 g3:4 f3:4 | e3:16 | d3:6 f3:2 a3:4 d4:4 | bb3:12 a3:4 | g3:8 eb3:8 | c#3:16"
+	line("main", "cello", 0, theme, 0.42)
+	line("main", "requiem", 8, "f4:12 d4:4 | g4:12 d4:4 | a4:8 f4:8 | e4:16 | f4:8 bb4:8 | g4:12 bb4:4 | a4:16 | a4:8 c#4:8", 0.26)
+	line("main", "cello", 8, "bb2:8 d3:8 | g2:8 bb2:8 | d3:12 f3:4 | c#3:16 | d3:8 f3:8 | eb3:8 g3:8 | e3:16 | c#3:16", 0.36)
+	# --- he rose: the hammers
+	beat("rise", "taiko", 0, 16, "X.....x.X...x.x.", "d2", 0.8)
+	beat("rise", "anvil", 0, 16, "....X.......X...", "a4", 0.18)
+	ostinato("rise", "low", 0, roots, "x.xxx.xxx.xxx.fx", 0.4)
+	line("rise", "requiem", 0, theme, 0.24, 12)
+	line("rise", "tuba", 0, theme, 0.32, -12)
+	line("rise", "tuba", 8, "f3:12 d3:4 | g3:12 d3:4 | a3:8 f3:8 | e3:16 | f3:8 bb3:8 | g3:12 bb3:4 | a3:16 | a3:8 c#3:8", 0.32)
+	chords("rise", "requiem", 8, ["d4+f4", "d4+g4", "f4+a4", "c#4+e4", "d4+f4", "eb4+g4", "e4+a4", "c#4+e4"], 0.12)
+	roll("rise", 15, 8, 0.25)
 
 
 ## II. THE HOOK JAILER - "Chains of the Oubliette"
-## Dragging and mechanical: E minor at 100 bpm with a lurching 3+3+2
-## rhythm, clinking chains, a creeping chromatic cello line (the hook being
-## reeled in) and a dark brass theme. Phase 2: snares, choir, racing strings.
+## E phrygian, 58 bpm. Water, chains, and a half-step that never lets go.
+## Risen: the chains keep time.
 func _jailer() -> void:
-	setup(100, 16, 16, 2)
-	var roots := ["e2", "e2", "f2", "e2", "e2", "e2", "c2", "b1", "a1", "a1", "e2", "e2", "f2", "f2", "b1", "b1"]
-	var harmony := ["e3+g3+b3", "e3+g3+b3", "f3+a3+c4", "e3+g3+b3", "e3+g3+b3", "e3+g3+b3", "c3+e3+g3", "b2+d#3+f#3",
-		"a2+c3+e3", "a2+c3+e3", "e3+g3+b3", "e3+g3+b3", "f3+a3+c4", "f3+a3+c4", "b2+d#3+f#3", "b2+d#3+f#3"]
-	beat("main", "taiko", 0, 16, "X..x..x.X..x..x.", "e2", 0.9)
-	beat("main", "chain", 0, 16, "..x...x...x...xx", "c6", 0.45)
-	beat("main", "anvil", 0, 16, "X...............", "e4", 0.18)
-	beat("main", "boom", 0, 1, "X", "e1", 0.8)
-	beat("main", "boom", 8, 9, "X", "e1", 0.8)
-	ostinato("main", "bass", 0, roots, "x..x..x.x..x..x.", 0.6)
-	chords("main", "tremolo", 0, harmony, 0.12)
-	line("main", "solo", 0, "e3:4 f3:4 e3:4 d#3:4 | e3:16 | f3:4 g3:4 f3:4 e3:4 | b2:16 | e3:4 f3:4 g3:4 a3:4 | b3:8 a3:4 g3:4 | c4:4 b3:4 a3:4 g3:4 | f#3:16", 0.38)
-	line("main", "brass", 8, "a3:6 c4:2 b3:4 a3:4 | e4:12 -:4 | g4:6 f#4:2 e4:4 b3:4 | e4:16 | f4:6 e4:2 d4:4 c4:4 | a3:16 | b3:6 c4:2 d#4:4 f#4:4 | b4:16", 0.42)
-	roll("main", 15, 8, 0.45)
-	# --- the second phase
-	beat("rise", "snare", 0, 16, "...X..X....X..XX", "c3", 0.5)
-	beat("rise", "boom", 4, 5, "X", "e1", 0.7)
-	beat("rise", "boom", 12, 13, "X", "e1", 0.7)
-	ostinato("rise", "spic", 0, roots, "xxxoxxfxxxoxxfxo", 0.28)
-	chords("rise", "choir", 0, harmony, 0.18)
-	line("rise", "horn", 0, "e3:4 f3:4 e3:4 d#3:4 | e3:16 | f3:4 g3:4 f3:4 e3:4 | b2:16 | e3:4 f3:4 g3:4 a3:4 | b3:8 a3:4 g3:4 | c4:4 b3:4 a3:4 g3:4 | f#3:16", 0.35)
+	setup(58, 16, 14, 2)
+	var harmony := ["e2+b2+g3", "e2+b2+g3", "f2+c3+a3", "e2+b2+g3", "c2+g2+e3", "f2+c3+a3", "b1+f2+d#3",
+		"e2+b2+g3", "a1+e2+c3", "f2+c3+a3", "e2+b2+g3", "c2+g2+e3", "f2+c3+a3", "b1+f#2+d#3"]
+	var roots := roots_of(harmony)
+	line("main", "drone", 0, "e1:112 e1:112", 0.22)
+	chords("main", "monks", 0, harmony, 0.19)
+	ostinato("main", "contra", 0, roots, "x-----------x-t-", 0.4)
+	beat("main", "chain", 0, 14, "......x.......xo", "e5", 0.28)
+	beat("main", "gran", 0, 14, "X.........x.....", "e1", 0.85)
+	line("main", "cello", 0, "e3:8 f3:4 e3:4 | d#3:16 | f3:8 a3:4 f3:4 | e3:16 | g3:8 e3:8 | f3:8 c3:8 | d#3:12 f3:4", 0.44)
+	line("main", "scrape", 3, "e4:16 | -:32 | b4:16", 0.1)
+	line("main", "requiem", 7, "b4:12 c5:4 | a4:16 | c5:8 a4:8 | b4:12 g4:4 | g4:8 e4:8 | a4:8 f4:8 | f#4:16", 0.24)
+	line("main", "cello", 7, "e3:16 | c3:8 e3:8 | f3:16 | e3:12 d#3:4 | e3:16 | c3:8 f3:8 | d#3:16", 0.34)
+	beat("main", "knell", 0, 14, "X...............", "b3", 0.14)
+	# --- he rose
+	beat("rise", "taiko", 0, 14, "X..x..x.X..x..xx", "e2", 0.75)
+	beat("rise", "chain", 0, 14, "x..x..x.x..x..x.", "c5", 0.3)
+	ostinato("rise", "low", 0, roots, "xxx.xxt.xxx.xxf.", 0.4)
+	line("rise", "tuba", 0, "e2:8 f2:4 e2:4 | d#2:16 | f2:8 a2:4 f2:4 | e2:16 | g2:8 e2:8 | f2:8 c2:8 | d#2:12 f2:4", 0.4)
+	line("rise", "requiem", 0, "e4+g4:16 | e4+b4:16 | f4+a4:16 | e4+g4:16 | e4+c5:16 | f4+a4:16 | d#4+b4:16", 0.17)
+	line("rise", "tuba", 7, "b2:12 c3:4 | a2:16 | c3:8 a2:8 | b2:12 g2:4 | g2:8 e2:8 | a2:8 f2:8 | f#2:16", 0.36)
 
 
-## III. THE STONE RHINO - "Stampede in the Quarry"
-## A galloping charge: G minor in 6/8 at full speed. Taiko gallops, war
-## horns call across the quarry, then the brass takes a heroic theme.
-## Phase 2: snares and choir, the horns double.
+## III. THE STONE RHINO - "The Quarry of the Dead"
+## G minor in a slow, limping 6/8, 88 bpm (it feels like half). Something
+## enormous walks between the graves. Risen: it runs.
 func _rhino() -> void:
-	setup(138, 12, 32, 3)
-	var roots := ["g1", "g1", "eb2", "eb2", "f1", "f1", "d2", "d2", "g1", "g1", "eb2", "eb2", "c2", "c2", "d2", "d2",
-		"eb2", "eb2", "f1", "f1", "g1", "g1", "d2", "d2", "eb2", "eb2", "f1", "f1", "d2", "d2", "d2", "d2"]
-	var harmony := []
-	var chord_of := {"g1": "g3+bb3+d4", "eb2": "eb3+g3+bb3", "f1": "f3+a3+c4", "d2": "d3+f#3+a3", "c2": "c3+eb3+g3"}
-	for r in roots:
-		harmony.append(chord_of[r])
-	beat("main", "taiko", 0, 32, "X.x.x.X.x.x.", "g2", 0.9)
-	beat("main", "tom", 0, 32, "...x.x...x.x", "d3", 0.45)
-	for b in [0, 8, 16, 24]:
-		beat("main", "boom", b, b + 1, "X", "g1", 0.85)
-	ostinato("main", "bass", 0, roots, "x.x.o.x.x.o.", 0.55)
-	ostinato("main", "spic", 0, roots, "xx.xx.xx.oo.", 0.25)
-	line("main", "horn", 0, "g3:6 d4:6 | bb3:4 g3:2 d3:6 | eb4:6 d4:6 | c4:4 bb3:2 g3:6 | f3:6 c4:6 | a3:4 f3:2 c4:6 | d4:12 | f#3:6 a3:6", 0.5)
-	line("main", "horn", 8, "g3:6 d4:6 | bb3:4 g3:2 d3:6 | eb4:6 d4:6 | c4:4 bb3:2 g3:6 | c4:6 eb4:6 | g4:12 | f#4:6 d4:6 | a3:12", 0.5)
-	line("main", "brass", 16, "bb4:6 g4:6 | eb5:12 | c5:6 a4:6 | f4:12 | d5:6 bb4:6 | g4:6 bb4:6 | a4:12 | f#4:12 | g4:6 bb4:6 | eb5:6 d5:6 | c5:6 f5:6 | a4:12 | f#4:6 a4:6 | d5:12 | c5:6 a4:6 | f#4:12", 0.42)
-	chords("main", "strings", 16, harmony.slice(16), 0.16)
-	roll("main", 15, 6, 0.5)
-	roll("main", 31, 6, 0.5)
-	# --- the second phase
-	beat("rise", "snare", 0, 32, "...x.....x.X", "c3", 0.5)
-	chords("rise", "choir", 0, harmony, 0.17)
-	line("rise", "brass", 0, "g3:6 d4:6 | bb3:4 g3:2 d3:6 | eb4:6 d4:6 | c4:4 bb3:2 g3:6 | f3:6 c4:6 | a3:4 f3:2 c4:6 | d4:12 | f#3:6 a3:6", 0.32, 12)
-	line("rise", "brass", 8, "g3:6 d4:6 | bb3:4 g3:2 d3:6 | eb4:6 d4:6 | c4:4 bb3:2 g3:6 | c4:6 eb4:6 | g4:12 | f#4:6 d4:6 | a3:12", 0.32, 12)
-	beat("rise", "taiko", 0, 32, "......X.x.x.", "d2", 0.5)
+	setup(88, 12, 24, 3)
+	var harmony := ["g1+d2+bb2", "g1+d2+bb2", "eb2+bb2+g3", "d2+a2+f#3", "g1+d2+bb2", "c2+g2+eb3", "ab1+eb2+c3", "d2+a2+f#3"]
+	harmony = harmony + harmony + ["eb2+bb2+g3", "bb1+f2+d3", "c2+g2+eb3", "g1+d2+bb2", "ab1+eb2+c3", "c2+g2+eb3", "d2+a2+f#3", "d2+a2+f#3"]
+	var roots := roots_of(harmony)
+	beat("main", "gran", 0, 24, "X.....x..o..", "g1", 1.0)
+	beat("main", "boom", 0, 24, "X...........", "g0", 0.28)
+	ostinato("main", "contra", 0, roots, "x-----f--x--", 0.44)
+	chords("main", "monks", 0, harmony, 0.17)
+	line("main", "tuba", 0, "g2:6 d3:6 | bb2:12 | eb3:6 d3:6 | a2:12 | bb2:6 g2:6 | c3:8 eb3:4 | c3:6 ab2:6 | f#2:12", 0.42)
+	line("main", "cello", 8, "d3:6 g3:6 | bb3:8 a3:4 | g3:6 eb3:6 | f#3:12 | g3:6 bb3:6 | c4:8 g3:4 | ab3:6 eb3:6 | d3:12", 0.44)
+	line("main", "requiem", 16, "g4:12 | f4:12 | eb4:6 g4:6 | d4:12 | eb4:6 ab4:6 | g4:12 | f#4:12 | a4:12", 0.26)
+	line("main", "cello", 16, "bb2:12 | d3:12 | c3:12 | bb2:12 | c3:12 | eb3:12 | d3:12 | f#3:12", 0.34)
+	for b in [0, 8, 16]:
+		beat("main", "toll", b, b + 1, "X", "g2", 0.34)
+	# --- it runs
+	beat("rise", "taiko", 0, 24, "X.xx.xX.xx.x", "g1", 0.8)
+	ostinato("rise", "low", 0, roots, "x.xx.xf.xx.x", 0.42)
+	line("rise", "tuba", 8, "d3:6 g3:6 | bb3:8 a3:4 | g3:6 eb3:6 | f#3:12 | g3:6 bb3:6 | c4:8 g3:4 | ab3:6 eb3:6 | d3:12", 0.34)
+	chords("rise", "requiem", 0, ["g4+bb4", "g4+d5", "g4+bb4", "f#4+a4", "g4+bb4", "g4+c5", "ab4+c5", "f#4+a4"], 0.14)
+	line("rise", "tuba", 16, "g3:12 | f3:12 | eb3:6 g3:6 | d3:12 | eb3:6 ab3:6 | g3:12 | f#3:12 | a3:12", 0.34)
+	roll("rise", 23, 6, 0.25)
 
 
 ## IV. THE WIND ARCHER - "Wind over the Ruins"
-## Light, fast and airy: A dorian at 152 bpm. Running harp arpeggios, a
-## soaring flute, frame drum and shaker, gusts of wind between sections.
-## Phase 2: taiko, strings and brass join: the wind becomes a storm.
+## A minor, 72 bpm. A cracked flute, wind, and a harp with half its strings.
+## Risen: the storm arrives, low and even.
 func _archer() -> void:
-	setup(152, 16, 24, 4)
-	var harmony := ["a3+c4+e4", "g3+b3+d4", "d3+f#3+a3", "a3+c4+e4", "a3+c4+e4", "g3+b3+d4", "d3+f#3+a3", "e3+g3+b3",
-		"c3+e3+g3", "d3+f#3+a3", "a3+c4+e4", "e3+g3+b3", "c3+e3+g3", "d3+f#3+a3", "e3+g3+b3", "e3+g3+b3",
-		"a3+c4+e4", "g3+b3+d4", "d3+f#3+a3", "a3+c4+e4", "a3+c4+e4", "g3+b3+d4", "c3+e3+g3", "d3+f#3+a3"]
+	setup(72, 16, 16, 4)
+	var harmony := ["a2+e3+c4", "g2+d3+bb3", "f2+c3+a3", "e2+b2+g#3", "a2+e3+c4", "d2+a2+f3", "bb1+f2+d3", "e2+b2+g#3",
+		"f2+c3+a3", "c2+g2+e3", "d2+a2+f3", "a1+e2+c3", "f2+c3+a3", "d2+a2+f3", "bb1+f2+d3", "e2+b2+g#3"]
 	var roots := roots_of(harmony)
-	arp("main", "harp", 0, harmony, [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 5, 3, 2, 1], 0.3)
-	beat("main", "frame", 0, 24, "X..x..x...x.x..x", "g3", 0.6)
-	beat("main", "shaker", 0, 24, "x.xxx.xxx.xxx.xx", "c4", 0.25)
-	for b in [0, 8, 16]:
-		beat("main", "boom", b, b + 1, "X", "a1", 0.6)
-	for b in [7, 15, 23]:
-		line("main", "riser", b, "-:8 c4:8", 0.25)
-	ostinato("main", "bass", 0, roots, "x..x..x.x..x..x.", 0.45)
-	var theme := "e5:2 d5:2 e5:4 a4:4 b4:2 c5:2 | d5:6 b4:2 g4:8 | f#5:4 e5:2 d5:2 a4:8 | e5:6 d5:2 c5:4 b4:4 | a4:2 b4:2 c5:2 e5:2 a5:8 | g5:4 f#5:2 e5:2 d5:4 b4:4 | a5:4 f#5:4 d5:4 f#5:4 | e5:16"
-	line("main", "flute", 0, theme, 0.45)
-	line("main", "solo", 8, "c5:8 e5:4 g5:4 | f#5:8 a5:4 d5:4 | e5:4 c5:4 a4:8 | b4:8 g4:4 e4:4 | g5:8 e5:4 c5:4 | a5:8 f#5:4 d5:4 | g5:4 f#5:4 e5:4 b4:4 | e5:16", 0.32)
-	chords("main", "strings", 8, harmony.slice(8, 16), 0.12)
-	line("main", "flute", 16, theme.left(theme.rfind("| a5:4")) + "| e5:4 g5:4 c6:4 g5:4 | f#5:4 a5:4 d6:8", 0.45)
-	# --- the second phase
-	beat("rise", "taiko", 0, 24, "X...x.x.X...x.xx", "a2", 0.7)
-	beat("rise", "snare", 0, 24, "....X.......X...", "c3", 0.35)
-	ostinato("rise", "spic", 0, roots, "xxoxxoxxfxxoxxfx", 0.25)
-	chords("rise", "strings", 0, harmony, 0.14)
-	line("rise", "brass", 8, "c5:8 e5:4 g5:4 | f#5:8 a5:4 d5:4 | e5:4 c5:4 a4:8 | b4:8 g4:4 e4:4 | g5:8 e5:4 c5:4 | a5:8 f#5:4 d5:4 | g5:4 f#5:4 e5:4 b4:4 | e5:16", 0.25, -12)
+	arp("main", "harp", 0, harmony, [0, -1, 1, -1, 2, -1, -1, 1, 3, -1, 2, -1, 1, -1, -1, -1], 0.24, 6.0)
+	chords("main", "ooh", 0, harmony, 0.1)
+	ostinato("main", "contra", 0, roots, "x---------------", 0.36)
+	line("main", "shaku", 0, "e5:10 d5:2 c5:4 | d5:12 bb4:4 | c5:6 b4:2 a4:8 | g#4:16 | a4:4 c5:4 e5:8 | f5:10 e5:2 d5:4 | d5:8 f5:8 | e5:16", 0.36)
+	line("main", "cello", 8, "a3:12 c4:4 | g3:16 | f3:8 a3:8 | e3:16 | c4:12 a3:4 | f3:8 d3:8 | bb2:8 d3:8 | e3:16", 0.42)
+	line("main", "requiem", 8, "c4:16 | e4:16 | d4:16 | c4:8 e4:8 | a4:16 | f4:16 | f4:16 | e4:8 g#4:8", 0.18)
+	beat("main", "gran", 0, 16, "X.........x.....", "a1", 0.7)
+	for b in [3, 7, 11, 15]:
+		line("main", "riser", b, "-:4 c4:12", 0.3)
+	beat("main", "knell", 0, 1, "X", "e4", 0.2)
+	beat("main", "knell", 8, 9, "X", "e4", 0.2)
+	# --- the storm
+	beat("rise", "taiko", 0, 16, "X..x..x.x..x..x.", "a1", 0.75)
+	ostinato("rise", "low", 0, roots, "x.x.x.xxx.x.xxf.", 0.38)
+	chords("rise", "tremolo", 0, harmony, 0.1)
+	line("rise", "tuba", 0, "e3:10 d3:2 c3:4 | d3:12 bb2:4 | c3:6 b2:2 a2:8 | g#2:16 | a2:4 c3:4 e3:8 | f3:10 e3:2 d3:4 | d3:8 f3:8 | e3:16", 0.32)
+	line("rise", "requiem", 0, "e4+a4:16 | d4+g4:16 | c4+f4:16 | b3+e4:16 | c4+a4:16 | d4+a4:16 | d4+bb4:16 | e4+b4:16", 0.15)
+	line("rise", "tuba", 8, "a2:12 c3:4 | g2:16 | f2:8 a2:8 | e2:16 | c3:12 a2:4 | f2:8 d2:8 | bb2:8 d3:8 | e3:16", 0.34)
 
 
-## V. THE MIRROR DUELIST - "Toccata for a Mirror"
-## A baroque duel in a cathedral: D harmonic minor, 120 bpm. Organ and
-## harpsichord, a solo violin. His theme rises... then is answered by its
-## own MIRROR IMAGE, falling. Then a fast toccata with the choir.
-## Phase 2: timpani, brass, the choir joins from the start.
+## V. THE MIRROR DUELIST - "Requiem for a Mirror"
+## D minor, 63 bpm. An organ in an empty nave. A viola sings; eight bars
+## later its reflection sings the same thing upside down. Risen: the glass
+## breaks, and the whole choir is behind it.
 func _duelist() -> void:
-	setup(120, 16, 24, 5)
-	var harmony := ["d3+f3+a3", "g3+bb3+d4", "c3+e3+g3", "f3+a3+c4", "bb2+d3+f3", "e3+g3+bb3", "a2+c#3+e3", "d3+f3+a3"]
-	harmony = harmony + harmony + ["d3+f3+a3", "c#3+e3+a3", "d3+f3+a3", "a2+c#3+e3", "bb2+d3+f3", "g3+bb3+d4", "a2+c#3+e3", "a2+c#3+e3"]
-	var pedal := roots_of(harmony)
-	arp("main", "harpsi", 0, harmony, [0, 1, 2, 3, 2, 1, 2, 1, 0, 1, 2, 3, 2, 1, 2, 1], 0.26)
-	chords("main", "organ", 0, harmony, 0.11)
-	ostinato("main", "organ", 0, pedal, "x---------------", 0.16)
-	line("main", "solo", 0, "d5:4 f5:4 a5:4 d6:4 | bb5:4 g5:4 d5:4 bb4:4 | c5:4 e5:4 g5:4 c6:4 | a5:4 f5:4 c5:4 a4:4 | bb4:4 d5:4 f5:4 bb5:4 | g5:4 e5:4 bb4:4 g4:4 | a4:4 c#5:4 e5:4 g5:4 | f5:8 e5:4 d5:4", 0.4)
-	# The mirror: the same theme, upside down.
-	line("main", "solo", 8, "d6:4 a5:4 f5:4 d5:4 | g5:4 d5:4 bb4:4 g4:4 | c6:4 g5:4 e5:4 c5:4 | f5:4 c5:4 a4:4 f4:4 | bb5:4 f5:4 d5:4 bb4:4 | e5:4 bb4:4 g4:4 e4:4 | e5:4 c#5:4 a4:4 g4:4 | d5:16", 0.4)
-	line("main", "solo", 16, "a5:2 g5:2 f5:2 e5:2 d5:2 e5:2 f5:2 a5:2 | g5:2 f5:2 e5:2 c#5:2 a4:2 c#5:2 e5:2 g5:2 | f5:2 e5:2 d5:2 a4:2 f4:2 a4:2 d5:2 f5:2 | e5:4 c#5:4 a4:8 | d6:8 bb5:4 f5:4 | g5:8 bb5:4 d6:4 | c#6:8 e6:4 a5:4 | a5:16", 0.4)
-	chords("main", "choir", 16, harmony.slice(16), 0.17)
-	beat("main", "boom", 16, 17, "X", "d1", 0.8)
-	beat("main", "taiko", 16, 24, "X.......x.......", "d2", 0.6)
-	# --- the second phase
-	beat("rise", "taiko", 0, 24, "X.......x...x...", "d2", 0.7)
-	beat("rise", "snare", 0, 24, "....X.......X..x", "c3", 0.35)
-	chords("rise", "choir", 0, harmony.slice(0, 16), 0.15)
-	line("rise", "brass", 0, "d4:4 f4:4 a4:4 d5:4 | bb4:4 g4:4 d4:4 bb3:4 | c4:4 e4:4 g4:4 c5:4 | a4:4 f4:4 c4:4 a3:4 | bb3:4 d4:4 f4:4 bb4:4 | g4:4 e4:4 bb3:4 g3:4 | a3:4 c#4:4 e4:4 g4:4 | f4:8 e4:4 d4:4", 0.28)
-	beat("rise", "boom", 0, 1, "X", "d1", 0.6)
-	beat("rise", "boom", 8, 9, "X", "d1", 0.6)
+	setup(63, 16, 16, 5)
+	var harmony := ["d2+a2+f3", "g2+d3+bb3", "e2+bb2+g3", "a2+e3+c#4", "bb1+f2+d3", "g2+d3+bb3", "a1+e2+c#3", "d2+a2+f3"]
+	harmony = harmony + harmony
+	var roots := roots_of(harmony)
+	chords("main", "organ", 0, harmony, 0.085)
+	ostinato("main", "contra", 0, roots, "x-------f-------", 0.36)
+	line("main", "solo", 0, "a4:8 d5:4 f5:4 | d5:10 bb4:2 g4:4 | g4:4 bb4:4 d5:4 e5:4 | c#5:16 | d5:4 f5:4 bb5:8 | bb5:6 a5:2 g5:4 d5:4 | e5:8 c#5:8 | d5:16", 0.33)
+	line("main", "solo", 8, "a4:8 f4:4 d4:4 | g4:10 bb4:2 d5:4 | e5:4 d5:4 bb4:4 g4:4 | a4:16 | f5:4 d5:4 bb4:8 | g4:6 a4:2 bb4:4 d5:4 | c#5:8 e5:8 | d5:16", 0.33)
+	line("main", "requiem", 8, "d4+f4:16 | d4+g4:16 | e4+g4:16 | e4+a4:16 | d4+f4:16 | d4+bb4:16 | c#4+a4:16 | d4+a4:16", 0.17)
+	beat("main", "gran", 0, 16, "X...............", "d1", 0.7)
+	beat("main", "knell", 0, 16, "........X.......", "d4", 0.13)
+	beat("main", "toll", 0, 1, "X", "d2", 0.34)
+	beat("main", "toll", 8, 9, "X", "a1", 0.34)
+	# --- shattered
+	beat("rise", "taiko", 0, 16, "X...x...X..xx.x.", "d2", 0.7)
+	arp("rise", "harpsi", 0, harmony, [3, 2, 1, 2, 3, 2, 1, 0, 3, 2, 1, 2, 4, 3, 2, 1], 0.2)
+	ostinato("rise", "low", 0, roots, "x.xxf.xxx.xxf.xx", 0.36)
+	line("rise", "requiem", 0, "a4:8 d5:4 f5:4 | d5:10 bb4:2 g4:4 | g4:4 bb4:4 d5:4 e5:4 | c#5:16 | d5:4 f5:4 bb4:8 | bb4:6 a4:2 g4:4 d4:4 | e4:8 c#5:8 | d5:16", 0.22)
+	line("rise", "tuba", 0, "d3:16 | bb2:16 | g2:16 | a2:16 | f3:16 | d3:16 | e3:8 c#3:8 | d3:16", 0.32)
+	line("rise", "tuba", 8, "a2:8 f3:4 d3:4 | g2:10 bb2:2 d3:4 | e3:4 d3:4 bb2:4 g2:4 | a2:16 | f3:4 d3:4 bb2:8 | g2:6 a2:2 bb2:4 d3:4 | c#3:8 e3:8 | d3:16", 0.34)
 
 
-## VI. THE BLOOD MONK - "Rain of Fists"
-## Fists like rain: a Japanese-style scale on E at a furious 168 bpm.
-## A taiko ensemble pounds without rest, a shamisen snaps out its pattern,
-## monks chant low, and a shakuhachi flute wails over it all.
-## Phase 2: the small high drums rattle in 16ths, the chant climbs.
+## VI. THE BLOOD MONK - "Vespers of Blood"
+## E in the old temple scale, 76 bpm. Monks chant over a lake of blood; a
+## temple bell answers. Risen: every drum in the temple.
 func _monk() -> void:
-	setup(168, 16, 32, 6)
-	var cycle := ["e2", "e2", "f2", "e2", "e2", "e2", "c2", "b1"]
-	var roots := cycle + cycle + cycle + cycle
-	var shapes := {"e2": "e3+b3+e4", "f2": "f3+c4+e4", "c2": "c3+a3+e4", "b1": "b2+f3+b3"}
-	var harmony := []
-	for r in roots:
-		harmony.append(shapes[r])
-	beat("main", "taiko", 0, 32, "X.x.X.xxX.x.Xxxx", "e2", 0.85)
-	beat("main", "tom", 0, 32, "..x...x...x.x.x.", "b2", 0.45)
-	for b in [0, 8, 16, 24]:
-		beat("main", "boom", b, b + 1, "X", "e1", 0.8)
-	arp("main", "shamisen", 0, harmony, [0, 2, 1, 2, 0, 2, 3, 2], 0.42)
-	ostinato("main", "bass", 0, roots, "x.....x.x.....x.", 0.5)
-	chords("main", "ooh", 0, ["e2+b2", "e2+b2", "f2+c3", "e2+b2", "e2+b2", "e2+b2", "c2+g2", "b1+f#2"], 0.28, 4)
-	line("main", "shaku", 8, "e5:8 f5:4 e5:4 | b4:16 | c5:6 b4:2 a4:4 f4:4 | e4:16 | a4:4 b4:4 c5:8 | b4:4 a4:4 f4:8 | e5:12 f5:4 | e5:16", 0.42)
-	line("main", "shaku", 16, "b5:8 c6:4 b5:4 | a5:16 | f5:6 e5:2 c5:4 b4:4 | e5:16 | c6:8 b5:4 a5:4 | f5:8 e5:8 | c5:4 b4:4 a4:4 f4:4 | e4:16", 0.42)
-	arp("main", "koto", 24, harmony.slice(24), [0, 1, 2, 3, 4, 5, 4, 3, 2, 3, 4, 5, 6, 5, 4, 3], 0.25)
-	roll("main", 23, 8, 0.5)
-	# --- the second phase
-	beat("rise", "frame", 0, 32, "xoxoxoxoxoxoxoxo", "e4", 0.35)
-	beat("rise", "taiko", 0, 32, "....X.......X...", "b1", 0.6)
-	chords("rise", "ooh", 0, ["e3+b3", "e3+b3", "f3+c4", "e3+b3", "e3+b3", "e3+b3", "c3+g3", "b2+f#3"], 0.22, 4)
-	line("rise", "brass", 16, "b4:8 c5:4 b4:4 | a4:16 | f4:6 e4:2 c4:4 b3:4 | e4:16 | c5:8 b4:4 a4:4 | f4:8 e4:8 | c4:4 b3:4 a3:4 f3:4 | e3:16", 0.25)
+	setup(76, 16, 18, 6)
+	var cycle := ["e2+b2+e3", "e2+b2+f3", "c2+g2+e3", "b1+f2+b2", "e2+b2+e3", "a1+e2+c3"]
+	var harmony := cycle + cycle + cycle
+	var roots := roots_of(harmony)
+	line("main", "monks", 0, "e2+b2:4 e2+b2:2 f2+c3:2 e2+b2:8 | e2+b2:12 f2+c3:4 | e2+b2:4 c2+g2:4 c2+g2:8 | b1+f2:16 | e2+b2:4 e2+b2:2 g2+d3:2 e2+b2:8 | a1+e2:16", 0.34)
+	line("main", "monks", 6, "e2+b2:4 e2+b2:2 f2+c3:2 e2+b2:8 | e2+b2:12 f2+c3:4 | e2+b2:4 c2+g2:4 c2+g2:8 | b1+f2:16 | e2+b2:4 e2+b2:2 g2+d3:2 e2+b2:8 | a1+e2:16", 0.34)
+	line("main", "monks", 12, "e2+b2:4 e2+b2:2 f2+c3:2 e2+b2:8 | e2+b2:12 f2+c3:4 | e2+b2:4 c2+g2:4 c2+g2:8 | b1+f2:16 | e2+b2:4 e2+b2:2 g2+d3:2 e2+b2:8 | b1+f#2:16", 0.34)
+	ostinato("main", "contra", 0, roots, "x-----------x---", 0.34)
+	beat("main", "gran", 0, 18, "X.......o.x.....", "e1", 0.85)
+	beat("main", "toll", 0, 1, "X", "e2", 0.4)
+	for b in [3, 6, 9, 12, 15]:
+		beat("main", "knell", b, b + 1, "X", "b3", 0.26)
+	line("main", "shaku", 6, "e5:12 f5:4 | b4:16 | c5:8 a4:8 | f4:16 | e4:8 b4:8 | c5:12 b4:4", 0.32)
+	line("main", "cello", 12, "b3:12 c4:4 | b3:8 f3:8 | e3:8 g3:8 | f3:16 | e3:8 b3:8 | a3:8 f#3:8", 0.44)
+	line("main", "requiem", 12, "e4:16 | f4:16 | e4:16 | d4:16 | e4:8 g4:8 | f#4:16", 0.18)
+	# --- every drum
+	beat("rise", "taiko", 0, 18, "X.x.X.xxX.x.Xxxx", "e2", 0.7)
+	beat("rise", "tom", 0, 18, "..x...x...x.x.x.", "b1", 0.4)
+	ostinato("rise", "low", 0, roots, "x..x..x.x..x..xx", 0.4)
+	chords("rise", "requiem", 0, ["e4+b4", "f4+c5", "e4+g4", "d4+f4", "e4+b4", "e4+a4", "e4+b4", "f4+c5", "e4+g4", "d4+f4", "e4+b4", "e4+a4", "e4+b4", "f4+c5", "e4+g4", "d4+f4", "e4+b4", "d#4+f#4"], 0.15)
+	line("rise", "tuba", 6, "e3:12 f3:4 | b2:16 | c3:8 a2:8 | f2:16 | e2:8 b2:8 | c3:12 b2:4", 0.36)
+	line("rise", "tuba", 12, "b2:12 c3:4 | b2:8 f2:8 | e2:8 g2:8 | f2:16 | e2:8 b2:8 | a2:8 f#2:8", 0.36)
 
 
 ## VII. THE FROST WIDOW - "Waltz on Black Ice"
-## A dark waltz on a frozen lake: F# minor in 3/4. A music-box celesta
-## melody over pizzicato "oom-pah-pah", shivering tremolo strings, a solo
-## violin, a ghostly choir. Phase 2: timpani and a full choir: the dance
-## turns violent.
+## F# minor, a funeral waltz at 84 bpm. A music box that is winding down,
+## and the choir of everyone who danced with her. Risen: the ice sings.
 func _widow() -> void:
-	setup(108, 12, 24, 7)
-	var harmony := ["f#3+a3+c#4", "f#3+a3+c#4", "d3+f#3+a3", "c#3+e#3+g#3", "b2+d3+f#3", "f#3+a3+c#4", "g#2+b2+d3", "f#3+a3+c#4",
-		"d3+f#3+a3", "e3+g#3+b3", "a2+c#3+e3", "f#3+a3+c#4", "b2+d3+f#3", "c#3+e#3+g#3", "f#3+a3+c#4", "c#3+e#3+g#3"]
+	setup(84, 12, 24, 7)
+	var harmony := ["f#2+c#3+a3", "f#2+c#3+a3", "d2+a2+f#3", "c#2+g#2+e#3", "b1+f#2+d3", "f#2+c#3+a3", "g2+d3+b3", "c#2+g#2+e#3",
+		"d2+a2+f#3", "a1+e2+c#3", "b1+f#2+d3", "f#2+c#3+a3", "g2+d3+b3", "b1+f#2+d3", "c#2+g#2+e#3", "c#2+g#2+e#3"]
 	harmony = harmony + harmony.slice(0, 8)
 	var roots := roots_of(harmony)
-	ostinato("main", "bass", 0, roots, "x-----------", 0.5)
-	arp("main", "harp", 0, harmony, [-1, 0, 1, 2, -1, -1, 1, 2, 3, -1, -1, -1], 0.22, 3.0)
-	chords("main", "tremolo", 0, harmony, 0.07)
+	ostinato("main", "contra", 0, roots, "x-----------", 0.38)
+	arp("main", "harp", 0, harmony, [-1, -1, -1, -1, 1, -1, -1, -1, 2, -1, -1, -1], 0.2, 5.0)
+	chords("main", "ooh", 0, harmony, 0.1)
+	var theme := "c#5:6 b4:2 a4:4 | f#4:12 | a4:6 g#4:2 f#4:4 | e#4:12 | d5:6 c#5:2 b4:4 | c#5:12 | b4:4 d5:4 g5:4 | g#4:12"
+	line("main", "celesta", 0, theme, 0.32)
+	line("main", "cello", 8, "f#3:8 a3:4 | e3:12 | d3:6 f#3:6 | c#3:12 | d3:8 g3:4 | f#3:12 | e#3:6 g#3:6 | c#3:12", 0.44)
+	line("main", "requiem", 8, "d4+f#4:12 | c#4+e4:12 | b3+f#4:12 | c#4+a4:12 | d4+b4:12 | d4+f#4:12 | c#4+e#4:12 | c#4+g#4:12", 0.18)
+	line("main", "celesta", 16, theme, 0.26)
+	line("main", "requiem", 16, theme, 0.22)
+	beat("main", "gran", 0, 24, "X...........", "f#1", 0.7)
 	for b in [0, 8, 16]:
-		beat("main", "boom", b, b + 1, "X", "f#1", 0.75)
-	var theme := "c#6:6 b5:2 a5:4 | f#5:12 | a5:6 g#5:2 f#5:4 | e#5:8 c#5:4 | d5:6 e5:2 f#5:4 | c#5:12 | b4:4 d5:4 g#5:4 | f#5:12"
-	line("main", "celesta", 0, theme, 0.45)
-	line("main", "solo", 8, "f#5:8 a5:4 | g#5:8 b5:4 | a5:6 e5:2 c#5:4 | f#5:12 | d5:6 f#5:2 b5:4 | e#5:8 g#5:4 | a5:6 g#5:2 f#5:4 | c#5:8 e#5:4", 0.36)
-	line("main", "celesta", 16, theme, 0.45)
-	line("main", "ooh", 16, theme, 0.2, -12)
-	beat("main", "shaker", 0, 24, "..x...x...x.", "c4", 0.12)
-	# --- the second phase
-	beat("rise", "taiko", 0, 24, "X...x...x...", "f#2", 0.65)
-	beat("rise", "snare", 0, 24, "....x...x..x", "c3", 0.3)
-	chords("rise", "choir", 0, harmony, 0.16)
-	arp("rise", "celesta", 0, harmony, [3, 4, 5, 6, 5, 4, 3, 4, 5, 6, 7, 6], 0.13)
-	line("rise", "brass", 8, "f#4:8 a4:4 | g#4:8 b4:4 | a4:6 e4:2 c#4:4 | f#4:12 | d4:6 f#4:2 b4:4 | e#4:8 g#4:4 | a4:6 g#4:2 f#4:4 | c#4:8 e#4:4", 0.25)
+		beat("main", "knell", b, b + 1, "X", "c#4", 0.24)
+	line("main", "scrape", 6, "g4:20", 0.1)
+	line("main", "scrape", 22, "g4:20", 0.1)
+	# --- the ice sings
+	beat("rise", "taiko", 0, 24, "X...x.x.x...", "f#1", 0.72)
+	ostinato("rise", "low", 0, roots, "x.x.f.f.x.x.", 0.38)
+	line("rise", "tuba", 0, theme, 0.3, -24)
+	line("rise", "requiem", 0, "c#5:12 | f#4:12 | a4:12 | e#4:12 | d5:12 | c#5:12 | b4:12 | g#4:12", 0.18)
+	chords("rise", "tremolo", 0, harmony, 0.09)
+	line("rise", "tuba", 8, "f#2:8 a2:4 | e2:12 | d2:6 f#2:6 | c#2:12 | d2:8 g2:4 | f#2:12 | e#2:6 g#2:6 | c#2:12", 0.36)
+	line("rise", "tuba", 16, theme, 0.3, -24)
 
 
 ## VIII. THE STORM SHAMAN - "The Storm Gathers"
-## A ritual under a storm: C minor pentatonic at 116 bpm. Tribal drums, a
-## buzzing didgeridoo drone, a low chant answered by a high choir, then
-## the brass breaks through. Thunder rolls between the phrases.
-## Phase 2: thunder every few bars, pounding taiko, the choir never stops.
+## C minor, 60 bpm. A throat that has sung for a thousand years, thunder
+## that never quite arrives. Risen: it arrives.
 func _shaman() -> void:
-	setup(116, 16, 20, 8)
-	line("main", "drone", 0, "c2:64 c2:64 c2:64 c2:64 c2:64", 0.35)
-	beat("main", "tom", 0, 20, "X..x..x.x.x.x..x", "c3", 0.6)
-	beat("main", "tom", 0, 20, "......x.......x.", "g2", 0.5)
-	beat("main", "taiko", 0, 20, "X.......X.......", "c2", 0.8)
-	beat("main", "shaker", 0, 20, "x.x.x.x.x.x.x.x.", "c4", 0.18)
-	beat("main", "thunder", 0, 1, "X", "c2", 0.55)
-	beat("main", "thunder", 12, 13, "X", "c2", 0.55)
-	line("main", "ooh", 4, "c3:4 c3:2 eb3:2 f3:8 | g3:4 f3:4 eb3:4 c3:4 | bb2:8 c3:8 | c3:16", 0.42)
-	line("main", "choir", 8, "g4:4 g4:2 bb4:2 c5:8 | eb5:4 c5:4 bb4:4 g4:4 | f4:8 g4:8 | c5:16", 0.36)
-	var harmony := ["c3+eb3+g3", "ab2+c3+eb3", "bb2+d3+f3", "c3+eb3+g3", "ab2+c3+eb3", "bb2+d3+f3", "g2+c3+d3", "c3+eb3+g3"]
-	chords("main", "strings", 12, harmony, 0.16)
-	ostinato("main", "bass", 12, ["c2", "ab1", "bb1", "c2", "ab1", "bb1", "g1", "c2"], "x-..x-..x-..x-x-", 0.5)
-	line("main", "brass", 12, "c5:8 g4:8 | eb5:8 c5:8 | f5:8 d5:8 | g5:16 | ab5:8 eb5:8 | f5:6 g5:2 f5:4 d5:4 | g5:16 | c5:16", 0.42)
-	beat("main", "boom", 12, 13, "X", "c1", 0.85)
-	line("main", "riser", 11, "-:8 c4:8", 0.3)
-	# --- the second phase
-	for b in [4, 8, 16]:
-		beat("rise", "thunder", b, b + 1, "X", "c2", 0.5)
-	beat("rise", "taiko", 0, 20, "X.x...x.X.x.x.xx", "c2", 0.6)
-	chords("rise", "choir", 0, ["c3+g3", "c3+g3", "c3+g3", "c3+g3"], 0.18, 3)
-	line("rise", "brass", 0, "c4:4 c4:2 eb4:2 f4:8 | g4:4 f4:4 eb4:4 c4:4 | bb3:8 c4:8 | c4:16 | g4:4 g4:2 bb4:2 c5:8 | eb5:4 c5:4 bb4:4 g4:4 | f4:8 g4:8 | c5:16", 0.26, -12)
-	chords("rise", "choir", 12, harmony, 0.16)
+	setup(60, 16, 15, 8)
+	var harmony := ["c2+g2+eb3", "c2+g2+eb3", "ab1+eb2+c3", "bb1+f2+d3", "c2+g2+eb3", "f2+c3+ab3", "db2+ab2+f3", "g1+d2+b2",
+		"ab1+eb2+c3", "eb2+bb2+g3", "f2+c3+ab3", "c2+g2+eb3", "db2+ab2+f3", "g1+d2+b2", "c2+g2+eb3"]
+	var roots := roots_of(harmony)
+	line("main", "drone", 0, "c2:80 c2:80 c2:80", 0.28)
+	chords("main", "monks", 0, harmony, 0.17)
+	ostinato("main", "contra", 0, roots, "x---------x-----", 0.36)
+	beat("main", "tom", 0, 15, "X.....x...o.x...", "c2", 0.5)
+	beat("main", "gran", 0, 15, "X...............", "c1", 0.8)
+	for b in [2, 7, 12]:
+		beat("main", "thunder", b, b + 1, "........X.......", "c2", 0.4)
+	line("main", "ooh", 1, "g3:6 bb3:2 c4:8 | eb4:8 c4:8 | d4:12 bb3:4 | c4:16", 0.24)
+	line("main", "cello", 4, "eb3:8 g3:8 | ab3:12 g3:4 | f3:8 db3:8 | d3:16", 0.46)
+	line("main", "requiem", 8, "c4:8 eb4:8 | g4:12 bb4:4 | ab4:8 f4:8 | g4:16 | ab4:8 f4:8 | g4:8 b4:8 | c5:16", 0.28)
+	line("main", "cello", 8, "ab2:8 c3:8 | bb2:16 | c3:8 ab2:8 | g2:16 | f3:8 db3:8 | d3:16 | eb3:16", 0.36)
+	# --- it arrives
+	for b in [0, 4, 8, 12]:
+		beat("rise", "thunder", b, b + 1, "X", "c2", 0.4)
+	beat("rise", "taiko", 0, 15, "X.x...x.X.x.x.xx", "c2", 0.7)
+	ostinato("rise", "low", 0, roots, "xx.xxx.xxx.xxf.x", 0.4)
+	line("rise", "tuba", 0, "c3:16 | g2:6 bb2:2 c3:8 | eb3:8 c3:8 | d3:12 bb2:4 | eb3:8 g3:8 | ab3:12 g3:4 | f3:8 db3:8 | d3:16", 0.36)
+	line("rise", "tuba", 8, "c3:8 eb3:8 | g3:12 bb3:4 | ab3:8 f3:8 | g3:16 | ab3:8 f3:8 | g3:8 b3:8 | c3:16", 0.34)
+	line("rise", "requiem", 0, "c4+g4:32 | c4+eb4:16 | d4+f4:16 | eb4+g4:16 | f4+ab4:16 | f4+ab4:16 | d4+g4:16", 0.17)
 
 
 ## IX. THE GRAVE REAPER - "Every Swing Echoes"
-## A funeral march in a crypt: B minor, slow, 76 bpm. Bells toll every bar,
-## a heartbeat drum, an organ and a choir of the dead. EVERY phrase has a
-## ghost: each melody note comes back a beat and a half later, an octave
-## higher, quieter: an echo, like his ghostly second swing.
-## Phase 2: the march becomes a charge: driving taiko, strings, brass.
+## B minor, 54 bpm. A funeral with nobody left to come. Every phrase returns
+## from the far wall a moment later. Risen: the procession turns toward you.
 func _reaper() -> void:
-	setup(76, 16, 16, 9)
-	var harmony := ["b2+d3+f#3", "b2+d3+f#3", "g2+b2+d3", "f#2+a#2+c#3", "b2+d3+f#3", "e2+g2+b2", "f#2+a#2+c#3", "f#2+a#2+c#3",
-		"g2+b2+d3", "a2+c#3+e3", "d3+f#3+a3", "b2+d3+f#3", "e3+g3+b3", "g2+b2+d3", "f#2+a#2+c#3", "f#2+a#2+c#3"]
+	setup(54, 16, 14, 9)
+	var harmony := ["b1+f#2+d3", "b1+f#2+d3", "g2+d3+b3", "f#2+c#3+a#3", "e2+b2+g3", "c2+g2+e3", "f#2+c#3+a#3",
+		"g2+d3+b3", "d2+a2+f#3", "e2+b2+g3", "b1+f#2+d3", "c2+g2+e3", "e2+b2+g3", "f#2+c#3+a#3"]
 	var roots := roots_of(harmony)
-	beat("main", "bell", 0, 16, "X...............", "b3", 0.35)
-	beat("main", "taiko", 0, 16, "X..x............", "b1", 0.75)
-	beat("main", "boom", 0, 1, "X", "b0", 0.8)
-	beat("main", "boom", 8, 9, "X", "b0", 0.8)
-	chords("main", "organ", 0, harmony, 0.09)
-	chords("main", "ooh", 0, harmony, 0.13)
-	ostinato("main", "bass", 0, roots, "x-------x-------", 0.45)
-	var a := "b3:12 c#4:2 d4:2 | f#4:8 e4:4 d4:4 | g4:8 f#4:4 e4:4 | f#4:12 -:4 | b4:6 a4:2 f#4:4 d4:4 | g4:8 e4:4 b3:4 | c#4:4 e4:4 a#3:8 | f#3:16"
-	var b := "d5:8 b4:4 g4:4 | e5:8 c#5:4 a4:4 | f#5:8 d5:4 a4:4 | b4:16 | g5:8 e5:4 b4:4 | d5:8 b4:4 g4:4 | c#5:6 d5:2 e5:4 a#4:4 | f#4:16"
-	line("main", "solo", 0, a, 0.42)
-	line("main", "solo", 0.375, a, 0.17, 12)      # the echo: 6 sixteenths later
-	line("main", "choir", 8, b, 0.34)
-	line("main", "celesta", 8.375, b, 0.2, 12)    # ...and its echo
-	roll("main", 15, 8, 0.4)
-	# --- the second phase
-	beat("rise", "taiko", 0, 16, "X...x...X...x.x.", "b1", 0.65)
-	beat("rise", "snare", 0, 16, "....X.......X..x", "c3", 0.35)
-	ostinato("rise", "spic", 0, roots, "xxoxxxoxxxoxxfxo", 0.3)
-	line("rise", "brass", 8, b, 0.26, -12)
-	beat("rise", "bell", 0, 16, "........X.......", "f#4", 0.2)
+	beat("main", "toll", 0, 14, "X...............", "b1", 0.3)
+	beat("main", "gran", 0, 14, "X.o.......x.....", "b0", 0.9)
+	chords("main", "organ", 0, harmony, 0.06)
+	chords("main", "monks", 0, harmony, 0.17)
+	ostinato("main", "contra", 0, roots, "x---------------", 0.36)
+	var a := "f#3:8 b3:4 d4:4 | c#4:12 b3:4 | b3:8 g3:8 | a#3:16 | g3:8 b3:4 e4:4 | e4:8 c4:8 | c#4:8 a#3:8"
+	var b := "d4:12 b3:4 | a3:8 f#4:8 | e4:12 g4:4 | f#4:16 | e4:8 g4:8 | g4:8 e4:8 | c#4:8 a#4:8"
+	line("main", "cello", 0, a, 0.42)
+	line("main", "ooh", 0.375, a, 0.11, 12)     # the echo
+	line("main", "requiem", 7, b, 0.27)
+	line("main", "celesta", 7.375, b, 0.12, 12)  # ...and its echo
+	line("main", "cello", 7, "b2:16 | d3:16 | b2:8 e3:8 | d3:16 | c3:16 | b2:16 | c#3:16", 0.32)
+	# --- it turns toward you
+	beat("rise", "taiko", 0, 14, "X...x.x.X...x.xx", "b1", 0.75)
+	ostinato("rise", "low", 0, roots, "x.xxx.xxx.xxx.xt", 0.4)
+	line("rise", "tuba", 0, a, 0.36, -12)
+	line("rise", "tuba", 7, b, 0.34, -12)
+	line("rise", "requiem", 0, "d4+f#4:16 | d4+b4:16 | d4+g4:16 | c#4+f#4:16 | e4+b4:16 | e4+g4:16 | c#4+a#4:16", 0.17)
+	beat("rise", "knell", 0, 14, "........X.......", "f#4", 0.13)
 
 
 ## X. THE VEILED FOX - "Behind You"
-## A hunt in a dead forest: a Japanese hirajoshi scale on A at 138 bpm.
-## The taiko hits OFF the beat, where you don't expect it. Koto and a
-## bending shakuhachi. Every eighth bar the music VANISHES for a moment...
-## then one hit from nowhere (that's when he strikes from behind).
-## Phase 2: rattling drums, a choir, booms on the hits from nowhere.
+## A in the old scale, 69 bpm. A koto in a drowned forest, footsteps off the
+## beat. Every eighth bar everything stops, and something is behind you.
 func _fox() -> void:
-	setup(138, 16, 24, 10)
-	var cycle := ["a3+e4+b4", "f3+c4+e4", "a3+e4+b4", "e3+b3+f4", "a3+e4+b4", "f3+c4+e4", "e3+b3+f4", "e3+b3+f4"]
-	var harmony := cycle + cycle + cycle
+	setup(69, 16, 16, 10)
+	var cycle := ["a2+e3+b3", "f2+c3+e3", "a2+e3+b3", "e2+b2+f3", "d2+a2+f3", "f2+c3+e3", "e2+b2+f3", "e2+b2+f3"]
+	var harmony := cycle + cycle
 	var roots := roots_of(harmony)
-	for section in [0, 8, 16]:
-		# Seven and a half bars of hunting...
-		beat("main", "taiko", section, section + 7, "..X...x.X..x..x.", "a1", 0.85)
-		beat("main", "frame", section, section + 7, "x.x..x.x.x..x.x.", "e3", 0.35)
-		arp("main", "koto", section, harmony.slice(section, section + 7), [0, 2, 1, -1, 0, 2, 1, 3, 0, 2, 1, -1, 4, 3, 2, 1], 0.3)
-		ostinato("main", "bass", section, roots.slice(section, section + 7), "x..x....x..x..x.", 0.45)
-		beat("main", "taiko", section + 7, section + 8, "X...X...........", "a1", 0.85)
-		# ...then silence, and a hit from behind.
-		beat("main", "taiko", section + 7, section + 8, "...............X", "e2", 1.0)
-		beat("main", "anvil", section + 7, section + 8, "...............X", "e5", 0.25)
-	chords("main", "strings", 0, harmony, 0.07)
-	line("main", "shaku", 0, "a4:6 b4:2 c5:8 | e5:4 c5:4 b4:8 | a4:4 b4:4 e5:4 f5:4 | e5:16 | c5:6 b4:2 a4:4 e4:4 | f4:8 e4:8 | b4:6 c5:2 b4:4 f4:4 | e4:8 -:8", 0.42)
-	line("main", "koto", 8, "e5:4 f5:4 e5:4 c5:4 | a5:8 f5:8 | e5:4 c5:4 b4:4 a4:4 | b4:16 | c6:4 b5:4 a5:4 e5:4 | f5:8 c5:8 | b4:4 c5:4 e5:4 f5:4 | e5:8 -:8", 0.4)
-	line("main", "shaku", 16, "a5:16 | f5:16 | e5:16 | b4:8 -:8 | a5:16 | c6:16 | b5:16 | e5:8 -:8", 0.38)
-	chords("main", "ooh", 16, harmony.slice(16, 23), 0.14)
-	# --- the second phase
-	for section in [0, 8, 16]:
-		beat("rise", "frame", section, section + 7, "xoxoxoxoxoxoxoxo", "a4", 0.3)
-		beat("rise", "snare", section, section + 7, "....X.......X...", "c3", 0.3)
-		beat("rise", "boom", section + 7, section + 8, "...............X", "a1", 0.7)
-	chords("rise", "choir", 0, harmony.slice(0, 7), 0.15)
-	chords("rise", "choir", 8, harmony.slice(8, 15), 0.15)
-	line("rise", "brass", 8, "e4:4 f4:4 e4:4 c4:4 | a4:8 f4:8 | e4:4 c4:4 b3:4 a3:4 | b3:16 | c5:4 b4:4 a4:4 e4:4 | f4:8 c4:8 | b3:4 c4:4 e4:4 f4:4 | e4:8 -:8", 0.25)
+	for s in [0, 8]:
+		arp("main", "koto", s, harmony.slice(s, s + 7), [0, -1, -1, 2, -1, 1, -1, -1, 3, -1, 2, -1, -1, 1, -1, -1], 0.3, 5.0)
+		ostinato("main", "contra", s, roots.slice(s, s + 7), "x-----------f---", 0.36)
+		beat("main", "gran", s, s + 7, "..X......o..x...", "a1", 0.8)
+		chords("main", "ooh", s, harmony.slice(s, s + 7), 0.1)
+		beat("main", "gran", s + 7, s + 8, "X.o.............", "a1", 0.8)
+		line("main", "scrape", s + 7, "f4:14", 0.09)
+		beat("main", "boom", s + 7, s + 8, "..............X.", "a0", 0.6)
+		beat("main", "knell", s + 7, s + 8, "..............X.", "f4", 0.24)
+	line("main", "shaku", 0, "e5:10 f5:2 e5:4 | c5:12 b4:4 | a4:4 b4:4 e5:8 | f5:16 | a5:8 f5:8 | e5:8 c5:8 | b4:16", 0.32)
+	line("main", "cello", 8, "e3:10 f3:2 e3:4 | c3:16 | b2:4 c3:4 e3:8 | f3:16 | a3:12 f3:4 | e3:8 c3:8 | b2:16", 0.44)
+	line("main", "requiem", 8, "e4:16 | e4:16 | b4:16 | b4:16 | a4:16 | c5:16 | b4:16", 0.17)
+	# --- no more hiding
+	for s in [0, 8]:
+		beat("rise", "taiko", s, s + 7, "..X..xX...X..xx.", "a1", 0.75)
+		ostinato("rise", "low", s, roots.slice(s, s + 7), "x.xx.xx.x.xx.xf.", 0.38)
+		beat("rise", "taiko", s + 7, s + 8, "X...........xxXX", "e2", 0.8)
+		line("rise", "requiem", s, "e4+a4:16 | e4+c5:16 | e4+b4:16 | f4+b4:16 | f4+a4:16 | e4+c5:16 | f4+b4:16", 0.17)
+	line("rise", "tuba", 0, "e3:10 f3:2 e3:4 | c3:12 b2:4 | a2:4 b2:4 e3:8 | f3:16 | a3:8 f3:8 | e3:8 c3:8 | b2:16", 0.32)
+	line("rise", "tuba", 8, "e2:10 f2:2 e2:4 | c3:16 | b2:4 c3:4 e3:8 | f3:16 | a2:12 f2:4 | e2:8 c3:8 | b2:16", 0.36)
 
 
 ## XI. THE BELL TOLLER - "The Last Toll"
-## The final boss: majestic and terrible. C minor at a slow, enormous
-## 72 bpm. A GIANT BELL tolls every bar, a full organ, a full choir, brass
-## and timpani. Phase 2: the bell tolls twice as often, drums race, the
-## choir climbs to the top of its range. Everything at once.
+## C minor, 56 bpm. The great bell itself, over organ and choir: the last
+## mass of the world. Risen: every bell in the city, and none of the ringers.
 func _toller() -> void:
-	setup(72, 16, 16, 11)
-	var harmony := ["c3+eb3+g3", "ab2+c3+eb3", "f2+ab2+c3", "g2+b2+d3", "c3+eb3+g3", "ab2+c3+eb3", "db3+f3+ab3", "g2+b2+d3",
-		"ab2+c3+eb3", "bb2+d3+f3", "eb3+g3+bb3", "c3+eb3+g3", "f3+ab3+c4", "db3+f3+ab3", "g2+b2+d3", "g2+b2+d3"]
+	setup(56, 16, 14, 11)
+	var harmony := ["c2+g2+eb3", "ab1+eb2+c3", "f2+c3+ab3", "g1+d2+b2", "ab1+eb2+c3", "db2+ab2+f3", "g1+d2+b2",
+		"c2+g2+eb3", "eb2+bb2+g3", "ab1+eb2+c3", "f2+c3+ab3", "db2+ab2+f3", "g1+d2+b2", "g1+d2+b2"]
 	var roots := roots_of(harmony)
-	beat("main", "bell", 0, 16, "X...............", "c3", 0.5)
-	beat("main", "taiko", 0, 16, "X.......X.......", "c2", 0.8)
-	beat("main", "boom", 0, 1, "X", "c1", 0.9)
-	beat("main", "boom", 8, 9, "X", "c1", 0.9)
-	chords("main", "organ", 0, harmony, 0.1)
-	chords("main", "choir", 0, harmony, 0.15)
-	ostinato("main", "bass", 0, roots, "x-----x-x-----x-", 0.5)
-	line("main", "brass", 0, "c4:8 eb4:4 g4:4 | ab4:12 g4:4 | f4:8 ab4:4 c5:4 | b3:8 d4:4 g4:4 | c5:6 bb4:2 g4:4 eb4:4 | ab4:8 c5:4 eb5:4 | db5:8 ab4:4 f4:4 | d5:8 b4:8", 0.4)
-	line("main", "choir", 8, "c5:8 eb5:8 | d5:8 f5:8 | g5:12 eb5:4 | c5:16 | ab5:8 f5:4 c5:4 | ab5:8 f5:8 | g5:16 | g5:8 b4:8", 0.38)
-	line("main", "horn", 8, "c4:8 eb4:8 | d4:8 f4:8 | g4:12 eb4:4 | c4:16 | ab4:8 f4:4 c4:4 | ab4:8 f4:8 | g4:16 | g4:8 b3:8", 0.3)
-	roll("main", 7, 8, 0.45)
-	roll("main", 15, 4, 0.55)
-	# --- the second phase
-	beat("rise", "bell", 0, 16, "........X.......", "g3", 0.35)
-	beat("rise", "taiko", 0, 16, "X..xX..xX.xxX.xx", "c2", 0.6)
-	beat("rise", "snare", 0, 16, "....X.......X.X.", "c3", 0.4)
-	ostinato("rise", "spic", 0, roots, "xxoxxoxxoxxoxxfo", 0.3)
-	line("rise", "choir", 0, "c4:8 eb4:4 g4:4 | ab4:12 g4:4 | f4:8 ab4:4 c5:4 | b3:8 d4:4 g4:4 | c5:6 bb4:2 g4:4 eb4:4 | ab4:8 c5:4 eb5:4 | db5:8 ab4:4 f4:4 | d5:8 b4:8", 0.3, 12)
-	line("rise", "brass", 8, "c5:8 eb5:8 | d5:8 f5:8 | g5:12 eb5:4 | c5:16 | ab5:8 f5:4 c5:4 | ab5:8 f5:8 | g5:16 | g5:8 b4:8", 0.25, -12)
+	beat("main", "toll", 0, 14, "X...............", "c2", 0.42)
+	beat("main", "gran", 0, 14, "X.......x.......", "c1", 0.9)
+	chords("main", "organ", 0, harmony, 0.075)
+	chords("main", "monks", 0, harmony, 0.19)
+	ostinato("main", "contra", 0, roots, "x-------x-------", 0.38)
+	var a := "g3:8 c4:4 eb4:4 | eb4:10 d4:2 c4:4 | ab3:8 c4:8 | b3:16 | c4:4 eb4:4 ab4:8 | ab4:8 f4:8 | d4:8 b3:8"
+	line("main", "cello", 0, a, 0.42)
+	line("main", "requiem", 7, "c5:12 g4:4 | bb4:8 g4:8 | c5:8 ab4:8 | ab4:12 c5:4 | ab4:8 f4:8 | g4:16 | b4:16", 0.32)
+	line("main", "requiem", 7, "eb4:16 | eb4:16 | eb4:16 | f4:16 | db4:16 | d4:16 | d4:16", 0.2)
+	line("main", "cello", 7, "eb3:8 g3:8 | g3:16 | ab3:8 eb3:8 | f3:16 | f3:8 db3:8 | b2:16 | d3:16", 0.34)
+	# --- every bell
+	beat("rise", "toll", 0, 14, "........X.......", "g2", 0.32)
+	beat("rise", "knell", 0, 14, "....X.......X.x.", "c4", 0.13)
+	beat("rise", "taiko", 0, 14, "X..xX..xX.xxX.xx", "c2", 0.72)
+	ostinato("rise", "low", 0, roots, "x.xxf.xxx.xxf.xx", 0.42)
+	line("rise", "requiem", 0, a, 0.26, 12)
+	line("rise", "tuba", 0, a, 0.34, -12)
+	line("rise", "tuba", 7, "c3:12 g2:4 | bb2:8 g2:8 | c3:8 ab2:8 | ab2:12 c3:4 | ab2:8 f2:8 | g2:16 | b2:16", 0.38)
+	roll("rise", 13, 4, 0.3)
 
 
 ## THE MAIN MENU - "Ash on the Wind"
-## Quiet before the climb: D minor at a slow 70 bpm. A low drone, a koto
-## picking a slow broken chord, a lone shakuhachi, a soft choir far away,
-## a temple bell now and then. (The second layer is never used in the menu.)
+## D minor, 50 bpm. Nobody is left. Low strings, a far choir, a bell that the
+## wind rings, and a few notes of the song the Ronin used to know.
 func _menu() -> void:
-	setup(70, 16, 16, 12)
-	var harmony := ["d3+a3+f4", "d3+a3+f4", "bb2+f3+d4", "c3+g3+e4", "d3+a3+f4", "g2+d3+bb3", "a2+e3+c#4", "a2+e3+c#4",
-		"bb2+f3+d4", "f2+c3+a3", "g2+d3+bb3", "d3+a3+f4", "bb2+f3+d4", "c3+g3+e4", "a2+e3+c#4", "d3+a3+f4"]
-	line("main", "drone", 0, "d2:64 d2:64 d2:64 d2:64", 0.3)
-	chords("main", "ooh", 0, harmony, 0.12)
-	arp("main", "koto", 0, harmony, [0, -1, 1, -1, 2, -1, 1, -1, 0, -1, 2, -1, 3, -1, 2, -1], 0.3)
-	beat("main", "boom", 0, 1, "X", "d1", 0.45)
-	beat("main", "boom", 8, 9, "X", "d1", 0.45)
-	for b in [3, 7, 11, 15]:
-		beat("main", "bell", b, b + 1, "........X.......", "d4", 0.16)
-	line("main", "shaku", 2, "a4:8 f4:4 e4:4 | d4:16 | -:16 | e4:6 f4:2 g4:4 a4:4 | c#5:12 a4:4 | -:16", 0.4)
-	line("main", "shaku", 10, "d5:8 c5:4 a4:4 | f4:12 g4:4 | a4:6 g4:2 f4:4 e4:4 | c#4:8 e4:4 a4:4 | d4:16 | -:16", 0.4)
-	beat("main", "frame", 8, 16, "x.......x...x...", "d3", 0.18)
-	# The unused second layer: soft strings, so it is never empty.
+	setup(50, 16, 12, 12)
+	var harmony := ["d2+a2+f3", "bb1+f2+d3", "g1+d2+bb2", "a1+e2+c#3", "d2+a2+f3", "f2+c3+a3",
+		"bb1+f2+d3", "g1+d2+bb2", "eb2+bb2+g3", "a1+e2+c#3", "d2+a2+f3", "d2+a2+f3"]
+	line("main", "drone", 0, "d2:96 d2:96", 0.16)
+	chords("main", "monks", 0, harmony, 0.13)
+	chords("main", "ooh", 0, harmony, 0.09)
+	arp("main", "koto", 0, harmony, [0, -1, -1, -1, 2, -1, -1, 1, -1, -1, -1, -1, 3, -1, -1, -1], 0.22, 8.0)
+	line("main", "cello", 0, "a2:8 d3:8 | f3:12 d3:4 | bb2:8 d3:8 | c#3:16 | f3:12 e3:4 | c3:16", 0.36)
+	line("main", "shaku", 6, "f4:10 e4:2 d4:4 | bb4:12 a4:4 | g4:8 bb4:8 | a4:16 | d5:4 c5:2 a4:2 f4:8 | d4:16", 0.3)
+	line("main", "requiem", 6, "d4:16 | d4:16 | eb4:16 | e4:16 | f4:16 | d4:16", 0.12)
+	for b in [0, 4, 8]:
+		beat("main", "toll", b, b + 1, "X", "d2", 0.24)
+	for b in [2, 6, 10]:
+		beat("main", "knell", b, b + 1, "......X.........", "a3", 0.13)
 	chords("rise", "strings", 0, harmony, 0.1)
 
 
 ## XII. THE HOLLOW RONIN (the secret fight) - "Duel with a Shadow"
-## The menu's own song ("Ash on the Wind"), turned dark: D minor at 100 bpm.
-## A lone shakuhachi and a koto answer each other like two blades testing;
-## then the taiko and the choir come in. Phase 2: everything at once, faster
-## drums, brass doubling the flute: the shadow stops holding back.
+## The menu's song, remembered by someone who burned: D minor, 62 bpm. Koto
+## and flute answer each other like two swords. Risen: ash and fury.
 func _ronin() -> void:
-	setup(100, 16, 24, 12)
-	var harmony := ["d3+a3+f4", "d3+a3+f4", "bb2+f3+d4", "c3+g3+e4", "d3+a3+f4", "g2+d3+bb3", "a2+e3+c#4", "a2+e3+c#4"]
-	harmony = harmony + harmony + ["g2+d3+bb3", "a2+e3+c4", "f2+c3+a3", "e2+b2+g3", "d3+a3+f4", "bb2+f3+d4", "a2+e3+c#4", "d3+a3+d4"]
+	setup(62, 16, 16, 12)
+	var harmony := ["d2+a2+f3", "bb1+f2+d3", "g1+d2+bb2", "a1+e2+c#3", "d2+a2+f3", "f2+c3+a3", "g1+d2+bb2", "a1+e2+c#3",
+		"bb1+f2+d3", "c2+g2+e3", "f2+c3+a3", "d2+a2+f3", "g1+d2+bb2", "eb2+bb2+g3", "a1+e2+c#3", "a1+e2+c#3"]
 	var roots := roots_of(harmony)
-	ostinato("main", "bass", 0, roots, "x.......x...x...", 0.4)
-	chords("main", "ooh", 0, harmony, 0.18)
-	arp("main", "koto", 0, harmony, [0, 2, 1, 2, 0, 2, 1, 2, 0, 2, 1, 2, 3, 2, 1, 2], 0.3)
-	line("main", "shaku", 0, "d5:8 f5:4 e5:4 | d5:16 | f5:6 g5:2 a5:4 c6:4 | bb5:8 a5:8 | d5:8 f5:4 a5:4 | g5:12 f5:4 | e5:4 f5:4 g5:4 e5:4 | d5:16", 0.42)
-	line("main", "shaku", 8, "a5:8 c6:4 bb5:4 | a5:16 | f5:6 g5:2 a5:4 d6:4 | c6:8 bb5:8 | a5:4 g5:4 f5:4 d5:4 | bb4:12 d5:4 | c#5:4 e5:4 a5:4 c#6:4 | d6:16", 0.42)
-	beat("main", "taiko", 8, 24, "X.......x.....x.", "d2", 0.7)
-	beat("main", "tom", 8, 24, "....x.......x.x.", "a2", 0.35)
-	line("main", "solo", 16, "bb5:4 a5:4 g5:4 d5:4 | c6:4 bb5:4 a5:4 e5:4 | a5:4 g5:4 f5:4 c5:4 | g5:8 e5:8 | f5:4 e5:4 d5:4 a4:4 | bb4:4 d5:4 f5:4 bb5:4 | a5:8 c#6:8 | d6:16", 0.36)
-	chords("main", "choir", 16, harmony.slice(16), 0.2)
-	for b in [0, 8, 16]:
-		beat("main", "boom", b, b + 1, "X", "d1", 0.8)
-	roll("main", 15, 8, 0.5)
-	# --- the second phase
-	beat("rise", "taiko", 0, 24, "X...x...X...x.x.", "d2", 0.7)
-	beat("rise", "snare", 0, 24, "....X.......X..x", "c3", 0.3)
-	beat("rise", "frame", 0, 24, "xoxoxoxoxoxoxoxo", "d4", 0.25)
-	chords("rise", "choir", 0, harmony.slice(0, 16), 0.16)
-	line("rise", "brass", 0, "d4:8 f4:4 e4:4 | d4:16 | f4:6 g4:2 a4:4 c5:4 | bb4:8 a4:8 | d4:8 f4:4 a4:4 | g4:12 f4:4 | e4:4 f4:4 g4:4 e4:4 | d4:16", 0.26)
+	chords("main", "monks", 0, harmony, 0.16)
+	ostinato("main", "contra", 0, roots, "x---------x---f-", 0.38)
+	arp("main", "koto", 0, harmony, [0, -1, 2, -1, 1, -1, -1, 2, 3, -1, -1, 2, -1, 1, -1, -1], 0.28, 5.0)
+	_heart("main", 0, 16, "d1", 0.8)
+	line("main", "shaku", 0, "a4:8 d5:8 | f5:12 d5:4 | bb4:8 d5:8 | c#5:16 | f5:10 e5:2 d5:4 | c5:16 | bb4:8 g4:8 | a4:16", 0.33)
+	line("main", "cello", 8, "f3:10 e3:2 d3:4 | e3:12 g3:4 | a3:8 c4:8 | a3:16 | bb3:12 a3:4 | g3:8 eb3:8 | e3:16 | c#3:16", 0.46)
+	line("main", "requiem", 8, "d4:16 | e4:16 | f4:16 | f4:8 a4:8 | g4:16 | g4:16 | a4:16 | a4:8 e4:8", 0.22)
+	beat("main", "toll", 0, 1, "X", "d2", 0.36)
+	beat("main", "toll", 8, 9, "X", "d2", 0.36)
+	# --- ash and fury
+	beat("rise", "taiko", 0, 16, "X..xx.x.X..xx.xx", "d2", 0.76)
+	ostinato("rise", "low", 0, roots, "x.xxxxf.x.xxxxfx", 0.4)
+	line("rise", "tuba", 0, "a2:8 d3:8 | f3:12 d3:4 | bb2:8 d3:8 | c#3:16 | f3:10 e3:2 d3:4 | c3:16 | bb2:8 g2:8 | a2:16", 0.36)
+	line("rise", "tuba", 8, "f3:10 e3:2 d3:4 | e3:12 g3:4 | a3:8 c3:8 | a2:16 | bb2:12 a2:4 | g2:8 eb3:8 | e3:16 | c#3:16", 0.36)
+	line("rise", "requiem", 0, "d4+a4:16 | d4+f4:16 | d4+g4:16 | c#4+e4:16 | f4+a4:16 | f4+c5:16 | d4+bb4:16 | e4+a4:16", 0.18)
+	chords("rise", "tremolo", 8, harmony.slice(8), 0.09)
+
+
+## XIII. THE BLACK SUN - "The Sun Went Out"
+## C# minor sinking by half-steps, 48 bpm. Not a boss's song: the sound of the
+## end of everything. A bell too big for any tower, a choir with no breath.
+## Risen: the whole orchestra, dragged behind it like a chain.
+func _black_sun() -> void:
+	setup(48, 16, 12, 13)
+	var harmony := ["c#2+g#2+e3", "c2+g2+eb3", "a1+e2+c#3", "g#1+d#2+b#2", "f#2+c#3+a3", "d2+a2+f#3",
+		"c#2+g#2+e3", "g2+d3+bb3", "f#2+c#3+a3", "e2+b2+g3", "d2+a2+f#3", "g#1+d#2+b#2"]
+	var roots := roots_of(harmony)
+	line("main", "drone", 0, "c#1:96 c#1:96", 0.24)
+	beat("main", "toll", 0, 12, "X...............", "c#1", 0.5)
+	beat("main", "gran", 0, 12, "X.o.....x.o.....", "c#1", 0.95)
+	chords("main", "monks", 0, harmony, 0.22)
+	chords("main", "organ", 0, harmony, 0.06)
+	ostinato("main", "contra", 0, roots, "x---x---x---x-f-", 0.4)
+	var a := "g#3:12 e3:4 | g3:12 eb3:4 | e3:8 a3:8 | g#3:16 | a3:8 c#4:8 | d4:12 a3:4"
+	var b := "g#4:12 c#5:4 | bb4:12 g4:4 | a4:8 c#5:8 | b4:12 g4:4 | a4:8 f#4:8 | g#4:16"
+	line("main", "cello", 0, a, 0.46)
+	line("main", "requiem", 6, b, 0.34)
+	line("main", "requiem", 6, "e4:16 | d4:16 | c#4:16 | e4:16 | d4:16 | d#4:16", 0.22)
+	line("main", "cello", 6, "c#3:16 | bb2:16 | a2:16 | b2:16 | f#3:8 d3:8 | b#2:16", 0.36)
+	line("main", "scrape", 1, "g4:28", 0.1)
+	line("main", "scrape", 7, "c#5:28", 0.09)
+	# --- the end of everything
+	beat("rise", "taiko", 0, 12, "X.xxX.x.X.xxXxxx", "c#2", 0.8)
+	beat("rise", "boom", 0, 12, "X.......x.......", "c#1", 0.4)
+	ostinato("rise", "low", 0, roots, "xxxxf.xxxxxxf.xt", 0.44)
+	line("rise", "tuba", 0, a, 0.42, -12)
+	line("rise", "tuba", 6, b, 0.4, -12)
+	line("rise", "requiem", 0, a, 0.3, 12)
+	line("rise", "requiem", 0, "c#4+e4:16 | c4+eb4:16 | c#4+e4:16 | d#4+g#4:16 | c#4+f#4:16 | d4+f#4:16", 0.2)
+	beat("rise", "knell", 0, 12, "....X.......X...", "g#3", 0.16)
 
 
 ## A HALL REVERB for a whole stem: three echoing delay lines feed the middle,
@@ -1134,11 +1220,11 @@ func _hall(mid: PackedFloat32Array, side: PackedFloat32Array) -> void:
 	var wet_side := PackedFloat32Array()
 	wet_side.resize(length)
 	wet_side.fill(0.0)
-	_comb(mid, wet_mid, int(0.0437 * RATE), 0.80, 1.0)
-	_comb(mid, wet_mid, int(0.0531 * RATE), 0.78, 1.0)
-	_comb(mid, wet_mid, int(0.0617 * RATE), 0.76, 1.0)
-	_comb(mid, wet_side, int(0.0473 * RATE), 0.79, 1.0)
-	_comb(mid, wet_side, int(0.0571 * RATE), 0.77, -1.0)
+	_comb(mid, wet_mid, int(0.0437 * RATE), 0.86, 1.0)
+	_comb(mid, wet_mid, int(0.0531 * RATE), 0.85, 1.0)
+	_comb(mid, wet_mid, int(0.0617 * RATE), 0.84, 1.0)
+	_comb(mid, wet_side, int(0.0473 * RATE), 0.86, 1.0)
+	_comb(mid, wet_side, int(0.0571 * RATE), 0.84, -1.0)
 	for i in length:
 		mid[i] += wet_mid[i] * 0.055
 		side[i] += wet_side[i] * 0.07
@@ -1150,7 +1236,7 @@ func _comb(src: PackedFloat32Array, dst: PackedFloat32Array, delay: int, feedbac
 	line.fill(0.0)
 	var pos: int = 0
 	var damp: float = 0.0
-	var warm: int = mini(int(1.5 * RATE), length)   # prime with the loop's end
+	var warm: int = mini(int(3.0 * RATE), length)   # prime with the loop's end
 	for i in range(length - warm, length):
 		var echoed: float = line[pos]
 		damp += 0.4 * (echoed - damp)

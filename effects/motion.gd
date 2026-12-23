@@ -284,7 +284,9 @@ func _watch_health() -> void:
 func _toward_foe() -> Vector2:
 	var foe: Node2D = null
 	if is_hero:
-		foe = body.get_tree().get_first_node_in_group("boss")
+		for b in body.get_tree().get_nodes_in_group("boss"):   # (of two: the nearest one alive)
+			if foe == null or foe.health <= 0.0 or (b.health > 0.0 and b.global_position.distance_squared_to(body.global_position) < foe.global_position.distance_squared_to(body.global_position)):
+				foe = b
 	elif "player" in body:
 		foe = body.player
 	if foe == null or not is_instance_valid(foe):
@@ -311,9 +313,9 @@ func _on_hero_resolved(result: String, attack: Node) -> void:
 
 
 ## A blow of ours was knocked aside.
-func recoil(dir: Vector2) -> void:
-	_offset.speed += dir * tall * 3.6
-	_bend.speed.x += signf(dir.x if absf(dir.x) > 0.1 else -_side) * 3.2
+func recoil(dir: Vector2, much: float = 1.0) -> void:
+	_offset.speed += dir * tall * 3.6 * much
+	_bend.speed.x += signf(dir.x if absf(dir.x) > 0.1 else -_side) * 3.2 * much
 	_blade.speed.x += 14.0 * (1.0 if randf() < 0.5 else -1.0)
 	_jolt = maxf(_jolt, 0.12)
 
@@ -519,7 +521,9 @@ func _watch_blade(delta: float) -> void:
 			continue
 		var shown: bool = striking and (each.node as Node2D).visible
 		if is_hero:
-			var raised: float = body.attack_windup if _state == S.ATTACK else body.critical_step_time + body.critical_windup
+			var raised: float = body.attack_windup if _state == S.ATTACK else 0.0
+			if _state == S.CRITICAL and (body.execution == null or not body.execution.cutting):
+				shown = false
 			if body._cast != "" or body.state_time <= raised:
 				shown = false   # only the cut itself leaves light (not raising the blade, an arrow or fire)
 		fx.swing(i, aim.global_position + _offset.at, _tip(each) + _offset.at, shown)

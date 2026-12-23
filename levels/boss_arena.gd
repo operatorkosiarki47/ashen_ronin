@@ -18,7 +18,8 @@ const TAUNT_REACH: float = 460.0   # walk this close and he greets you
 
 @onready var player: Node = $Player
 @onready var end_screen: CanvasLayer = $EndScreen
-var boss: Node
+var boss: Node                 # the one the fight is about (of two: the one you deal with now)
+var bosses: Array = []         # everyone in the "boss" group (levels/duo_arena.gd: two)
 var fight_over: bool = false   # the FIRST ending counts (no YOU DIED after a VICTORY)
 var run: Node                  # the Run autoload (mode: normal / hard / rush)
 var intro: Node = null         # the boss intro, while it plays
@@ -39,8 +40,10 @@ const FINISH_REACH: float = 340.0
 
 
 func _ready() -> void:
-	boss = get_tree().get_first_node_in_group("boss")
+	bosses = get_tree().get_nodes_in_group("boss").filter(func(b): return is_ancestor_of(b))
+	boss = bosses[0]
 	run = get_node_or_null("/root/Run")
+	_prepare_bosses()
 	# Potions for THIS fight (harder fights give a few more).
 	if "player_potions" in boss:
 		var extra: int = 1 if player.has_charm("extra_potion") else 0
@@ -53,39 +56,10 @@ func _ready() -> void:
 	# extra layer when he rises for the second phase (effects/music.gd).
 	var music: Node = get_node_or_null("/root/Music")
 	if music != null:
-		music.play_theme(music.key_for_scene(scene_file_path))
-		boss.fell.connect(music.hush)
-		boss.risen.connect(music.rise_up)
+		music.play_theme(_song())
 	_watch_player()
-	boss.combo_mastered.connect(_on_combo_mastered)
-	if "mind" in boss and boss.mind != null:
-		boss.mind.adapted.connect(func(tactic: String, _text: String):
-			if tactic == "arms" and boss.mind._clock > 3.0 and not get_tree().paused:
-				_taunt.call_deferred("arms")
-			elif TauntScript.ADAPT.has(tactic) and boss.mind._clock - _adapt_taunt_at > 14.0 and not fight_over and not get_tree().paused:
-				_adapt_taunt_at = boss.mind._clock
-				_taunt.call_deferred("adapt_" + tactic))
-	# Phase two: tell the player what a perfect defence now earns.
-	boss.risen.connect(func():
-		get_tree().create_timer(1.2).timeout.connect(func():
-			if is_instance_valid(boss) and not get_tree().paused:
-				_taunt("rise"))
-		if run != null and run.reckonings_enabled and player.has_flag("reckoning"):
-			GameFeel.floating_text(self, player.global_position + Vector2(0, -130), "Parry %d blows in a row to earn a RECKONING" % boss.reckoning_parries, Color(1.0, 0.8, 0.45), 18))
-	if run != null and run.finishers_enabled:
-		boss.awaits_fatality = true
-		boss.fell.connect(_on_phase_break)
-		boss.finish_him.connect(_on_finish_him)
-	boss.defeated.connect(func():
-		if fight_over and not fatality_pending:
-			return
-		fatality_pending = false
-		fatality_playing = false
-		fight_over = true
-		if music != null:
-			music.fade_out(3.0)
-		_clear_attacks()
-		_show_victory())
+	for b in bosses:
+		_wire(b)
 	player.died.connect(func():
 		if fight_over:
 			return
@@ -107,8 +81,73 @@ func _ready() -> void:
 			intro.name = "BossIntro"
 			intro.boss = boss
 			intro.place = _fight()[1] if not _fight().is_empty() else ""
+			if bosses.size() > 1:
+				intro.other = bosses[1]
+				intro.title = _fight()[0] if not _fight().is_empty() else ""
+				intro.line_key = scene_file_path.get_file().get_basename().trim_suffix("_arena")
 			intro.short = run.is_rush()
 			add_child(intro)
+
+
+## Everything one boss can set off.
+func _wire(b: Node) -> void:
+	var music: Node = get_node_or_null("/root/Music")
+	if music != null:
+		b.fell.connect(music.hush)
+		b.risen.connect(music.rise_up)
+	var place: Node = get_node_or_null("Decor")   # the arena breaks when he rises
+	if place != null and place.has_method("turn"):
+		b.risen.connect(func(): place.turn(b.global_position))
+	b.combo_mastered.connect(func():
+		if not reckoning_active and not fight_over:
+			boss = b
+		_on_combo_mastered())
+	if "mind" in b and b.mind != null:
+		b.mind.adapted.connect(func(tactic: String, _text: String):
+			if tactic == "arms" and b.mind._clock > 3.0 and not get_tree().paused:
+				_taunt.call_deferred("arms", b)
+			elif TauntScript.ADAPT.has(tactic) and b.mind._clock - _adapt_taunt_at > 14.0 and not fight_over and not get_tree().paused:
+				_adapt_taunt_at = b.mind._clock
+				_taunt.call_deferred("adapt_" + tactic, b))
+	# Phase two: tell the player what a perfect defence now earns.
+	b.risen.connect(func():
+		get_tree().create_timer(1.2).timeout.connect(func():
+			if is_instance_valid(b) and not get_tree().paused:
+				_taunt("rise", b))
+		if run != null and run.reckonings_enabled and player.has_flag("reckoning"):
+			GameFeel.floating_text(self, player.global_position + Vector2(0, -130), "Parry %d blows in a row to earn a RECKONING" % b.reckoning_parries, Color(1.0, 0.8, 0.45), 18))
+	if run != null and run.finishers_enabled:
+		b.awaits_fatality = bosses.size() == 1   # (of two: only the last one left kneels)
+		b.fell.connect(_on_phase_break)
+		b.finish_him.connect(_on_finish_him)
+	b.defeated.connect(_on_boss_defeated.bind(b))
+
+
+func _on_boss_defeated(_who: Node) -> void:
+	if fight_over and not fatality_pending:
+		return
+	fatality_pending = false
+	fatality_playing = false
+	fight_over = true
+	var music: Node = get_node_or_null("/root/Music")
+	if music != null:
+		music.fade_out(3.0)
+	_clear_attacks()
+	_show_victory()
+
+
+## Before anything is measured (two at once: levels/duo_arena.gd).
+func _prepare_bosses() -> void:
+	pass
+
+
+## Which theme plays, and whose lines, epitaph and memory a boss uses.
+func _song() -> String:
+	return get_node("/root/Music").key_for_scene(scene_file_path)
+
+
+func _key(_who: Node = null) -> String:
+	return scene_file_path.get_file().get_basename().trim_suffix("_arena")
 
 
 ## Hard mode and boss rush change the numbers before the fight starts.
@@ -177,7 +216,7 @@ func _physics_process(delta: float) -> void:
 func _exit_tree() -> void:
 	_remember_mind()
 	var music: Node = get_node_or_null("/root/Music")
-	if music != null and music.current == music.key_for_scene(scene_file_path):
+	if music != null and music.current == _song():
 		music.fade_out(0.4)
 
 
@@ -197,8 +236,9 @@ func _fight() -> Array:
 	for f in MainMenuScript.FIGHTS:
 		if f[2] == scene_file_path:
 			return f
-	if MainMenuScript.SECRET_FIGHT[2] == scene_file_path:
-		return MainMenuScript.SECRET_FIGHT
+	for f in [MainMenuScript.SECRET_FIGHT, MainMenuScript.LAST_FIGHT] + MainMenuScript.DUOS:
+		if f[2] == scene_file_path:
+			return f
 	return []
 
 
@@ -276,6 +316,10 @@ func _stats_line() -> String:
 
 
 # ============================ ENDINGS ============================
+func _fallen() -> String:
+	return "%s has fallen." % boss.display_name.capitalize()
+
+
 func _show_victory() -> void:
 	_remember_mind()
 	if run != null and run.is_rush():
@@ -283,7 +327,7 @@ func _show_victory() -> void:
 		return
 	var hard: bool = run != null and run.is_hard()
 	var rank: String = rank_for(stats, par_time())
-	var text: String = "%s has fallen." % boss.display_name.capitalize()
+	var text: String = _fallen()
 	var first_time: bool = Progress.mark_defeated(scene_file_path)
 	var best: Dictionary = Progress.submit_record(scene_file_path, hard, stats.time, rank)
 	text += "\n" + _stats_line()
@@ -298,11 +342,17 @@ func _show_victory() -> void:
 		text += "\nNEW BEST RANK"
 	if hard and best.first:
 		text += "\nHard mode conquered."
-	elif not hard and first_time and scene_file_path != MainMenuScript.SECRET_FIGHT[2]:
+	elif not hard and first_time and MainMenuScript.on_ladder(scene_file_path):
 		text += "\nHard mode unlocked for this foe."
 	var next: Array = MainMenuScript.next_fight_after(scene_file_path)
 	if scene_file_path == MainMenuScript.SECRET_FIGHT[2]:
 		text += "\nYour shadow lies still on the Ashen Peak."
+		if first_time:
+			text += "\nAbove it, the BLACK SUN has opened its eye.  It waits at the foot of the Journey."
+	elif scene_file_path == MainMenuScript.LAST_FIGHT[2]:
+		text += "\nThere is no light left to be afraid of.  It is over."
+	elif not MainMenuScript.on_ladder(scene_file_path):
+		text += _more_lines(first_time)
 	elif next.is_empty():
 		if MainMenuScript.slain_count() == MainMenuScript.boss_count() and first_time:
 			text += "\nAll eleven have fallen. The path is yours.\nBOSS RUSH is open."
@@ -313,6 +363,11 @@ func _show_victory() -> void:
 	_win_achievements(rank)
 	end_screen.show_rank(rank, RANK_COLORS[rank])
 	end_screen.show_result("VICTORY" if not hard else "VICTORY  (HARD)", Color(1.0, 0.85, 0.3), text, 2.0)
+
+
+## (levels/duo_arena.gd: which pair opens next.)
+func _more_lines(_first_time: bool) -> String:
+	return ""
 
 
 func _show_death() -> void:
@@ -400,7 +455,7 @@ func _on_combo_mastered() -> void:
 	get_tree().paused = true
 	var qte = QteScript.new()
 	qte.name = "Reckoning"
-	var entry: Array = QteScript.pick(get_node("/root/Music").key_for_scene(scene_file_path), _last_trial)
+	var entry: Array = QteScript.pick(_key(boss), _last_trial)
 	_last_trial = entry[0] + entry[1]
 	qte.setup(entry)
 	qte.speed = 1.15 if run.is_hard() else 1.0
@@ -541,7 +596,7 @@ func _on_finish_him() -> void:
 	_finisher.arena = self
 	_finisher.boss = boss
 	_finisher.player = player
-	_finisher.boss_key = music.key_for_scene(scene_file_path) if music != null else "warden"
+	_finisher.boss_key = _key(boss)
 	add_child(_finisher)
 	_finisher.show_finish_him()
 
@@ -571,15 +626,17 @@ func _apply_modifiers() -> void:
 	if run.has_mod("one_hit"):
 		player.damage_taken_scale = 1000.0
 	if run.has_mod("frenzy"):
-		boss.windup_scale *= 0.67
-		boss.idle_time *= 0.6
-		boss.recover_time *= 0.6
-		boss.move_speed *= 1.5
+		for b in bosses:
+			b.windup_scale *= 0.67
+			b.idle_time *= 0.6
+			b.recover_time *= 0.6
+			b.move_speed *= 1.5
 	if run.has_mod("no_knives"):
 		player.max_knives = 0
 		player.knives = 0
 	if run.has_mod("iron_stance"):
-		boss.max_posture *= 2.0
+		for b in bosses:
+			b.max_posture *= 2.0
 
 
 # ============================ ACHIEVEMENTS ============================
@@ -621,6 +678,12 @@ func _win_achievements(rank: String) -> void:
 			Progress.unlock("ashen_death")
 	if scene_file_path == M.SECRET_FIGHT[2]:
 		Progress.unlock("shadow")
+	if scene_file_path == M.LAST_FIGHT[2]:
+		Progress.unlock("black_sun")
+	if bosses.size() > 1:
+		Progress.unlock("two_graves")
+		if M.DUOS.all(func(d): return Progress.is_defeated(d[2])):
+			Progress.unlock("every_pair")
 	# weapons and charms
 	var wid: String = str(player.weapon_id)
 	var per_weapon := {"odachi": "heavy_hand", "daggers": "thousand_cuts", "yari": "long_reach", "talisman": "ash_sorcerer", "kusarigama": "chain_reaper", "fists": "iron_knuckles", "bow": "far_sight"}
@@ -636,7 +699,7 @@ func _count_fatality() -> void:
 	var music: Node = get_node_or_null("/root/Music")
 	if music == null:
 		return
-	Progress.add_to_list("fatalities", music.key_for_scene(scene_file_path))
+	Progress.add_to_list("fatalities", _key(boss))
 	var done: Array = Progress.totals.get("fatalities", [])
 	for f in MainMenuScript.FIGHTS:
 		if not music.key_for_scene(f[2]) in done:
@@ -646,26 +709,27 @@ func _count_fatality() -> void:
 
 # ============================ TAUNTS ============================
 ## The boss spits a line at you (effects/taunts.gd). Returns it ("" if none).
-func _taunt(when: String) -> String:
+func _taunt(when: String, who: Node = null) -> String:
+	if who == null:
+		who = boss
 	if run != null and run.is_training():
 		return ""
 	if not get_node("/root/Settings").taunts or (run != null and not run.taunts_enabled):
 		return ""
-	var music: Node = get_node_or_null("/root/Music")
-	var key: String = music.key_for_scene(scene_file_path) if music != null else ""
+	var key: String = _key(who)
 	var line: String = TauntScript.pick(key, when)
 	if when.begins_with("adapt_"):
 		line = TauntScript.ADAPT[when.trim_prefix("adapt_")].pick_random()
 	if when == "arms":
 		var lines: Array = TauntScript.ARMS.get(str(player.weapon_id), [])
 		line = "" if lines.is_empty() else lines.pick_random()
-	if when == "meet" and "mind" in boss and boss.mind != null and boss.mind.familiarity() > 0:
+	if when == "meet" and "mind" in who and who.mind != null and who.mind.familiarity() > 0:
 		var again: Array = TauntScript.AGAIN.get(key, [])
 		if not again.is_empty():
 			line = again.pick_random()   # he remembers you
-		if boss.mind.has("arms") and randf() < 0.5:
+		if who.mind.has("arms") and randf() < 0.5:
 			line = TauntScript.ARMS.get(str(player.weapon_id), [line]).pick_random()   # ...and your weapon
-	if line == "" or boss == null or not is_instance_valid(boss):
+	if line == "" or who == null or not is_instance_valid(who):
 		return ""
 	var old: Node = get_node_or_null("Taunt")
 	if old != null:
@@ -673,9 +737,9 @@ func _taunt(when: String) -> String:
 		old.queue_free()
 	var bubble = TauntBubbleScript.new()
 	bubble.name = "Taunt"
-	bubble.target = boss
+	bubble.target = who
 	bubble.text = line
-	bubble.head = boss.head_height
+	bubble.head = who.head_height
 	bubble.voice = key
 	add_child(bubble)
 	return line
@@ -689,24 +753,25 @@ var _mind_saved: bool = false
 var _adapt_taunt_at: float = -99.0   # (his clock: he doesn't comment on everything)
 
 func _restore_mind() -> void:
-	if not Progress.persist:
-		return   # (tests: every fight starts from a stranger)
-	if boss == null or not "mind" in boss or boss.mind == null:
+	if Progress.persist:   # (tests: every fight starts from a stranger)
+		for b in bosses:
+			_wake_mind(b)
+
+
+func _wake_mind(b: Node) -> void:
+	if b == null or not "mind" in b or b.mind == null:
 		return
-	var music: Node = get_node_or_null("/root/Music")
-	if music == null:
-		return
-	var known: Dictionary = Progress.mind_state(music.key_for_scene(scene_file_path))
-	boss.mind.restore(known)
-	if boss.mind.familiarity() > 0:
-		var note: String = "%s REMEMBERS YOU" % boss.short_name
+	var known: Dictionary = Progress.mind_state(_key(b))
+	b.mind.restore(known)
+	if b.mind.familiarity() > 0:
+		var note: String = "%s REMEMBERS YOU" % b.short_name
 		get_tree().create_timer(1.2).timeout.connect(func():
-			if is_instance_valid(boss) and boss.health > 0.0:
-				GameFeel.floating_text(self, boss.global_position + Vector2(0, -boss.head_height - 50), note, Color(0.75, 0.6, 1.0), 22))
-	elif known.is_empty() and boss.mind.hear(Progress.minds.values()):
+			if is_instance_valid(b) and b.health > 0.0:
+				GameFeel.floating_text(self, b.global_position + Vector2(0, -b.head_height - 50), note, Color(0.75, 0.6, 1.0), 22))
+	elif known.is_empty() and b.mind.hear(Progress.minds.values()):
 		get_tree().create_timer(1.2).timeout.connect(func():
-			if is_instance_valid(boss) and boss.health > 0.0:
-				GameFeel.floating_text(self, boss.global_position + Vector2(0, -boss.head_height - 50), "%s HAS HEARD OF YOU" % boss.short_name, Color(0.75, 0.6, 1.0), 22))
+			if is_instance_valid(b) and b.health > 0.0:
+				GameFeel.floating_text(self, b.global_position + Vector2(0, -b.head_height - 50), "%s HAS HEARD OF YOU" % b.short_name, Color(0.75, 0.6, 1.0), 22))
 
 
 func _remember_mind() -> void:
@@ -714,7 +779,7 @@ func _remember_mind() -> void:
 		return
 	if _mind_saved or boss == null or not is_instance_valid(boss) or not "mind" in boss or boss.mind == null:
 		return
-	if run != null and (run.mode != "normal" or not run.modifiers.is_empty()):
+	if bosses.size() > 1 or (run != null and (run.mode != "normal" or not run.modifiers.is_empty())):
 		return
 	var music: Node = get_node_or_null("/root/Music")
 	if music == null:

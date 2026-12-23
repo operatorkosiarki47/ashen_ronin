@@ -148,6 +148,24 @@ const LINES: Dictionary = {
 			"Silence. Finally. You talked too much for a corpse.",
 		],
 	},
+	"black_sun": {
+		"meet": [
+			"I ATE EVERY MORNING THERE EVER WAS. YOU ARE NOT EVEN BREAKFAST.",
+			"THEY PRAYED TO ME FOR A THOUSAND YEARS. I NEVER GAVE A SHIT.",
+			"ELEVEN GRAVES TO REACH ME. YOU COULD HAVE STAYED IN BED AND DIED THERE.",
+		],
+		"kill": [
+			"NOBODY WILL REMEMBER. NOBODY IS LEFT TO.",
+			"ALL THAT WAY. ALL THAT BLOOD. FOR FUCK ALL.",
+			"LIE DOWN. IT WAS ALWAYS GOING TO BE DARK.",
+			"YOU BURNED FOR A MOMENT. IT WAS PATHETIC.",
+		],
+		"rise": [
+			"DID YOU THINK IT WAS SLEEPING? IT WAS BORED.",
+			"LOOK UP, YOU LITTLE SHIT. LOOK AT ME.",
+			"I HAVE BURNED OUT BEFORE. IT NEVER LASTS.",
+		],
+	},
 	"ronin": {
 		"meet": [
 			"Look at me. This is what you are under the hat: nothing.",
@@ -177,6 +195,7 @@ const AGAIN: Dictionary = {
 	"reaper": ["Your soul already knows the way to me. Stop resisting.", "I kept your grave open. It missed you."],
 	"fox": ["Hiii again, dumbass! I learned all your moves. All two of them.", "Same tricks? Ha! I'll be behind you before you blink."],
 	"toller": ["The bell remembers you. It's been tolling your name all night.", "Back to the belfry, little corpse? Your rope is ready."],
+	"black_sun": ["I REMEMBER THE TASTE OF YOU. ASH, AND EXCUSES.", "AGAIN. YOU COME BACK LIKE A FUCKING RASH."],
 	"ronin": ["I learned from you. I'm always learning from you.", "Every time you die, I get better. Thank you."],
 }
 
@@ -195,6 +214,7 @@ const TALK: Dictionary = {
 	"reaper": [0.044, 4, 0.05, 0.0],    # dead slow
 	"fox": [0.017, 2, 0.22, -2.0],      # rapid, giggly
 	"toller": [0.040, 4, 0.04, 1.0],    # tolling
+	"black_sun": [0.046, 4, 0.03, 2.0],  # from everywhere at once
 	"ronin": [0.030, 3, 0.07, 0.0],     # your own pace
 }
 
@@ -307,6 +327,11 @@ const X_LINES: Dictionary = {
 		"meet": ["The bell tolls for every idiot who thought he was right. Ding, dumbass.", "I've heard your argument. The bell is louder, and smarter.", "Ring ring. That's your last reply."],
 		"kill": ["Ding dong, your take is dead.", "Ring it once for the corpse. Twice for the ratio.", "The whole town heard you lose. Every fucking bell."],
 		"rise": ["The bell isn't done ringing. Neither am I.", "Second toll. Louder. For the idiots in the back."],
+	},
+	"black_sun": {
+		"meet": ["YOU HAVE A SWORD AND A HAT. I HAVE THE FUCKING SKY.", "ANOTHER ONE WHO THINKS THE STORY IS ABOUT HIM."],
+		"kill": ["DELETED.", "NO ONE IS COMING TO READ YOUR LAST WORDS."],
+		"rise": ["THAT WAS THE POLITE VERSION OF ME."],
 	},
 	"ronin": {
 		"meet": ["Look at you. Every bad take you ever had, holding a sword.", "I'm your alt account, and I'm better at this than you.", "I've read all your drafts. They're shit."],

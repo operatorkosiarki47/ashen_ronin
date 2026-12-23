@@ -100,7 +100,7 @@ func _build() -> void:
 			high = 100.0
 		["statue", "shrine"]: names = ["Saint_thorns"]
 		["statue", "crypt"]: names = ["Saint_angel"]
-		["statue", "peak"]: names = ["Saint_headless"]
+		["statue", "peak"], ["statue", "eclipse"]: names = ["Saint_headless"]
 	if kind == "menhir" and height > 160.0:
 		names = names.slice(0, 1)
 	var sx: float = footprint.x / wide

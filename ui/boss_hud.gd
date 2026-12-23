@@ -8,6 +8,8 @@ extends CanvasLayer
 const Gothic = preload("res://ui/gothic.gd")
 
 @export var boss_path: NodePath
+## Two at once: -1 = the left half of the screen, 1 = the right one.
+@export var side: int = 0
 
 @onready var boss: Node = get_node(boss_path)
 @onready var name_label: Label = $Root/Name
@@ -60,6 +62,11 @@ func _ready() -> void:
 	_marks.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_marks.draw.connect(_draw_marks)
 	$Root.add_child(_marks)
+	if side != 0:
+		$Root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		$Root.size = get_viewport().get_visible_rect().size
+		mind_label.visible = false
+		_stand_aside(0.0)
 
 
 func _process(delta: float) -> void:
@@ -70,7 +77,7 @@ func _process(delta: float) -> void:
 	mind_label.text = ("ADAPTED:  " + learned) if learned != "" else ""
 	var risen: bool = "second_phase" in boss and boss.second_phase
 	phase_label.visible = boss.enraged
-	phase_label.text = "SECOND PHASE" if risen else "ENRAGED"
+	phase_label.text = "ENRAGED" if not risen else ("GRIEVING" if boss.get("grieving") == true else ("LAST PHASE" if boss.phase > 2 else "SECOND PHASE"))
 	# Hidden once it's dead for good (not while it lies there, about to rise).
 	visible = boss.health > 0.0 or boss.state == 10   # 10 = REBORN
 	# The damage you just did.
@@ -79,6 +86,10 @@ func _process(delta: float) -> void:
 		_damage = (_damage if _damage_t < 1.6 else 0.0) + _seen - boss.health
 		_damage_t = 0.0
 	_seen = boss.health
+	if side != 0 and _alone < 1.0 and boss.get("grieving") == true:
+		_alone = minf(_alone + delta / 0.8, 1.0)
+		_stand_aside(_alone)
+		mind_label.visible = _alone >= 1.0
 	# He rises into view.
 	if _in < 1.0:
 		_in = minf(_in + delta / 0.9, 1.0)
@@ -86,13 +97,27 @@ func _process(delta: float) -> void:
 	_marks.queue_redraw()
 
 
+## Two bars side by side, clear of the hero's flask and knives. Once he is
+## alone (`alone` 0..1) his bar grows and takes the middle.
+var _alone: float = 0.0
+
+func _stand_aside(alone: float) -> void:
+	var screen: Vector2 = $Root.size
+	var a: float = smoothstep(0.0, 1.0, alone)
+	var k: float = lerpf(0.66, 1.0, a)
+	var middle: float = lerpf(screen.x * 0.595 + side * screen.x * 0.194, screen.x * 0.5, a)
+	$Root.scale = Vector2(k, k)
+	$Root.position = Vector2(middle - screen.x * 0.5 * k, screen.y * (1.0 - k) - 4.0 * (1.0 - a))
+
+
 func _draw_marks() -> void:
 	# Lives: one black sun each; a spent one is only a scratch.
 	var risen: bool = "second_phase" in boss and boss.second_phase
-	var lives: int = 2 if boss.get("rises_again") == true or risen else 1
+	var lives: int = boss.phases if boss.get("rises_again") == true or (risen and boss.get("grieving") != true) else 1
+	var spent: int = boss.phase - 1 if risen else 0
 	for i in lives:
 		var at := Vector2(-288 + i * 20.0, -56)
-		if risen and i == lives - 1:
+		if lives > 1 and i >= lives - spent:
 			_marks.draw_line(at + Vector2(-4, 4), at + Vector2(4, -4), Color(Gothic.DIM, 0.8), 1.4, true)
 			_marks.draw_line(at + Vector2(-4, -4), at + Vector2(4, 4), Color(Gothic.DIM, 0.8), 1.4, true)
 			continue

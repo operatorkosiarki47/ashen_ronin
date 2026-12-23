@@ -18,7 +18,7 @@ const LIST := {
 	"vanish": [2, -15.0], "chain": [3, -16.0], "toll": [1, -9.0], "ice_form": [2, -15.0], "ice_break": [2, -11.0], "explosion": [2, -6.5],
 	"tell_warden": [1, -15.0], "tell_jailer": [1, -16.0], "tell_rhino": [1, -14.0], "tell_archer": [1, -16.0], "tell_duelist": [1, -17.0],
 	"tell_monk": [1, -15.0], "tell_widow": [1, -16.0], "tell_shaman": [1, -15.0], "tell_reaper": [1, -15.0], "tell_fox": [1, -15.0],
-	"tell_toller": [1, -15.0], "tell_ronin": [1, -15.0],
+	"tell_toller": [1, -15.0], "tell_ronin": [1, -15.0], "tell_black_sun": [1, -13.5],
 	# finishers
 	"gong": [1, -11.0], "sheathe": [1, -17.0], "blood_spray": [2, -13.0], "heartbeat": [1, -12.0], "big_whoosh": [2, -13.0], "crumble": [1, -12.0],
 	# weapons
@@ -31,7 +31,7 @@ const LIST := {
 	"amb_wind": [1, -17.0], "amb_fire": [1, -20.0], "amb_rain": [1, -17.0], "amb_cave": [1, -18.0], "amb_forest": [1, -19.0],
 	# boss voices
 	"voice_warden": [5, -16.0], "voice_jailer": [5, -16.0], "voice_rhino": [5, -16.0], "voice_archer": [5, -16.0], "voice_duelist": [5, -16.0], "voice_monk": [5, -16.0],
-	"voice_widow": [5, -16.0], "voice_shaman": [5, -16.0], "voice_reaper": [5, -16.0], "voice_fox": [5, -16.0], "voice_toller": [5, -16.0], "voice_ronin": [5, -16.0],
+	"voice_widow": [5, -16.0], "voice_shaman": [5, -16.0], "voice_reaper": [5, -16.0], "voice_fox": [5, -16.0], "voice_toller": [5, -16.0], "voice_ronin": [5, -16.0], "voice_black_sun": [5, -15.0],
 }
 
 
@@ -682,6 +682,15 @@ func s_tell_ronin() -> void:   # an inch of steel leaves the scabbard
 	hall(0.4, 2.2, 3400.0, 1.2)
 
 
+func s_tell_black_sun() -> void:   # the light is drawn in: a breath backwards, then a struck bell under the earth
+	begin(2.0)
+	lay(noise(0.7, [[0.0, 240.0], [0.7, 2300.0]], 2.4, [[0.0, 0.0], [0.6, 1.0], [0.68, 0.9], [0.7, 0.0]], "band", 0.5), 0.0, 0.8)
+	snap(0.7, 0.6)
+	modal(0.7, 98.0, BELL, 0.6, 1.8, 1500.0, 0.004, 0.7)
+	modal(0.7, 49.0, [1.0, 1.5], 0.5, 1.6, 500.0, 0.006)
+	hall(0.5, 2.8, 2200.0, 1.2)
+
+
 # ============================ FINISHERS ============================
 func s_gong() -> void:
 	begin(5.0)
@@ -993,6 +1002,7 @@ const VOICES := {
 	"fox":     [285.0, 1.22, 1.3, 0.12, 0.35, 0.25, 1.5, 0.2, 0.25, 1.1, 0.0],
 	"toller":  [69.0, 0.92, 0.8, 0.27, 0.25, 0.4, 1.2, 0.3, 0.4, 2.2, 0.3],
 	"ronin":   [98.0, 0.93, 0.94, 0.19, 0.5, 0.5, 0.94, 0.6, 0.36, 1.7, 0.0],
+	"black_sun": [41.0, 0.9, 0.7, 0.36, 0.9, 0.55, 1.19, 0.8, 0.6, 3.0, 0.22],
 }
 const VOWELS := [[560.0, 1100.0], [430.0, 1750.0], [310.0, 2050.0], [480.0, 860.0], [340.0, 760.0]]
 
