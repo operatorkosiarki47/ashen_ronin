@@ -149,20 +149,17 @@ func run() -> void:
 	check("two at once: BOTH have studied you", arena.bosses.all(func(b): return b.mind.familiarity() >= 2))
 
 	# ---------------- DIFFICULTY ----------------
-	arena = await open("warden")
-	var easy: float = arena.boss.max_health
-	runn.difficulty_enabled = true
 	for who in ["warden", "fox"]:
+		runn.mode = "normal"
 		arena = await open(who)
-		check("%s: harder (health %d, you take x%.2f, windups x%.2f)" % [who, arena.boss.max_health, arena.get_node("Player").damage_taken_scale, arena.boss.windup_scale],
-			arena.get_node("Player").damage_taken_scale >= 1.25 and arena.boss.windup_scale < 1.0)
-		if who == "warden":
-			check("...more health than the plain numbers", arena.boss.max_health > easy * 1.1)
-	runn.mode = "hard"
-	arena = await open("fox")
-	check("hard: windups never under the floor (x%.2f)" % arena.boss.windup_scale, arena.boss.windup_scale >= runn.WINDUP_FLOOR - 0.001)
+		var plain_health: float = arena.boss.max_health
+		check("%s, normal: his plain numbers (health %d)" % [who, plain_health],
+			is_equal_approx(arena.get_node("Player").damage_taken_scale, 1.0) and arena.boss.windup_scale == 1.0 and arena.boss.mind.rest_factor() == 1.0)
+		runn.mode = "hard"
+		arena = await open(who)
+		check("%s, hard: health %d, you take x%.2f, windups x%.2f" % [who, arena.boss.max_health, arena.get_node("Player").damage_taken_scale, arena.boss.windup_scale],
+			arena.boss.max_health > plain_health * 1.1 and arena.get_node("Player").damage_taken_scale >= 1.25 and arena.boss.windup_scale < 1.0 and arena.boss.windup_scale >= 0.9 and arena.boss.mind.fierce)
 	runn.mode = "normal"
-	runn.difficulty_enabled = false
 
 	# ---------------- THE RECKONING ----------------
 	for who in ["warden", "ronin"]:

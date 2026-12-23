@@ -157,32 +157,23 @@ func _apply_mode() -> void:
 		room.player = player
 		add_child.call_deferred(room)
 		return
-	_apply_difficulty()
 	if run.is_hard():
-		boss.max_health *= run.HARD_BOSS_HEALTH
-		boss.health = boss.max_health
-		boss.windup_scale = maxf(boss.windup_scale * run.HARD_WINDUP, run.WINDUP_FLOOR)
-		boss.idle_time *= run.HARD_PAUSES
-		player.damage_taken_scale *= run.HARD_DAMAGE_TAKEN
+		_apply_hard()
 	# (Every fight starts with the same 3 potions: normal, hard and the rush.)
 	_apply_modifiers()
 
 
-## The foe's place on the ladder decides how hard he is (Run.DIFFICULTY). The
-## rush is eleven fights on one supply of potions: there it stays at the start.
-func _apply_difficulty() -> void:
-	if not run.difficulty_enabled:
-		return
+## Hard mode: his place on the ladder decides how much harder (Run.HARD).
+func _apply_hard() -> void:
 	var rung: int = int(_fight()[4]) if _fight().size() > 4 else 3
-	if run.is_rush():
-		rung = mini(rung, 2)
-	var d: Array = run.DIFFICULTY[clampi(rung, 1, 5)]
+	var d: Array = run.HARD[clampi(rung, 1, 5)]
 	for b in bosses:
 		b.max_health *= d[0]
 		b.health = b.max_health
 		b.max_posture *= d[1]
 		b.windup_scale *= d[3]
 		b.idle_time *= d[4]
+		b.mind.fierce = true
 	player.damage_taken_scale *= d[2]
 
 

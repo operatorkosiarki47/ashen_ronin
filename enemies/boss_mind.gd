@@ -80,7 +80,9 @@ const PLANS := {
 const PLAN_BLOWS: int = 6
 const PLAN_GOOD: float = 0.35
 ## However many tactics are on, its pauses never get shorter than this (except in a rush).
-const MIN_TEMPO: float = 0.4
+const MIN_TEMPO: float = 0.45
+const FIERCE_TEMPO: float = 0.4
+var fierce: bool = false      # hard mode: knowing you also makes him rest less
 ## Tips for the YOU DIED screen: what it adapted to, and how to beat that.
 const TIPS := {
 	"timing": "It learned your deflect timing and now HOLDS some strikes. Wait for the white flash, not the rhythm.",
@@ -558,7 +560,7 @@ func tempo() -> float:
 		t *= 1.15
 	if _expects_drink():
 		t *= 0.6
-	return maxf(t, MIN_TEMPO)
+	return maxf(t, FIERCE_TEMPO if fierce else MIN_TEMPO)
 
 
 ## READS TIMING: a windup is sometimes held longer, so the rhythm you
@@ -603,6 +605,8 @@ func windup_factor(base: float = 0.0) -> float:
 ## How long it catches its breath after a combo, times this: less, if you
 ## always take that as an invitation. Never so short that you can't cut twice.
 func rest_factor() -> float:
+	if not fierce:
+		return 1.0
 	return maxf(1.0 - 0.18 * float(has("greed")) - 0.12 * float(has("count")) - 0.1 * insight(), 0.65)
 
 
