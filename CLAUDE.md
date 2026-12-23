@@ -11,7 +11,7 @@
 ## Commands (Git Bash)
 - Godot console: `/c/Users/HP Omen/Desktop/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win64_console.exe`
 - Compile check (also needed after adding a `class_name`): `"$G" --headless --path . --import`
-- **All tests, in parallel (~2.5 min):** `tests/run_tests.sh` · some tests only: `tests/run_tests.sh fox music` · `-j N` jobs (default 6)
+- **All tests, in parallel (~1.5 min):** `tests/run_tests.sh` · some tests only: `tests/run_tests.sh fox music` (without music ~50 s) · `-j N` jobs (default 8; 12 is no faster) · `--real` = normal speed. Tests run with `--fixed-fps 60` (game steps without waiting for the clock); a file that fails that way is re-run at normal speed and that result counts. In the script: `REAL` = files that need real time, `PARTS` = long files split into pieces (`-- part=k/n`, see test_music.gd). In game code use game time (delta, physics frames), not `Time.get_ticks_msec()`, for anything that decides behaviour.
 - One test: `"$G" --headless --path . -s res://tests/test_X.gd`
 - Screenshot: run non-headless with `SHOT_DIR` set and ON THE SECOND SCREEN (`--position -1700,80`; user rule for any test window), then `root.get_viewport().get_texture().get_image().save_png(...)`. Delete temporary `tests/_*.gd` (and `.uid`) files afterwards.
 - No Python. Use perl or sed. In perl replacements, escape `@` and `$` (`\@export`, `\$Node`). For non-ASCII text (Ō, ·, —) run perl with `-CSD -Mutf8`: a plain perl edit that inserts a `\x{...}` character re-encodes the whole file and garbles every existing symbol.

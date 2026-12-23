@@ -514,7 +514,7 @@ var _way_until: float = 0.0
 
 ## The way to walk to a spot, thought over a few times a second.
 func _way_to(spot: Vector2) -> Vector2:
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)   # (game time: right in fast tests too)
 	if now >= _way_until or _way == Vector2.ZERO:
 		var caught: bool = _way != Vector2.ZERO and now < _way_until + 0.2 and get_real_velocity().length() < 15.0   # snagged on a corner
 		_way_until = now + (0.3 if caught else 0.12)

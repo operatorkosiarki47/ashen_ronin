@@ -1,6 +1,8 @@
 extends SceneTree
 ## BOSS MUSIC: every boss has his own theme, and it follows the fight.
-## (Builds all 11 themes, so it takes about a minute.)
+## (Builds every theme, which is slow: tests/run_tests.sh runs it in PARTS side
+## by side, "-- part=2/7". Part 1 = the fight and the settings, the others share
+## the themes. Without a part: everything.)
 ## Run (from the project folder):
 ##   Godot_console.exe --headless --path . -s res://tests/test_music.gd
 
@@ -36,6 +38,21 @@ func wait(seconds: float) -> void:
 
 func run() -> void:
 	music = root.get_node("Music")
+	var part := 0
+	var parts := 0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("part="):
+			part = int(a.get_slice("=", 1).get_slice("/", 0))
+			parts = int(a.get_slice("/", 1))
+	if part != 1:
+		themes(part, parts)
+	if part <= 1:
+		await fight()
+	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])
+	quit(failures)
+
+
+func fight() -> void:
 	check("tests never build music in the background", not music.background)
 
 	# ---------------- ONE THEME PER BOSS ----------------
@@ -47,10 +64,21 @@ func run() -> void:
 		titles[music.theme_title(key)] = true
 	check("every boss on the ladder has his own theme, plus the menu and the two secret fights (%d)" % Composer.THEMES.size(), all_have and Composer.THEMES.size() == MainMenu.boss_count() + 3 and Composer.THEMES.has("menu") and Composer.THEMES.has("ronin") and Composer.THEMES.has("black_sun"))
 	check("...each with its own title", titles.size() == MainMenu.boss_count())
-
 	var tempos := {}
-	var shapes := {}
+	var find := RegEx.create_from_string("\\n\\tsetup\\(([0-9.]+)")
+	for m in find.search_all(FileAccess.get_file_as_string("res://effects/music_composer.gd")):
+		tempos[float(m.get_string(1))] = true
+	check("the themes have different tempos (%d different)" % tempos.size(), tempos.size() >= 9)
+	await in_a_fight()
+
+
+## The themes of this part (parts 2..n share them; no parts = all).
+func themes(part: int, parts: int) -> void:
+	var turn := -1
 	for key in Composer.THEMES:
+		turn += 1
+		if parts > 1 and turn % (parts - 1) != part - 2:
+			continue
 		var t0 := Time.get_ticks_msec()
 		var r: Dictionary = Composer.new().compose(key)
 		var ms := Time.get_ticks_msec() - t0
@@ -72,16 +100,15 @@ func run() -> void:
 			sum_rise += rise[i] * rise[i]
 		var n: float = r.length / 3.0
 		var seconds: float = r.length / float(Composer.RATE)
-		tempos[r.bpm] = true
-		shapes[int(seconds)] = true
 		check("%s \"%s\": %.0f s at %d bpm, built in %.1f s" % [key, music.theme_title(key), seconds, r.bpm, ms / 1000.0],
 			seconds > 30.0 and seconds < 70.0)
 		check("...main layer has music in it (loudness %.2f), never silent for long" % sqrt(sum_main / n), sqrt(sum_main / n) > 0.08 and quiet_seconds <= 1)
 		check("...the second-phase layer adds to it (%.2f)" % sqrt(sum_rise / n), sqrt(sum_rise / n) > 0.03)
 		check("...never too loud for the speakers (peak %.2f)" % peak, peak <= 1.0)
-	check("the themes have different tempos (%d different)" % tempos.size(), tempos.size() >= 9)
 
-	# ---------------- IN A FIGHT ----------------
+
+# ---------------- IN A FIGHT ----------------
+func in_a_fight() -> void:
 	var t0 := Time.get_ticks_msec()
 	music.build_now("warden")
 	print("      (warden theme built for playback in %d ms)" % (Time.get_ticks_msec() - t0))
@@ -146,5 +173,3 @@ func run() -> void:
 	settings.set_music_volume(0.7)
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings_%d.cfg" % OS.get_process_id()))
-	print("\n%s: %d failure(s)" % ["ALL PASSED" if failures == 0 else "SOME FAILED", failures])
-	quit(failures)
