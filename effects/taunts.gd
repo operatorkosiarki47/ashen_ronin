@@ -325,3 +325,16 @@ const POTION: Array = [
 	"Ratio'd so hard you need medicine.",
 	"Sip your cope, it won't help.",
 ]
+
+## Said by any boss when he works out a habit of yours (BossMind tactics).
+const ADAPT: Dictionary = {
+	"timing": ["Same parry rhythm every fucking time. Watch this.", "Nice parry. I've seen it forty times now, dumbass."],
+	"bait": ["You flinch before I even swing, you twitchy little shit.", "Mashing parry like a panicked idiot. I'll just wait."],
+	"dodge": ["Roll, roll, roll. Got any other ideas in that empty skull?", "All you do is dodge. Coward."],
+	"side": ["You always dodge the same way, genius. I'll meet you there.", "Same side again? You're so fucking predictable."],
+	"greed": ["One more hit, right? Greedy little bastard.", "You never know when to stop. I do."],
+	"hunt": ["Get back here, you spineless fuck.", "Running isn't a strategy. It's just cardio for losers."],
+	"thirst": ["I know exactly when you'll reach for that bottle, drunk.", "Thirsty yet? You're about to be, bitch."],
+	"lead": ["Dance left, dance right. I'm already aiming there, idiot.", "Your footwork reads like a children's book."],
+	"plan": ["Fine. New plan. You still die.", "That didn't work? Whatever. I've got worse for you, shithead."],
+}

@@ -302,7 +302,7 @@ func _start_windup() -> void:
 	if second_phase:
 		current_windup *= second_phase_speedup
 	# READS YOUR TIMING: some strikes are held longer (the cue still flashes right before the hit).
-	current_windup *= mind.windup_factor()
+	current_windup *= mind.windup_factor(current_windup)
 	current_windup *= windup_scale
 	_on_windup_start()
 	_face_player()
@@ -347,7 +347,7 @@ func _change_state(new_state: State) -> void:
 			pass
 		State.IDLE:
 			body.color = base_color
-			strafe_direction = [-1.0, 1.0].pick_random()
+			strafe_direction = mind.circle_direction() if mind != null else 1.0
 		_:
 			body.color = base_color
 	_on_state_changed(new_state)

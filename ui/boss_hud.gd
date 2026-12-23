@@ -31,6 +31,8 @@ func _ready() -> void:
 	mind_label.offset_right = 300.0
 	mind_label.offset_top = -108.0
 	mind_label.offset_bottom = -88.0
+	mind_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mind_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	mind_label.add_theme_font_size_override("font_size", 13)
 	mind_label.add_theme_color_override("font_color", Color(0.72, 0.6, 0.95))
 	$Root.add_child(mind_label)

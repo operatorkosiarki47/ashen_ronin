@@ -708,6 +708,9 @@ func _show_dossier(fight: Array) -> void:
 				_info_line("Trial  ⚔", "Done:  \u201C%s\u201D" % trial[1], Kit.GOLD)
 			else:
 				_info_line("Trial", "Beat him with the %s to earn \u201C%s\u201D" % [wname, trial[1]])
+		var knows: Array = (load("res://enemies/boss_mind.gd") as GDScript).describe(_progress().mind_state(arena.get_file().get_basename().trim_suffix("_arena")))
+		if not knows.is_empty():
+			_info_line("He knows", ", ".join(knows), Color(0.78, 0.68, 1.0))
 		if hard_mode and not secret:
 			_info_line("Hard", "Faster attacks, a tougher foe, harder hits.", Color(1.0, 0.6, 0.5))
 		if secret:

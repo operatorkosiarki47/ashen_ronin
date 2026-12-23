@@ -147,6 +147,55 @@ func run() -> void:
 	mind.tactics["timing"] = true
 	check("YOU DIED explains what it learned", arena._death_text().contains("HOLDS"))
 
+	# ---------------- PLANS ----------------
+	await open()
+	mind = boss.mind
+	check("no plan at first", mind.plan == "")
+	blows(6, "deflected")
+	var first_plan: String = mind.plan
+	check("6 blows and none hurt you: it makes a PLAN ('%s', shown: '%s')" % [first_plan, mind.summary()], first_plan == "patience" and "plan" in adaptations and mind.summary().begins_with(mind.PLANS.patience))
+	blows(6, "deflected")
+	check("still not working: it tries another plan ('%s')" % mind.plan, mind.plan != first_plan and mind.plan != "")
+	var works: String = mind.plan
+	blows(12, "hit")
+	check("a plan that hurts you is kept", mind.plan == works and mind.plan_scores[works] > 0.6)
+	var again = load("res://enemies/boss_mind.gd").new(boss)
+	again.restore(mind.to_state())
+	check("...and the next fight starts with it", again.plan == works)
+	for t in mind.TACTICS:
+		mind.tactics[t] = true
+	mind.plan = "pressure"
+	check("everything on at once: his pauses still have a floor (x%.2f)" % mind.tempo(), mind.tempo() >= mind.MIN_TEMPO)
+
+	# ---------------- SMALLER READS ----------------
+	await open()
+	mind = boss.mind
+	mind._clock = 5.0
+	for i in 8:
+		mind._last_deflect = mind._clock - 0.5   # pressed half a second too soon
+		player.attack_resolved.emit("hit", null)
+	check("parrying too early, over and over: it BAITS YOUR PARRY", mind.has("bait"))
+	player.global_position = boss.global_position + Vector2(0, 200)
+	player.dodge_direction = Vector2.RIGHT
+	for i in 8:
+		mind._see_dodge()
+	var toward: Vector2 = (player.global_position - boss.global_position).normalized()
+	var met := 0
+	for i in 100:
+		if (toward.orthogonal() * mind.circle_direction()).x > 0.0:
+			met += 1
+	check("always dodging right: it circles right to meet you (%d of 100)" % met, mind.has("side") and met > 75)
+	player.health = player.max_health * 0.4
+	for i in 3:
+		player.action_started.emit("potion")
+	check("it learns how hurt you are when you drink (%.2f)" % mind.heal_at, mind.has("thirst") and absf(mind.heal_at - 0.4) < 0.05 and mind._expects_drink())
+	player.health = player.max_health
+	check("...healthy: it doesn't expect it", not mind._expects_drink())
+	var saved_state: Dictionary = mind.to_state()
+	check("the menu puts it in words: %s" % ", ".join(mind.describe(saved_state)), mind.describe(saved_state).has("which way you dodge"))
+	var stranger = load("res://enemies/boss_mind.gd").new(boss)
+	check("WORD SPREADS: a stranger has heard of you, but nothing is on yet", stranger.hear([saved_state]) and stranger.early > 0.2 and stranger.familiarity() == 0)
+
 	# ---------------- A REAL FIGHT ----------------
 	await open(false)
 	mind = boss.mind

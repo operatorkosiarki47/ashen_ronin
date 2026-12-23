@@ -61,7 +61,10 @@ func _ready() -> void:
 	if "mind" in boss and boss.mind != null:
 		boss.mind.adapted.connect(func(tactic: String, _text: String):
 			if tactic == "arms" and boss.mind._clock > 3.0 and not get_tree().paused:
-				_taunt.call_deferred("arms"))
+				_taunt.call_deferred("arms")
+			elif TauntScript.ADAPT.has(tactic) and boss.mind._clock - _adapt_taunt_at > 14.0 and not fight_over and not get_tree().paused:
+				_adapt_taunt_at = boss.mind._clock
+				_taunt.call_deferred("adapt_" + tactic))
 	# Phase two: tell the player what a perfect defence now earns.
 	boss.risen.connect(func():
 		get_tree().create_timer(1.2).timeout.connect(func():
@@ -651,6 +654,8 @@ func _taunt(when: String) -> String:
 	var music: Node = get_node_or_null("/root/Music")
 	var key: String = music.key_for_scene(scene_file_path) if music != null else ""
 	var line: String = TauntScript.pick(key, when)
+	if when.begins_with("adapt_"):
+		line = TauntScript.ADAPT[when.trim_prefix("adapt_")].pick_random()
 	if when == "arms":
 		var lines: Array = TauntScript.ARMS.get(str(player.weapon_id), [])
 		line = "" if lines.is_empty() else lines.pick_random()
@@ -681,6 +686,7 @@ func _taunt(when: String) -> String:
 ## with him starts where this one left off. Only normal fights TEACH him
 ## (hard mode, the rush and modifiers face what he learned, and don't change it).
 var _mind_saved: bool = false
+var _adapt_taunt_at: float = -99.0   # (his clock: he doesn't comment on everything)
 
 func _restore_mind() -> void:
 	if not Progress.persist:
@@ -690,12 +696,17 @@ func _restore_mind() -> void:
 	var music: Node = get_node_or_null("/root/Music")
 	if music == null:
 		return
-	boss.mind.restore(Progress.mind_state(music.key_for_scene(scene_file_path)))
+	var known: Dictionary = Progress.mind_state(music.key_for_scene(scene_file_path))
+	boss.mind.restore(known)
 	if boss.mind.familiarity() > 0:
 		var note: String = "%s REMEMBERS YOU" % boss.short_name
 		get_tree().create_timer(1.2).timeout.connect(func():
 			if is_instance_valid(boss) and boss.health > 0.0:
 				GameFeel.floating_text(self, boss.global_position + Vector2(0, -boss.head_height - 50), note, Color(0.75, 0.6, 1.0), 22))
+	elif known.is_empty() and boss.mind.hear(Progress.minds.values()):
+		get_tree().create_timer(1.2).timeout.connect(func():
+			if is_instance_valid(boss) and boss.health > 0.0:
+				GameFeel.floating_text(self, boss.global_position + Vector2(0, -boss.head_height - 50), "%s HAS HEARD OF YOU" % boss.short_name, Color(0.75, 0.6, 1.0), 22))
 
 
 func _remember_mind() -> void:
