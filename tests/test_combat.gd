@@ -427,6 +427,7 @@ func run() -> void:
 	# In range: the critical-hit animation plays.
 	reset_position()
 	hp = dummy.health
+	var came_from: Vector2 = (player.global_position - dummy.global_position).normalized()
 	await tap("attack")
 	await wait_until(func(): return player.state == 5, 10)
 	check("click NEAR broken dummy -> critical animation starts", player.state == 5)
@@ -437,12 +438,13 @@ func run() -> void:
 		was_invincible = was_invincible and player.is_invincible
 		frames_taken += 1
 		await physics_frame
-	check("critical lasts %.2f s (short: under 1 s)" % (frames_taken / 60.0), frames_taken > 20 and frames_taken < 60)
+	check("critical lasts %.2f s (katana execution: ~1.12 s)" % (frames_taken / 60.0), frames_taken > 60 and frames_taken < 75)
 	check("player invincible during the whole animation", was_invincible)
 	check("critical damage: %d (expect 50)" % [hp - dummy.health], hp - dummy.health == 50)
 	check("dummy posture reset to 0 after critical", dummy.posture == 0.0)
 	check("dummy no longer broken, marker gone", dummy.state != 5 and not dummy.critical_mark.visible)
-	check("player stepped in close (distance %d, expect ~60)" % player.global_position.distance_to(dummy.global_position), absf(player.global_position.distance_to(dummy.global_position) - 60.0) < 8.0)
+	var ended: Vector2 = player.global_position - dummy.global_position
+	check("he cut THROUGH: ends behind the enemy (distance %d, expect ~94)" % ended.length(), absf(ended.length() - 94.0) < 8.0 and ended.normalized().dot(came_from) < -0.9)
 
 	# Wait too long and the chance is gone.
 	await break_stance()
