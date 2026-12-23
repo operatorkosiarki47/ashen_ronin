@@ -326,7 +326,7 @@ func _start_step() -> void:
 	var to_player: Vector2 = (player.global_position - global_position).normalized()
 	step_direction = to_player.orthogonal() * (1.0 if randf() < 0.5 else -1.0)
 	# Don't step into a wall: if that side is blocked, step the other way.
-	var query := PhysicsRayQueryParameters2D.create(global_position, global_position + step_direction * step_speed * step_time, 1)
+	var query := PhysicsRayQueryParameters2D.create(global_position, global_position + step_direction * step_speed * step_time, 33)
 	if not get_world_2d().direct_space_state.intersect_ray(query).is_empty():
 		step_direction = -step_direction
 

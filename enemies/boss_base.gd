@@ -392,16 +392,59 @@ func _player_alive() -> bool:
 
 
 ## The usual footwork between attacks: walk closer if too far, back off if
-## too close, circle around you if the distance is right.
+## too close, circle around you if the distance is right. He knows the place:
+## he goes AROUND pits and pillars, and never backs into them.
 func _idle_footwork(speed: float, backpedal_speed: float, circle_speed: float) -> Vector2:
 	var to_player: Vector2 = player.global_position - global_position
 	var toward: Vector2 = to_player.normalized()
 	var d: float = to_player.length()
-	if d > preferred_distance + distance_tolerance:
-		return toward * speed
+	var place: Node = _place()
+	# A melee fighter with a pit between you comes around it.
+	var cut_off: bool = place != null and preferred_distance < 250.0 and d > 110.0 and not place.clear_walk(global_position, player.global_position)
+	if d > preferred_distance + distance_tolerance or cut_off:
+		return (toward if place == null else _way_to(player.global_position)) * speed
 	if d < preferred_distance - distance_tolerance:
-		return -toward * backpedal_speed
-	return toward.orthogonal() * strafe_direction * circle_speed
+		return _open_way(-toward) * backpedal_speed
+	var around: Vector2 = toward.orthogonal() * strafe_direction
+	if place != null and not place.is_floor(global_position + around * 75.0, 20.0) and place.is_floor(global_position - around * 75.0, 20.0):
+		strafe_direction = -strafe_direction
+		around = -around
+	return around * circle_speed
+
+
+## The arena (levels/arena_decor.gd), or null.
+func _place() -> Node:
+	return get_tree().get_first_node_in_group("arena_decor")
+
+
+var _way: Vector2 = Vector2.ZERO
+var _way_until: float = 0.0
+
+## The way to walk to a spot, thought over a few times a second.
+func _way_to(spot: Vector2) -> Vector2:
+	var now: float = Time.get_ticks_msec() / 1000.0
+	if now >= _way_until or _way == Vector2.ZERO:
+		var caught: bool = _way != Vector2.ZERO and now < _way_until + 0.2 and get_real_velocity().length() < 15.0   # snagged on a corner
+		_way_until = now + (0.3 if caught else 0.12)
+		_way = _place().way(global_position, spot, caught)
+	return _way
+
+
+## `dir`, or the closest direction to it that isn't blocked just ahead.
+func _open_way(dir: Vector2) -> Vector2:
+	var place: Node = _place()
+	if place == null:
+		return dir
+	for turn in [0.0, 0.7 * strafe_direction, -0.7 * strafe_direction, 1.4 * strafe_direction, -1.4 * strafe_direction]:
+		if place.is_floor(global_position + dir.rotated(turn) * 70.0, 20.0):
+			return dir.rotated(turn)
+	return dir
+
+
+## A spot to appear on that isn't inside a wall or a pit.
+func _safe_spot(spot: Vector2) -> Vector2:
+	var place: Node = _place()
+	return spot if place == null else place.safe_spot(spot)
 
 
 ## The little hop of a walk cycle. Call after move_and_slide().

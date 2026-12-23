@@ -166,7 +166,7 @@ func _start_slip() -> void:
 	if away.length() < 0.5:
 		away = Vector2.UP
 	_slip_dir = away.rotated(randf_range(-0.6, 0.6))
-	var query := PhysicsRayQueryParameters2D.create(global_position, global_position + _slip_dir * slip_speed * slip_time, 1)
+	var query := PhysicsRayQueryParameters2D.create(global_position, global_position + _slip_dir * slip_speed * slip_time, 33)
 	if not get_world_2d().direct_space_state.intersect_ray(query).is_empty():
 		_slip_dir = _slip_dir.orthogonal()
 	_ghost_timer = 0.0

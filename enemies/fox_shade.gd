@@ -46,7 +46,7 @@ static func create(from_fox: Node, where: Vector2, delay: float) -> FoxShade:
 	shade.fox = from_fox
 	shade.add_to_group("fox_shade")
 	shade.collision_layer = 0
-	shade.collision_mask = 1          # walls stop it
+	shade.collision_mask = 33         # walls stop it
 	var feet := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
 	rect.size = Vector2(26, 10)
@@ -93,6 +93,14 @@ static func create(from_fox: Node, where: Vector2, delay: float) -> FoxShade:
 	return shade
 
 
+## Toward the player, around pits and trees.
+func _way() -> Vector2:
+	var place: Node = get_tree().get_first_node_in_group("arena_decor")
+	if place == null:
+		return (player.global_position - global_position).normalized()
+	return place.way(global_position, player.global_position)
+
+
 func _physics_process(delta: float) -> void:
 	if popped:
 		return
@@ -110,7 +118,7 @@ func _physics_process(delta: float) -> void:
 			_aim()
 			weapon_pivot.rotation = lerpf(weapon_pivot.rotation, 0.6, 0.2)
 			if phase_time >= 0.0:
-				desired = to_player.normalized() * speed if to_player.length() > reach else Vector2.ZERO
+				desired = _way() * speed if to_player.length() > reach else Vector2.ZERO
 				if to_player.length() <= reach:
 					_set_phase(Phase.WINDUP)
 		Phase.WINDUP:

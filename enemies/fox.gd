@@ -244,7 +244,7 @@ func _reappear() -> void:
 		if enraged:
 			# Phase 2: a THIRD fox, on your other side. Still only one shadow.
 			_make_decoy(player.global_position * 2.0 - other, true)
-	global_position = spot
+	global_position = _safe_spot(spot)
 	velocity = Vector2.ZERO
 	visual.modulate.a = 1.0
 	visual.scale.y = 1.0
@@ -388,7 +388,7 @@ func _make_decoy(where: Vector2, second: bool = false) -> void:
 		decoy = double
 	double.add_to_group("fox_decoy")
 	get_parent().add_child(double)
-	double.global_position = where
+	double.global_position = _safe_spot(where)
 	var look := visual.duplicate()
 	look.modulate.a = 1.0
 	look.scale = Vector2.ONE

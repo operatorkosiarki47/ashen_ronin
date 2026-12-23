@@ -17,7 +17,7 @@ size = Vector2(44, 84)
 
 [node name="StormShaman" type="CharacterBody2D" groups=["enemy", "boss"]]
 collision_layer = 16
-collision_mask = 9
+collision_mask = 41
 motion_mode = 1
 script = ExtResource("1_script")
 idle_time = 0.65

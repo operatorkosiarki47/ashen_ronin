@@ -124,7 +124,12 @@ func _pick_spot() -> Vector2:
 	var player: Node2D = get_tree().get_first_node_in_group("player") as Node2D
 	if player != null and _rng.randf() < FALL_AT_PLAYER:
 		return player.global_position + Vector2(_rng.randf_range(-40, 40), _rng.randf_range(-25, 25))
-	return Vector2(_rng.randf_range(area.position.x, area.end.x), _rng.randf_range(area.position.y, area.end.y))
+	var spot := area.get_center()
+	for k in 12:   # on the floor, not in a pit or on a wall
+		spot = Vector2(_rng.randf_range(area.position.x, area.end.x), _rng.randf_range(area.position.y, area.end.y))
+		if not get_parent().has_method("is_floor") or get_parent().is_floor(spot, 30.0):
+			break
+	return spot
 
 
 func _crash(spot: Vector2) -> void:

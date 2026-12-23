@@ -224,7 +224,7 @@ func _best_leap_direction() -> Vector2:
 	var best_score: float = -INF
 	for angle in [0.0, 0.7, -0.7, 1.3, -1.3]:
 		var dir: Vector2 = away.rotated(angle)
-		var query := PhysicsRayQueryParameters2D.create(global_position, global_position + dir * 330.0, 1)  # mask 1 = world
+		var query := PhysicsRayQueryParameters2D.create(global_position, global_position + dir * 330.0, 33)  # walls, pillars and pits
 		var hit: Dictionary = space.intersect_ray(query)
 		var room: float = 330.0 if hit.is_empty() else global_position.distance_to(hit.position)
 		var score: float = room - absf(angle) * 60.0  # prefer straight away

@@ -29,7 +29,13 @@ extends Node2D
 
 @export_enum("keep", "ruins", "cathedral", "henge", "quarry", "forest", "oubliette", "yard", "shrine", "crypt", "glacier", "belfry") var theme: String = "keep"
 
+const Layouts = preload("res://levels/arena_layouts.gd")   # the shape of each arena
+
 const WALL_THICK: float = 30.0
+const WALL_HEIGHT: float = 190.0
+const PIT_LAYER: int = 32       # pits stop feet (layer 6), but nothing that flies
+const NAV_CELL: float = 40.0    # the bosses' map of the floor, in squares this big
+const NAV_MARGIN: float = 36.0  # ...how far they keep from walls and pits
 ## Drawings that never change (the floor) are painted ONCE into a picture this
 ## many times sharper than the world, and the picture is shown instead: one
 ## draw call instead of hundreds, every frame.
@@ -48,8 +54,8 @@ const THEMES := {
 			["Brazier2", "brazier", Vector2(430, -230), Vector2(48, 24), 70.0, true],
 			["Brazier3", "brazier", Vector2(-430, 270), Vector2(48, 24), 70.0, true],
 			["Brazier4", "brazier", Vector2(430, 270), Vector2(48, 24), 70.0, true],
-			["Pillar", "pillar", Vector2(-640, 20), Vector2(64, 24), 150.0, false],
-			["Pillar2", "pillar", Vector2(640, 20), Vector2(64, 24), 150.0, false],
+			["Pillar", "pillar", Vector2(-350, -290), Vector2(64, 24), 150.0, false],
+			["Pillar2", "pillar", Vector2(350, -290), Vector2(64, 24), 150.0, false],
 		],
 	},
 	"ruins": {
@@ -68,17 +74,17 @@ const THEMES := {
 		],
 	},
 	"cathedral": {
-		"half_width": 640.0, "top": -450.0, "bottom": 480.0,
+		"half_width": 760.0, "top": -450.0, "bottom": 480.0,
 		"ambient": Color(0.5, 0.48, 0.62), "tint": Color(0.92, 0.88, 1.0),
 		"floor": Color(0.12, 0.11, 0.13), "stone": Color(0.36, 0.34, 0.38), "accent": Color(1.0, 0.75, 0.4),
 		"particles": "dust",
 		"props": [
-			["Candle", "candelabra", Vector2(-540, -250), Vector2(30, 14), 90.0, true],
-			["Candle2", "candelabra", Vector2(540, -250), Vector2(30, 14), 90.0, true],
-			["Candle3", "candelabra", Vector2(-540, 260), Vector2(30, 14), 90.0, true],
-			["Candle4", "candelabra", Vector2(540, 260), Vector2(30, 14), 90.0, true],
-			["Statue", "statue", Vector2(-470, -390), Vector2(60, 26), 150.0, false],
-			["Statue2", "statue", Vector2(470, -390), Vector2(60, 26), 150.0, false],
+			["Candle", "candelabra", Vector2(-695, -130), Vector2(30, 14), 90.0, true],
+			["Candle2", "candelabra", Vector2(695, -130), Vector2(30, 14), 90.0, true],
+			["Candle3", "candelabra", Vector2(-345, 390), Vector2(30, 14), 90.0, true],
+			["Candle4", "candelabra", Vector2(345, 390), Vector2(30, 14), 90.0, true],
+			["Statue", "statue", Vector2(-335, -300), Vector2(60, 26), 150.0, false],
+			["Statue2", "statue", Vector2(335, -300), Vector2(60, 26), 150.0, false],
 		],
 	},
 	"henge": {
@@ -95,12 +101,12 @@ const THEMES := {
 		"floor": Color(0.22, 0.18, 0.18), "stone": Color(0.3, 0.27, 0.27), "accent": Color(1.0, 0.35, 0.2),
 		"particles": "ash_wind",
 		"props": [
-			["Grave", "statue", Vector2(-520, -380), Vector2(60, 26), 150.0, false],
-			["Grave2", "statue", Vector2(520, -380), Vector2(60, 26), 150.0, false],
+			["Grave", "statue", Vector2(-430, -335), Vector2(60, 26), 150.0, false],
+			["Grave2", "statue", Vector2(430, -335), Vector2(60, 26), 150.0, false],
 			["Rock", "boulder", Vector2(-560, 260), Vector2(130, 44), 80.0, false],
 			["Rock2", "boulder", Vector2(580, 220), Vector2(120, 40), 70.0, false],
-			["Brazier", "candelabra", Vector2(-300, -400), Vector2(30, 14), 90.0, true],
-			["Brazier2", "candelabra", Vector2(300, -400), Vector2(30, 14), 90.0, true],
+			["Brazier", "candelabra", Vector2(-230, -400), Vector2(30, 14), 90.0, true],
+			["Brazier2", "candelabra", Vector2(230, -400), Vector2(30, 14), 90.0, true],
 		],
 	},
 	"quarry": {
@@ -174,8 +180,8 @@ const THEMES := {
 			["Brazier2", "brazier", Vector2(520, -250), Vector2(48, 24), 70.0, true],
 			["Statue", "statue", Vector2(-640, 230), Vector2(50, 26), 120.0, false],
 			["Statue2", "statue", Vector2(640, 230), Vector2(50, 26), 120.0, false],
-			["Pillar", "pillar", Vector2(-300, -330), Vector2(46, 20), 150.0, false],
-			["Pillar2", "pillar", Vector2(300, -330), Vector2(46, 20), 150.0, false],
+			["Pillar", "pillar", Vector2(-350, -300), Vector2(46, 20), 150.0, false],
+			["Pillar2", "pillar", Vector2(350, -300), Vector2(46, 20), 150.0, false],
 		],
 	},
 	"crypt": {
@@ -188,10 +194,10 @@ const THEMES := {
 			["Candelabra2", "candelabra", Vector2(420, -260), Vector2(30, 18), 90.0, true],
 			["Candelabra3", "candelabra", Vector2(-420, 300), Vector2(30, 18), 90.0, true],
 			["Candelabra4", "candelabra", Vector2(420, 300), Vector2(30, 18), 90.0, true],
-			["Grave", "gravestone", Vector2(-640, -100), Vector2(40, 14), 52.0, false],
-			["Grave2", "gravestone", Vector2(-600, 120), Vector2(40, 14), 48.0, false],
-			["Grave3", "gravestone", Vector2(620, -60), Vector2(40, 14), 56.0, false],
-			["Grave4", "gravestone", Vector2(650, 170), Vector2(40, 14), 44.0, false],
+			["Grave", "gravestone", Vector2(-695, -330), Vector2(40, 14), 52.0, false],
+			["Grave2", "gravestone", Vector2(-695, 80), Vector2(40, 14), 48.0, false],
+			["Grave3", "gravestone", Vector2(695, -330), Vector2(40, 14), 56.0, false],
+			["Grave4", "gravestone", Vector2(695, 80), Vector2(40, 14), 44.0, false],
 			["Statue", "statue", Vector2(-230, -370), Vector2(50, 26), 130.0, true],
 		],
 	},
@@ -213,10 +219,10 @@ const THEMES := {
 		"floor": Color(0.22, 0.19, 0.17), "stone": Color(0.4, 0.36, 0.32), "accent": Color(1.0, 0.65, 0.3),
 		"particles": "dust",
 		"props": [
-			["Pillar", "pillar", Vector2(-700, -260), Vector2(60, 24), 170.0, false],
-			["Pillar2", "pillar", Vector2(700, -260), Vector2(60, 24), 170.0, false],
-			["Pillar3", "broken_column", Vector2(-720, 300), Vector2(60, 24), 80.0, false],
-			["Pillar4", "broken_column", Vector2(720, 300), Vector2(60, 24), 100.0, false],
+			["Pillar", "pillar", Vector2(-620, -245), Vector2(60, 24), 170.0, false],
+			["Pillar2", "pillar", Vector2(620, -245), Vector2(60, 24), 170.0, false],
+			["Pillar3", "broken_column", Vector2(-620, 270), Vector2(60, 24), 80.0, false],
+			["Pillar4", "broken_column", Vector2(620, 270), Vector2(60, 24), 100.0, false],
 			["Brazier", "brazier", Vector2(-380, 330), Vector2(44, 22), 66.0, true],
 			["Brazier2", "brazier", Vector2(380, -330), Vector2(44, 22), 66.0, true],
 		],
@@ -227,6 +233,10 @@ var cfg: Dictionary
 var flash: float = 0.0          # storm lightning, 0..1
 var _flash_timer: float = 4.0
 var _modulate: CanvasModulate
+var outline: PackedVector2Array    # the floor's shape
+var pits: Array = []               # [style, points] each
+var walls: Array = []              # back walls: {mid, half, slope, height, flat}
+var _map := AStarGrid2D.new()
 
 
 func _ready() -> void:
@@ -239,25 +249,35 @@ func _ready() -> void:
 	_modulate = CanvasModulate.new()
 	_modulate.color = cfg.ambient
 	add_child(_modulate)
+	add_to_group("arena_decor")
+	outline = Layouts.outline_of(theme, w, top, bottom)
+	pits = Layouts.pits_of(theme)
+	walls = _find_walls()
 	# The floor.
 	var ground := FloorArt.new()
 	ground.decor = self
 	bake(ground, Rect2(-w - 60, top - 60, w * 2 + 120, bottom - top + 120), -10)
-	# Walls: solid all around. The back one is tall and decorated.
-	_wall("WallTop", Vector2(0, top - WALL_THICK * 0.5), Vector2(w * 2 + WALL_THICK * 2, WALL_THICK))
-	_wall("WallBottom", Vector2(0, bottom + WALL_THICK * 0.5), Vector2(w * 2 + WALL_THICK * 2, WALL_THICK))
-	_wall("WallLeft", Vector2(-w - WALL_THICK * 0.5, (top + bottom) * 0.5), Vector2(WALL_THICK, bottom - top + WALL_THICK * 2))
-	_wall("WallRight", Vector2(w + WALL_THICK * 0.5, (top + bottom) * 0.5), Vector2(WALL_THICK, bottom - top + WALL_THICK * 2))
-	var back := BackWallArt.new()
-	back.decor = self
-	back.position = Vector2(0, top)
-	back.z_index = -5
-	add_child(back)
-	var front := FrontEdgeArt.new()
-	front.decor = self
-	front.position = Vector2(0, bottom)
-	front.z_index = 5
-	add_child(front)
+	# Walls: solid all around, following the outline.
+	_solid_edge()
+	var outside := OutsideArt.new()
+	outside.decor = self
+	outside.z_index = -9
+	add_child(outside)
+	if edge() == "water":
+		for piece in outside_pieces():
+			_liquid(piece, Layouts.PITS[Layouts.LAYOUTS[theme].water])
+	for k in walls.size():
+		if edge() == "void" or (edge() == "water" and not walls[k].flat):
+			continue
+		var back := BackWallArt.new()
+		back.decor = self
+		back.wall = walls[k]
+		back.index = k
+		back.transform = Transform2D(Vector2(1, walls[k].slope), Vector2(0, 1), walls[k].mid)   # leans along slanted walls
+		back.z_index = -5
+		add_child(back)
+	for pit in pits:
+		_add_pit(pit[0], pit[1])
 	# Obstacles.
 	for p in cfg.props:
 		_prop(p[0], p[1], p[2], p[3], p[4], p[5])
@@ -268,22 +288,24 @@ func _ready() -> void:
 			var a: float = deg_to_rad(deg)
 			k += 1
 			_prop("Pillar" if k == 1 else "Pillar%d" % k, "menhir", Vector2(cos(a) * 600.0, sin(a) * 330.0 + 20.0), Vector2(54, 26), 140.0 + 30.0 * (k % 3), k % 2 == 0)
-	# Wall torches on the back wall.
-	if theme in ["keep", "ruins", "oubliette", "yard", "quarry", "crypt", "belfry"]:
-		for x in [-w * 0.6, -w * 0.2, w * 0.2, w * 0.6]:
-			var torch := FlickerLight.make(cfg.accent, 300.0, 1.0)
-			torch.position = Vector2(x, top - 70)
-			add_child(torch)
-	if theme == "cathedral":
-		for x in [-w * 0.6, 0.0, w * 0.6]:   # moonlight through the windows
-			var moon := FlickerLight.make(Color(0.65, 0.7, 1.0), 380.0, 0.9, false)
-			moon.position = Vector2(x, top + 140)
+	# Lights on the back walls.
+	for wall in walls:
+		if not wall.flat or wall.height < WALL_HEIGHT:
+			continue
+		if theme in TORCH_THEMES:
+			for x in torch_spots(wall.half):
+				var torch := FlickerLight.make(cfg.accent, 300.0, 1.0)
+				torch.position = wall.mid + Vector2(x, -70)
+				add_child(torch)
+		elif theme == "cathedral":   # moonlight through the windows
+			var moon := FlickerLight.make(Color(0.65, 0.7, 1.0), 420.0, 0.9, false)
+			moon.position = wall.mid + Vector2(0, 120)
 			add_child(moon)
-	if theme == "shrine":   # red paper lanterns along the back
-		for x in [-w * 0.7, -w * 0.4, w * 0.4, w * 0.7]:
-			var lamp := FlickerLight.make(Color(1.0, 0.35, 0.25), 320.0, 1.0)
-			lamp.position = Vector2(x, top - 140)
-			add_child(lamp)
+		elif theme == "shrine":   # red paper lanterns
+			for x in [-wall.half * 0.75, wall.half * 0.75]:
+				var lamp := FlickerLight.make(Color(1.0, 0.35, 0.25), 320.0, 1.0)
+				lamp.position = wall.mid + Vector2(x, -130)
+				add_child(lamp)
 	if theme == "glacier":
 		var sky := FlickerLight.make(Color(0.7, 0.85, 1.0), 1100.0, 0.5, false)
 		sky.position = Vector2(w * 0.2, top - 100)
@@ -293,7 +315,7 @@ func _ready() -> void:
 		moon.position = Vector2(-w * 0.3, top - 100)
 		add_child(moon)
 	for light in get_children():   # torches, lanterns and moonlight throw shadows
-		if light is PointLight2D:
+		if light is PointLight2D and not light.has_meta("no_shadow"):
 			GameFeel.soft_shadows(light)
 	_add_particles()
 	if theme == "forest":
@@ -310,7 +332,254 @@ func _ready() -> void:
 	var run: Node = get_node_or_null("/root/Run")
 	if run != null and run.hazards_enabled:
 		_add_dangers()
+	_map_floor()
 	set_process(theme == "henge")
+
+
+# ============================ THE SHAPE OF THE PLACE ============================
+const TORCH_THEMES := ["keep", "ruins", "oubliette", "yard", "quarry", "crypt", "belfry"]
+
+
+## Where the torches hang on a wall this wide.
+static func torch_spots(half: float) -> Array:
+	if half > 380.0:
+		return [-half * 0.6, -half * 0.2, half * 0.2, half * 0.6]
+	return [-half * 0.72, half * 0.72] if half > 200.0 else [0.0]
+
+
+## What lies past the floor: "solid", "void" or "water".
+func edge() -> String:
+	return Layouts.LAYOUTS.get(theme, {}).get("edge", "solid")
+
+
+## The outline's upper edges: these get a tall wall facing us. A wall never
+## grows over a piece of floor behind it.
+func _find_walls() -> Array:
+	var found: Array = []
+	for k in outline.size():
+		var a: Vector2 = outline[k]
+		var b: Vector2 = outline[(k + 1) % outline.size()]
+		if b.x - a.x < 40.0:
+			continue   # a side or a front edge
+		var slope: float = (b.y - a.y) / (b.x - a.x)
+		var height: float = WALL_HEIGHT
+		for part in [0.15, 0.5, 0.85]:
+			var from: Vector2 = a.lerp(b, part) - Vector2(0, 2)
+			for i in outline.size():
+				var hit = Geometry2D.segment_intersects_segment(from, from - Vector2(0, WALL_HEIGHT + 20.0), outline[i], outline[(i + 1) % outline.size()])
+				if hit != null:
+					height = minf(height, from.y - hit.y - 8.0)
+		if height < 50.0:
+			continue
+		found.append({"mid": (a + b) * 0.5, "half": (b.x - a.x) * 0.5, "slope": slope, "height": height, "flat": absf(slope) < 0.05})
+	return found
+
+
+## Everything past the outline, as simple shapes (`grow` limits it to a band
+## that wide around the floor).
+func outside_pieces(grow: float = 0.0) -> Array:
+	var far: float = cfg.half_width + 1100.0
+	var pieces: Array = []
+	for side in [Rect2(-far, cfg.top - 900.0, far, cfg.bottom - cfg.top + 1800.0), Rect2(0, cfg.top - 900.0, far, cfg.bottom - cfg.top + 1800.0)]:
+		var areas: Array = [PackedVector2Array([side.position, Vector2(side.end.x, side.position.y), side.end, Vector2(side.position.x, side.end.y)])]
+		if grow > 0.0:
+			var ring: Array = Geometry2D.offset_polygon(outline, grow)
+			areas = Geometry2D.intersect_polygons(areas[0], ring[0])
+		for area in areas:
+			pieces.append_array(Geometry2D.clip_polygons(area, outline))
+	return pieces
+
+
+func _solid_edge() -> void:
+	var body := StaticBody2D.new()
+	body.name = "Walls"
+	for k in outline.size():
+		var a: Vector2 = outline[k]
+		var b: Vector2 = outline[(k + 1) % outline.size()]
+		var along: Vector2 = (b - a).normalized()
+		var out: Vector2 = Vector2(along.y, -along.x) * WALL_THICK
+		var inset: Vector2 = along * minf(WALL_THICK, a.distance_to(b) * 0.4)
+		var shape := CollisionShape2D.new()
+		var poly := ConvexPolygonShape2D.new()
+		poly.points = PackedVector2Array([a, b, b + out - inset, a + out + inset])
+		shape.shape = poly
+		body.add_child(shape)
+	add_child(body)
+
+
+func _add_pit(style: String, pts: PackedVector2Array) -> void:
+	var look: Array = Layouts.PITS[style]
+	var body := StaticBody2D.new()
+	body.name = "Pit"
+	body.collision_layer = PIT_LAYER
+	body.collision_mask = 0
+	for part in Geometry2D.decompose_polygon_in_convex(pts):
+		var shape := CollisionShape2D.new()
+		var poly := ConvexPolygonShape2D.new()
+		poly.points = part
+		shape.shape = poly
+		body.add_child(shape)
+	add_child(body)
+	var art := PitArt.new()
+	art.decor = self
+	art.style = style
+	art.points = pts
+	art.z_index = -9
+	add_child(art)
+	if look[2] != "":
+		for piece in Geometry2D.intersect_polygons(pts, _moved(pts, look[1])):
+			_liquid(piece, look)
+	if look[2] == "lava":   # it lights the place
+		var box := Rect2(pts[0], Vector2.ZERO)
+		for p in pts:
+			box = box.expand(p)
+		var glow := FlickerLight.make(look[4], maxf(box.size.x, box.size.y) + 190.0, 0.95)
+		glow.position = box.get_center()
+		glow.set_meta("no_shadow", true)
+		add_child(glow)
+
+
+static func _moved(pts: PackedVector2Array, down: float) -> PackedVector2Array:
+	return Transform2D(0.0, Vector2(0, down)) * pts
+
+
+func _liquid(piece: PackedVector2Array, look: Array) -> void:
+	var pool := Polygon2D.new()
+	pool.name = "Liquid"
+	pool.polygon = piece
+	pool.z_index = -8
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://effects/liquid.gdshader")
+	mat.set_shader_parameter("deep", look[3])
+	mat.set_shader_parameter("bright", look[4])
+	mat.set_shader_parameter("lava", look[2] == "lava")
+	pool.material = mat
+	add_child(pool)
+
+
+# ============================ FINDING THE WAY (bosses) ============================
+## Is this a spot you can stand on, at least `margin` from walls and pits?
+func is_floor(at: Vector2, margin: float = 0.0) -> bool:
+	if not Geometry2D.is_point_in_polygon(at, outline) or (margin > 0.0 and _near(at, outline, margin)):
+		return false
+	for pit in pits:
+		if Geometry2D.is_point_in_polygon(at, pit[1]) or (margin > 0.0 and _near(at, pit[1], margin)):
+			return false
+	return true
+
+
+static func _near(at: Vector2, shape: PackedVector2Array, margin: float) -> bool:
+	for k in shape.size():
+		if at.distance_to(Geometry2D.get_closest_point_to_segment(at, shape[k], shape[(k + 1) % shape.size()])) < margin:
+			return true
+	return false
+
+
+var _walkable: Array = []   # squares clear of walls and pits (pillars and barrels come and go)
+
+func _map_floor() -> void:
+	var w: float = cfg.half_width
+	_map.region = Rect2i(Vector2i((Vector2(-w, cfg.top) / NAV_CELL).floor()), Vector2i((Vector2(w * 2, cfg.bottom - cfg.top) / NAV_CELL).ceil()) + Vector2i.ONE)
+	_map.cell_size = Vector2(NAV_CELL, NAV_CELL)
+	_map.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_map.update()
+	for x in range(_map.region.position.x, _map.region.end.x):
+		for y in range(_map.region.position.y, _map.region.end.y):
+			if is_floor(Vector2(x, y) * NAV_CELL, NAV_MARGIN):
+				_walkable.append(Vector2i(x, y))
+	map_things()
+
+
+## Put the pillars and barrels on the map (again, when one is destroyed).
+func map_things() -> void:
+	var things: Array = []
+	for child in get_children():
+		if child is StaticBody2D and child.get_script() == BarrelScript and child.collision_layer != 0:
+			things.append([child.position, Vector2(58, 48)])
+		elif child is Prop and child.collision_layer != 0:
+			things.append([child.position - Vector2(0, 0.0 if child._round else child.footprint.y * 0.5), child.footprint * 0.5 + Vector2(NAV_MARGIN, NAV_MARGIN)])
+	var open: Dictionary = {}
+	for cell in _walkable:
+		var at := Vector2(cell) * NAV_CELL
+		var free: bool = true
+		for thing in things:
+			if ((at - thing[0]) / thing[1]).length() < 1.0:
+				free = false
+				break
+		if free:
+			open[cell] = true
+	# Only what can be reached from the middle counts (no lonely corners).
+	_map.fill_solid_region(_map.region, true)
+	var start := Vector2i.ZERO
+	for cell in open:
+		if start == Vector2i.ZERO or cell.distance_squared_to(Vector2i(0, 7)) < start.distance_squared_to(Vector2i(0, 7)):
+			start = cell
+	var todo: Array = [start]
+	open.erase(start)
+	while not todo.is_empty():
+		var cell: Vector2i = todo.pop_back()
+		_map.set_point_solid(cell, false)
+		for step in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if open.has(cell + step):
+				open.erase(cell + step)
+				todo.append(cell + step)
+
+
+func _open_cell(at: Vector2) -> bool:
+	var cell := Vector2i((at / NAV_CELL).round())
+	return _map.is_in_boundsv(cell) and not _map.is_point_solid(cell)
+
+
+## The nearest open square (the spot itself if it's fine).
+func _nearest_cell(at: Vector2) -> Vector2i:
+	var cell := Vector2i((at / NAV_CELL).round())
+	var best := cell
+	var best_d: float = INF
+	for ring in 8:
+		for x in range(-ring, ring + 1):
+			for y in range(-ring, ring + 1):
+				var c := cell + Vector2i(x, y)
+				if maxi(absi(x), absi(y)) == ring and _map.is_in_boundsv(c) and not _map.is_point_solid(c):
+					var d: float = at.distance_to(Vector2(c) * NAV_CELL)
+					if d < best_d:
+						best_d = d
+						best = c
+		if best_d < INF:
+			break
+	return best
+
+
+## Can you walk straight from here to there?
+func clear_walk(from: Vector2, to: Vector2) -> bool:
+	var steps: int = ceili(from.distance_to(to) / 24.0)
+	for k in range(1, steps):
+		var at: Vector2 = from.lerp(to, float(k) / steps)
+		# (Right at either end a fighter may be hugging a wall: that's fine.)
+		if not _open_cell(at) and at.distance_to(from) > 44.0 and at.distance_to(to) > 44.0:
+			return false
+	return true
+
+
+## Which way to walk from here to get there: straight if nothing is in
+## between, else toward the furthest corner of the way around that we can see.
+## (`careful`: only to the next square, for someone caught on a corner.)
+func way(from: Vector2, to: Vector2, careful: bool = false) -> Vector2:
+	if careful:
+		var here: Vector2 = Vector2(_nearest_cell(from)) * NAV_CELL
+		if here.distance_to(from) > 8.0:
+			return (here - from).normalized()
+	if not careful and clear_walk(from, to):
+		return (to - from).normalized()
+	var path: PackedVector2Array = _map.get_point_path(_nearest_cell(from), _nearest_cell(to), true)
+	for k in range(path.size() - 1, -1, -1):
+		if path[k].distance_to(from) > 12.0 and (k <= 1 or not careful and clear_walk(from, path[k])):
+			return (path[k] - from).normalized()
+	return (to - from).normalized()
+
+
+## A spot for someone to appear on: `at` if it's good floor, else the nearest.
+func safe_spot(at: Vector2) -> Vector2:
+	return at if is_floor(at, 30.0) else Vector2(_nearest_cell(at)) * NAV_CELL
 
 
 ## Storm: now and then the sky flashes white (thunder follows).
@@ -361,18 +630,6 @@ func bake(art: Node2D, area: Rect2, z: int) -> void:
 	mat.set_shader_parameter("wear", detail[3])
 	picture.material = mat
 	add_child(picture)
-
-
-func _wall(wall_name: String, center: Vector2, size: Vector2) -> void:
-	var body := StaticBody2D.new()
-	body.name = wall_name
-	body.position = center
-	var shape := CollisionShape2D.new()
-	var rect := RectangleShape2D.new()
-	rect.size = size
-	shape.shape = rect
-	body.add_child(shape)
-	add_child(body)
 
 
 func _prop(prop_name: String, kind: String, pos: Vector2, footprint: Vector2, height: float, glow: bool) -> void:
@@ -576,8 +833,8 @@ func _add_atmosphere() -> void:
 	var rect := ColorRect.new()
 	rect.name = "Atmosphere"
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.position = Vector2(-w - 60, cfg.top - 260)
-	rect.size = Vector2(w * 2 + 120, cfg.bottom - cfg.top + 320)
+	rect.position = Vector2(-w - 700, cfg.top - 700)
+	rect.size = Vector2(w * 2 + 1400, cfg.bottom - cfg.top + 1200)
 	rect.z_index = 60
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://effects/atmosphere.gdshader")
@@ -675,11 +932,34 @@ class FloorArt extends Node2D:
 			"yard", "ruins":
 				for i in 6:   # old blood
 					_blob(Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom)), rng.randf_range(20, 45), Color(0.3, 0.05, 0.05, 0.5))
+		var dais: Array = Layouts.LAYOUTS.get(decor.theme, {}).get("dais", [])
+		if not dais.is_empty():
+			_dais(dais[0], dais[1], c.stone)
 		# A darker band along the edges: the arena fades into gloom.
 		for i in 6:
-			var m: float = i * 12.0
-			var shade := Color(0, 0, 0, 0.12)
-			draw_rect(Rect2(-w + m, top + m, w * 2 - m * 2, bottom - top - m * 2), shade, false, 12.0)
+			for ring in Geometry2D.offset_polygon(decor.outline, -6.0 - i * 12.0):
+				ring.append(ring[0])
+				draw_polyline(ring, Color(0, 0, 0, 0.34 * (1.0 - i / 6.0)), 12.5)
+
+	## Two low steps up to a worn round platform (you walk right over it).
+	func _dais(at: Vector2, r: Vector2, stone: Color) -> void:
+		for step in 2:
+			var size: Vector2 = r - Vector2(26, 15) * step
+			var y: float = -7.0 * step
+			draw_colored_polygon(Prop._ellipse(at + Vector2(0, y + 9), size, 48), stone.darkened(0.72))
+			draw_colored_polygon(Prop._ellipse(at + Vector2(0, y), size, 48), stone.darkened(0.34 - 0.1 * step))
+			var rim := Prop._ellipse(at + Vector2(0, y), size, 48)
+			rim.append(rim[0])
+			draw_polyline(rim, Color(stone.lightened(0.1), 0.45), 2.0)
+		var inner: Vector2 = r - Vector2(26, 15)
+		var middle := at + Vector2(0, -7)
+		for k in 16:   # its stones fan out from the middle
+			var way := Vector2(cos(TAU * k / 16.0), sin(TAU * k / 16.0))
+			draw_line(middle + way * inner * 0.45, middle + way * inner * 0.98, stone.darkened(0.62), 2.0)
+		for part in [0.45, 0.72]:
+			var ring := Prop._ellipse(middle, inner * part, 48)
+			ring.append(ring[0])
+			draw_polyline(ring, stone.darkened(0.62), 2.0)
 
 	func _flagstones(w: float, top: float, bottom: float, base: Color, size: float, broken: bool = false) -> void:
 		draw_rect(Rect2(-w - 60, top - 60, w * 2 + 120, bottom - top + 120), base.darkened(0.35))   # the grout between stones
@@ -838,16 +1118,19 @@ class FloorArt extends Node2D:
 
 
 # ============================ THE BACK WALL ============================
+## One stretch of wall along the outline (the middle one is the grand one).
 class BackWallArt extends Node2D:
 	var decor: ArenaDecor
+	var wall: Dictionary
+	var index: int = 0
 	var rng := RandomNumberGenerator.new()
 
 	func _draw() -> void:
 		var c: Dictionary = decor.cfg
-		var w: float = c.half_width + WALL_THICK
+		var w: float = wall.half
 		var stone: Color = c.stone
-		rng.seed = hash(decor.theme) + 7
-		var h: float = 190.0
+		rng.seed = hash(decor.theme) + 7 + index
+		var h: float = wall.height
 		match decor.theme:
 			"henge", "quarry", "glacier":
 				_cliff(w, h, stone)
@@ -855,12 +1138,18 @@ class BackWallArt extends Node2D:
 				_tree_line(w, h)
 			_:
 				_masonry(w, h, stone)
+		if h < WALL_HEIGHT or not wall.flat:
+			return
+		if absf(wall.mid.x) > 120.0 or w < 160.0:   # a side wall: something small
+			_side_wall(w, h)
+			_torches(w)
+			return
 		match decor.theme:
 			"keep":
 				_portcullis(Vector2(0, 0), 130.0, 150.0)
 				for x in [-w * 0.4, w * 0.4]:
 					_banner(Vector2(x, -h + 30), Color(0.42, 0.06, 0.06))
-				for x in [-w * 0.8, -w * 0.15, w * 0.15, w * 0.8]:
+				for x in [-w * 0.88, w * 0.88]:
 					_chain(Vector2(x, -h + 10), 90.0)
 			"oubliette":
 				for x in [-w * 0.75, -w * 0.4, w * 0.4, w * 0.75]:
@@ -878,7 +1167,7 @@ class BackWallArt extends Node2D:
 				for x in [-w * 0.7, -w * 0.4, w * 0.4, w * 0.7]:
 					_lantern(Vector2(x, -h + 40))
 			"crypt":
-				for x in [-w * 0.75, -w * 0.45, -w * 0.15, w * 0.15, w * 0.45, w * 0.75]:
+				for x in [-w * 0.8, -w * 0.4, 0.0, w * 0.4, w * 0.8]:
 					_ossuary(Vector2(x, -20), 80.0, 120.0)
 			"belfry":
 				for x in [-w * 0.55, 0.0, w * 0.55]:
@@ -891,9 +1180,31 @@ class BackWallArt extends Node2D:
 				_portcullis(Vector2(0, 0), 110.0, 130.0)
 				_banner(Vector2(-w * 0.45, -h + 30), Color(0.2, 0.2, 0.25))
 				_banner(Vector2(w * 0.45, -h + 30), Color(0.2, 0.2, 0.25))
-		# Torches (their lights are added by the arena).
-		if decor.theme in ["keep", "ruins", "oubliette", "yard", "quarry", "crypt", "belfry"]:
-			for x in [-c.half_width * 0.6, -c.half_width * 0.2, c.half_width * 0.2, c.half_width * 0.6]:
+		_torches(w)
+
+	func _side_wall(w: float, h: float) -> void:
+		match decor.theme:
+			"keep":
+				if w > 100.0:
+					_banner(Vector2(-w * 0.55, -h + 30), Color(0.42, 0.06, 0.06))
+					_banner(Vector2(w * 0.55, -h + 30), Color(0.42, 0.06, 0.06))
+			"oubliette":
+				_cell(Vector2(-w * 0.55, 0), 100.0, 125.0)
+				_cell(Vector2(w * 0.55, 0), 100.0, 125.0)
+			"cathedral":
+				for x in [-w * 0.5, w * 0.5]:
+					_window(Vector2(x, -h * 0.55), 70.0, 120.0)
+			"crypt":
+				if w > 70.0:
+					_ossuary(Vector2(-w * 0.55, -20), 70.0, 110.0)
+					_ossuary(Vector2(w * 0.55, -20), 70.0, 110.0)
+			"ruins":
+				_breach(Vector2(w * 0.4, -h + 20), rng.randf_range(80, 140))
+
+	## The torches themselves (their lights are added by the arena).
+	func _torches(w: float) -> void:
+		if decor.theme in TORCH_THEMES:
+			for x in ArenaDecor.torch_spots(w):
 				draw_rect(Rect2(x - 4, -76, 8, 22), Color(0.2, 0.15, 0.1))
 				draw_colored_polygon(PackedVector2Array([Vector2(x - 8, -76), Vector2(x, -100), Vector2(x + 8, -76)]), Color(1.0, 0.7, 0.3))
 
@@ -902,10 +1213,15 @@ class BackWallArt extends Node2D:
 		var y: float = -h
 		var row: int = 0
 		while y < 0:
-			var x: float = -w + (24.0 if row % 2 else 0.0)
+			var x: float = -w - (24.0 if row % 2 else 0.0)
 			while x < w:
 				var s: float = rng.randf_range(-0.06, 0.08)
-				draw_rect(Rect2(x + 1.5, y + 1.5, 45, 21), stone.lightened(s) if s > 0 else stone.darkened(-s))
+				var left: float = maxf(x + 1.5, -w)
+				var tall: float = minf(21.0, -y - 1.5)
+				if minf(x + 46.5, w) - left < 2.0 or tall < 2.0:
+					x += 48.0
+					continue
+				draw_rect(Rect2(left, y + 1.5, minf(x + 46.5, w) - left, tall), stone.lightened(s) if s > 0 else stone.darkened(-s))
 				x += 48.0
 			y += 24.0
 			row += 1
@@ -1037,22 +1353,111 @@ class BackWallArt extends Node2D:
 			y += 9.0
 
 
-# ============================ THE FRONT EDGE ============================
-## A low ledge along the bottom edge (in front of everything).
-class FrontEdgeArt extends Node2D:
+# ============================ PAST THE EDGE ============================
+## What's around the floor: the tops of thick walls, or a sheer drop.
+class OutsideArt extends Node2D:
 	var decor: ArenaDecor
+	var rng := RandomNumberGenerator.new()
 
 	func _draw() -> void:
-		var c: Dictionary = decor.cfg
-		var w: float = c.half_width + WALL_THICK
-		var stone: Color = c.stone
+		var stone: Color = decor.cfg.stone
+		match decor.theme:
+			"forest": stone = Color(0.13, 0.15, 0.12)
+			"glacier": stone = Color(0.72, 0.8, 0.92)
+		rng.seed = hash(decor.theme) + 3
+		var kind: String = decor.edge()
+		var dark: Color = stone.darkened(0.88) if kind == "solid" else (decor.cfg.accent as Color).darkened(0.9)
+		for piece in decor.outside_pieces():
+			draw_colored_polygon(piece, dark)
+		if kind == "solid":
+			# The wall's top: two bands, falling off into the dark.
+			for band in [[70.0, 0.76], [34.0, 0.56]]:
+				for piece in decor.outside_pieces(band[0]):
+					draw_colored_polygon(piece, stone.darkened(band[1]))
+			_joints(stone)
+		else:
+			if kind == "void":
+				_far_peaks()
+			# The side of the platform, seen below its front edge.
+			var deep: float = 240.0 if kind == "void" else 26.0
+			for k in range(12, 0, -1):
+				var p: float = k / 12.0
+				for piece in Geometry2D.clip_polygons(ArenaDecor._moved(decor.outline, deep * p), decor.outline):
+					if not Geometry2D.is_polygon_clockwise(piece):
+						draw_colored_polygon(piece, stone.darkened(0.35).lerp(dark, p if kind == "void" else p * 0.5))
+		# The lip of the floor catches the light.
+		var lip: PackedVector2Array = decor.outline.duplicate()
+		lip.append(lip[0])
+		draw_polyline(lip, stone.lightened(0.08), 5.0, true)
 		if decor.theme == "forest":
-			stone = Color(0.08, 0.09, 0.08)
-		draw_rect(Rect2(-w, 0, w * 2, 40), stone.darkened(0.45))
-		draw_rect(Rect2(-w, 0, w * 2, 5), stone.lightened(0.05))
-		# The sides: a dark border.
-		draw_rect(Rect2(-w, c.top - c.bottom - 200, WALL_THICK, c.bottom - c.top + 240), stone.darkened(0.6))
-		draw_rect(Rect2(w - WALL_THICK, c.top - c.bottom - 200, WALL_THICK, c.bottom - c.top + 240), stone.darkened(0.6))
+			_undergrowth()
+
+	## Brambles along the edge of the clearing: here the wood gets too thick.
+	func _undergrowth() -> void:
+		var n: int = decor.outline.size()
+		for k in n:
+			var a: Vector2 = decor.outline[k]
+			var b: Vector2 = decor.outline[(k + 1) % n]
+			var along: Vector2 = (b - a).normalized()
+			var out := Vector2(along.y, -along.x)
+			var t: float = 0.0
+			while t < a.distance_to(b):
+				var at: Vector2 = a + along * t + out * rng.randf_range(8.0, 34.0)
+				var r: float = rng.randf_range(16.0, 30.0)
+				var green := Color(0.15, 0.21, 0.13).lightened(rng.randf_range(0.0, 0.12))
+				draw_colored_polygon(Prop._ellipse(at, Vector2(r, r * 0.7), 12), green.darkened(0.35))
+				draw_colored_polygon(Prop._ellipse(at - Vector2(r * 0.15, r * 0.2), Vector2(r, r * 0.65) * 0.7, 10), green)
+				for s in 3:
+					draw_line(at, at + Vector2(rng.randf_range(-r, r) * 1.1, -r * rng.randf_range(0.8, 1.5)), green.lightened(0.1), 2.0)
+				t += rng.randf_range(14.0, 26.0)
+
+	## Lines between the big blocks along the wall's top.
+	func _joints(stone: Color) -> void:
+		var n: int = decor.outline.size()
+		for k in n:
+			var a: Vector2 = decor.outline[k]
+			var b: Vector2 = decor.outline[(k + 1) % n]
+			var along: Vector2 = (b - a).normalized()
+			var out := Vector2(along.y, -along.x)
+			var t: float = rng.randf_range(24.0, 50.0)
+			while t < a.distance_to(b) - 16.0:
+				draw_line(a + along * t + out * 3.0, a + along * t + out * 33.0, stone.darkened(0.75), 2.0)
+				t += rng.randf_range(42.0, 74.0)
+
+	## Black mountains far below the summit, behind each other in the haze.
+	func _far_peaks() -> void:
+		var w: float = decor.cfg.half_width + 1100.0
+		var haze: Color = decor.cfg.accent
+		for layer in 3:
+			var base: float = decor.cfg.top - 60.0 + layer * 90.0
+			var x: float = -w
+			while x < w:
+				var half: float = rng.randf_range(120.0, 260.0)
+				var tall: float = rng.randf_range(110.0, 260.0)
+				var peak := PackedVector2Array([Vector2(x - half, base + 140.0), Vector2(x - half * 0.2, base - tall * 0.7), Vector2(x, base - tall), Vector2(x + half * 0.3, base - tall * 0.6), Vector2(x + half, base + 140.0)])
+				for piece in Geometry2D.clip_polygons(peak, decor.outline):   # (never over the floor)
+					draw_colored_polygon(piece, haze.darkened(0.6 + layer * 0.1))
+				x += half * 1.1
+
+
+## A hole in the floor: we see its far side going down, and what's in it.
+class PitArt extends Node2D:
+	var decor: ArenaDecor
+	var style: String = "chasm"
+	var points: PackedVector2Array
+
+	func _draw() -> void:
+		var look: Array = Layouts.PITS[style]
+		var side: Color = look[0]
+		for piece in Geometry2D.offset_polygon(points, 9.0):   # the broken rim
+			draw_colored_polygon(piece, side.darkened(0.15))
+		draw_colored_polygon(points, side.lightened(0.12))
+		for k in range(1, 9):
+			for piece in Geometry2D.intersect_polygons(points, ArenaDecor._moved(points, look[1] * k / 8.0)):
+				draw_colored_polygon(piece, side.lerp(look[3], k / 8.0))
+		var rim: PackedVector2Array = points.duplicate()
+		rim.append(rim[0])
+		draw_polyline(rim, side.lightened(0.28), 3.0, true)
 
 
 # ============================ DANGERS: hazards and barrels ============================
@@ -1101,7 +1506,7 @@ func _add_dangers() -> void:
 		grid[j] = swap
 	var spots: Array = []
 	for at in grid:
-		if at.y < cfg.top + 80.0 or at.y > cfg.bottom - 60.0:
+		if not is_floor(at, 75.0) or not is_floor(at + Vector2(46, 22), 40.0):
 			continue
 		var ok: bool = true
 		for p in taken + spots:

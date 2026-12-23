@@ -50,7 +50,7 @@ enum Move { CHARGE, GORE, STOMP, THROW, QUAKE }
 const COLOR_WINDUP := Color(1.0, 0.5, 0.2)
 const COLOR_PERIL := Color(1.0, 0.1, 0.08)
 const GORE_REACH: float = 18.0   # the horn thrusts this far forward as it tosses
-const WORLD_MASK: int = 1
+const WORLD_MASK: int = 33   # walls, pillars and pits
 const ROCK_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
 
 @onready var horn: Node2D = $AimPivot/Horn

@@ -12,7 +12,7 @@ size = Vector2(42, 104)
 
 [node name="GraveReaper" type="CharacterBody2D" groups=["enemy", "boss"]]
 collision_layer = 16
-collision_mask = 9
+collision_mask = 41
 motion_mode = 1
 script = ExtResource("1_script")
 idle_time = 1.0

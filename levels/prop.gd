@@ -285,6 +285,8 @@ func crack() -> bool:
 	GameFeel.spark(get_parent(), global_position + Vector2(0, -height * 0.5), Color(0.85, 0.78, 0.65), 90.0)
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -height - 20), "SHATTERED!", Color(0.9, 0.82, 0.65), 22)
 	collision_layer = 0
+	if get_parent().has_method("map_things"):
+		get_parent().map_things()   # the way is clear now
 	var tween := create_tween().set_parallel(true)
 	tween.tween_property(self, "scale", Vector2(1.15, 0.05), 0.25).set_ease(Tween.EASE_IN)
 	tween.tween_property(self, "modulate:a", 0.0, 0.3)

@@ -1695,7 +1695,7 @@ func _shadow_step(foe: Node2D) -> bool:
 	if dir.length() < 1.0 or dir.length() > 420.0:
 		return false
 	var spot: Vector2 = foe.global_position + dir.normalized() * 78.0
-	var ray := PhysicsRayQueryParameters2D.create(global_position, spot, 1)   # walls only (layer 1), not his body
+	var ray := PhysicsRayQueryParameters2D.create(global_position, spot, 33)   # walls only (layer 1), not his body
 	if not get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
 		return false   # a wall behind him: stay put
 	for k in 4:
@@ -1929,7 +1929,7 @@ func _reel_to(foe: Node2D) -> void:
 	if to.length() < 130.0:
 		return
 	var spot: Vector2 = foe.global_position - to.normalized() * 80.0
-	var ray := PhysicsRayQueryParameters2D.create(global_position, spot, 1)
+	var ray := PhysicsRayQueryParameters2D.create(global_position, spot, 33)
 	if not get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
 		return
 	for k in 4:

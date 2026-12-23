@@ -318,7 +318,7 @@ func _blink() -> void:
 			target = spot
 			break
 	GameFeel.spark(get_parent(), from + Vector2(0, -body_center), Color(0.8, 0.7, 1.0), 60.0)
-	global_position = target
+	global_position = _safe_spot(target)
 	velocity = Vector2.ZERO
 	visual.modulate.a = 1.0
 	GameFeel.spark(get_parent(), target + Vector2(0, -body_center), Color(0.8, 0.7, 1.0), 60.0)
