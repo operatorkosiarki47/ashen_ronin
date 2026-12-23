@@ -53,6 +53,10 @@ var punch_side: float = 1.0
 func _init() -> void:
 	signature_move = Move.DASH   # its own sound before it (BossBase._signature_tell)
 	signature_sound = "tell_monk"
+	hit_material = "flesh"
+	strike_kind = "blunt"
+	heavy_blows = false
+	roar_pitch = 1.02
 	signature_color = Color(1.0, 0.35, 0.3)
 	display_name = "THE BLOOD MONK"
 	short_name = "MONK"

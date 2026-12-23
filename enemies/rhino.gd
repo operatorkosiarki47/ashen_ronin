@@ -79,6 +79,10 @@ var normal_mask: int = 9
 func _init() -> void:
 	signature_move = Move.STOMP   # its own sound before it (BossBase._signature_tell)
 	signature_sound = "tell_rhino"
+	hit_material = "stone"
+	strike_kind = "blunt"
+	heavy_blows = true
+	roar_pitch = 0.68
 	signature_color = Color(0.9, 0.7, 0.45)
 	display_name = "THE STONE RHINO"
 	player_potions = 3
@@ -337,7 +341,7 @@ func _on_state_changed(_new_state: State) -> void:
 
 
 func _on_enrage() -> void:
-	Sfx.play("slam", 4.0, 0.0)
+	Sfx.play("slam", -1.0, 0.0)
 	if player != null:
 		player.shake(10.0, enrage_time * 0.7)
 

@@ -34,9 +34,9 @@ func run() -> void:
 		if not sfx.sounds.has(sound):
 			check("sound '%s' exists" % sound, false)
 	check("all the combat sounds exist (%d sounds)" % sfx.sounds.size(), sfx.sounds.size() >= 24)
-	check("hits, deflects and swings come in 3 variations each", sfx.variants.hit.size() == 3 and sfx.variants.deflect.size() == 3 and sfx.variants.swing.size() == 3)
+	check("hits, deflects and swings come in 3 variations each", sfx.variants.hit.size() >= 3 and sfx.variants.deflect.size() >= 3 and sfx.variants.swing.size() >= 3)
 	check("the deflect rings out (reverb tail: %.2f s long)" % sfx.sounds.deflect.get_length(), sfx.sounds.deflect.get_length() > 0.9)
-	check("sounds are saved, so the next start loads them instead of rebuilding", sfx._load_cache())
+	check("every sound loads from its finished file", sfx._load_sounds())
 	sfx.play("deflect", 0.0, 0.0, 1.3)
 	check("a sound can be played higher (pitch 1.3)", sfx.history.back() == "deflect")
 

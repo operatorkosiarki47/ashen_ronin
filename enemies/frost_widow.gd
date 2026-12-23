@@ -57,6 +57,10 @@ var swing_side: float = 1.0
 func _init() -> void:
 	signature_move = Move.SHARDS   # its own sound before it (BossBase._signature_tell)
 	signature_sound = "tell_widow"
+	hit_material = "ice"
+	strike_kind = "pierce"
+	heavy_blows = false
+	roar_pitch = 1.6
 	signature_color = Color(0.6, 0.9, 1.0)
 	display_name = "THE FROST WIDOW"
 	short_name = "WIDOW"
@@ -248,7 +252,7 @@ func on_arrow_deflected(_shard: Node) -> void:
 
 ## A ring of ice around you, with one gap to escape through.
 func _ice_ring() -> void:
-	Sfx.play("deflect", -4.0, 0.2)
+	Sfx.play("ice_form", 0.0, 0.05)
 	if player == null:
 		return
 	var rings: Array = [ring_radius]
@@ -270,7 +274,7 @@ func _ice_ring() -> void:
 func _put_on_armor() -> void:
 	armored = true
 	ice_shell.visible = true
-	Sfx.play("deflect", -2.0, 0.1)
+	Sfx.play("ice_form", 2.0, 0.05, 0.8)
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 20), "ICE ARMOR", COLOR_WINDUP, 22)
 
 
@@ -281,7 +285,7 @@ func _shatter_armor() -> void:
 	shatters += 1
 	armor_cooldown = 5.0 if second_phase else 8.0
 	ice_shell.visible = false
-	Sfx.play("stance_break", -4.0)
+	Sfx.play("ice_break", 2.0, 0.03)
 	GameFeel.spark(get_parent(), global_position + Vector2(0, -body_center), COLOR_WINDUP, 70.0)
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 20), "SHATTERED!", Color(0.8, 0.95, 1.0), 24)
 

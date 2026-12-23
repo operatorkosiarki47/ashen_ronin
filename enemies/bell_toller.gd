@@ -48,6 +48,10 @@ var bell_swing: float = 0.0
 func _init() -> void:
 	signature_move = Move.TOLL   # its own sound before it (BossBase._signature_tell)
 	signature_sound = "tell_toller"
+	hit_material = "metal"
+	strike_kind = "blunt"
+	heavy_blows = true
+	roar_pitch = 0.76
 	signature_color = Color(1.0, 0.85, 0.5)
 	display_name = "THE BELL TOLLER"
 	short_name = "TOLLER"
@@ -203,8 +207,8 @@ func _move(delta: float) -> void:
 func _toll(where: Vector2 = Vector2.INF) -> void:
 	tolls += 1
 	bell_swing = 1.0
-	Sfx.play("slam", 0.0, 0.02)
-	Sfx.play("deflect", -2.0, 0.02)
+	Sfx.play("toll", 0.0, 0.01)
+	Sfx.play("slam", -7.0, 0.02)
 	var ring = RING_SCENE.instantiate()
 	ring.speed = ring_speed
 	ring.damage = toll_damage

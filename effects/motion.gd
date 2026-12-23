@@ -444,6 +444,7 @@ func fall(tween: Tween, angle: float, time: float) -> void:
 
 
 func _thud() -> void:
+	body.get_node("/root/Sfx").play("body_fall", -4.0 if is_hero else 1.0, 0.04, clampf(120.0 / tall, 0.75, 1.35))
 	_jolt = 0.2
 	_offset.speed.y += tall * 1.2
 	_dust(20, Vector2.ZERO)

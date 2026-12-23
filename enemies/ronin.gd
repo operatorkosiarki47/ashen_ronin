@@ -29,6 +29,10 @@ var _ghost_timer: float = 0.0
 func _init() -> void:
 	signature_move = KNIVES   # a blade drawn an inch from its sheath: knives are coming
 	signature_sound = "tell_ronin"
+	hit_material = "flesh"
+	strike_kind = "blade"
+	heavy_blows = false
+	roar_pitch = 1.1
 	signature_color = Color(0.9, 0.3, 0.25)
 	display_name = "THE HOLLOW RONIN"
 	short_name = "RONIN"

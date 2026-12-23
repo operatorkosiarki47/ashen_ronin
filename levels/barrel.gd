@@ -97,8 +97,7 @@ func explode() -> void:
 	var at: Vector2 = global_position
 	collision_layer = 0
 	$Hurtbox.collision_layer = 0
-	get_node("/root/Sfx").play("slam", 6.0, 0.05, 0.8)
-	get_node("/root/Sfx").play("thunder", -6.0, 0.05, 1.4)
+	get_node("/root/Sfx").play("explosion", 1.0, 0.05)
 	GameFeel.impact(parent, at + Vector2(0, -HEIGHT * 0.5), Vector2.ZERO, Color(1.0, 0.55, 0.15), 2.4)
 	GameFeel.shockwave(parent, at, Color(1.0, 0.55, 0.2, 0.9), BLAST_RADII.x, BLAST_RADII.y / BLAST_RADII.x)
 	GameFeel.spark(parent, at + Vector2(0, -HEIGHT * 0.5), Color(1.0, 0.8, 0.4), 120.0)

@@ -664,7 +664,11 @@ func _state_attack(delta: float) -> void:
 
 func _on_sword_hit_landed(target: Node, result: String) -> void:
 	if result == "hit":
-		Sfx.play("hit", -3.0 if weapon_id != "katana" else 0.0, 0.06)
+		# The last blow of a combo lands deeper.
+		var deep: float = 0.86 if combo_count >= 3 else 1.0
+		Sfx.play("hit", (-3.0 if weapon_id != "katana" else 0.0) + (1.5 if deep < 1.0 else 0.0), 0.04, deep)
+		if "hit_material" in target:   # what the blade bit into: armour, stone, ice, bone, flesh
+			Sfx.play("mat_" + target.hit_material, -3.0, 0.06, deep)
 		if weapon_id != "katana":
 			Sfx.play(_weapon_sound("hit"), 0.0, 0.06)
 		if counter_swing:
@@ -769,7 +773,9 @@ func _on_deflect_success(attacker_direction: Vector2) -> void:
 	punch_zoom(0.03 + chain * 0.008)
 	shake(4.0, 0.12)
 	deflect_flash_timer = deflect_flash_time  # sword glows bright red
-	Sfx.play("deflect", 0.0, 0.03, 1.0 + chain * 0.05)
+	Sfx.play("deflect", 0.0, 0.03, 1.0 + chain * 0.012)
+	if deflect_chain >= 2:
+		Sfx.play_step("deflect_ring", deflect_chain - 2, -3.0)
 	_add_to_streak()
 	deflect_spam = 0          # a real deflect is never "mashing"
 	deflect_spam_timer = 0.0
@@ -990,6 +996,8 @@ func _resolve_hit(attack: Hitbox) -> String:
 	# UNBLOCKABLE attacks (red "!!" warning) can't be deflected at all: dodge them!
 	if is_in_deflect_window() and angle_off <= deflect_max_angle and not attack.unblockable:
 		_on_deflect_success(to_attacker)
+		if "heavy_blows" in attack.attacker and attack.attacker.heavy_blows:
+			Sfx.play("deflect_heavy", 0.0, 0.05)   # you turned aside a mountain
 		_weapon_deflect(attack.attacker)
 		return "deflected"
 
@@ -1008,6 +1016,9 @@ func _resolve_hit(attack: Hitbox) -> String:
 			return "hit"
 		damage = -net
 
+	# How it hurts: cut, crushed or run through.
+	var kind: String = attack.attacker.strike_kind if "strike_kind" in attack.attacker else ("pierce" if attack.attacker.is_in_group("arrow") else "blunt")
+	Sfx.play("hurt_" + kind, 0.0 if damage >= 18.0 else -3.0, 0.06)
 	var survives: bool = health - damage > 0.0
 	_take_damage(damage, -to_attacker)
 	# Just missed the deflect? Pressing it RIGHT after still softens the blow.

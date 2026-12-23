@@ -78,6 +78,10 @@ var deflected_this_swing: bool = false
 func _init() -> void:
 	signature_move = Move.SLAM   # its own sound before it (BossBase._signature_tell)
 	signature_sound = "tell_warden"
+	hit_material = "metal"
+	strike_kind = "blade"
+	heavy_blows = true
+	roar_pitch = 0.82
 	signature_color = Color(1.0, 0.6, 0.25)
 	display_name = "THE IRON WARDEN"
 	player_potions = 3
@@ -320,7 +324,7 @@ func _on_state_changed(_new_state: State) -> void:
 
 
 func _on_enrage() -> void:
-	Sfx.play("slam", 3.0, 0.0)  # a deep roar-boom
+	Sfx.play("slam", -2.0, 0.0)
 	if player != null and player.has_method("shake"):
 		player.shake(8.0, enrage_time * 0.7)
 

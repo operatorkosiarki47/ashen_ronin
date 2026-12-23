@@ -56,6 +56,10 @@ var glide_direction: Vector2 = Vector2.ZERO
 func _init() -> void:
 	signature_move = Move.ECHO   # its own sound before it (BossBase._signature_tell)
 	signature_sound = "tell_reaper"
+	hit_material = "bone"
+	strike_kind = "blade"
+	heavy_blows = true
+	roar_pitch = 0.78
 	signature_color = Color(0.6, 1.0, 0.85)
 	display_name = "THE GRAVE REAPER"
 	short_name = "REAPER"

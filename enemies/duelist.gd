@@ -71,6 +71,10 @@ var step_direction: Vector2 = Vector2.ZERO
 func _init() -> void:
 	signature_move = Move.FEINT   # its own sound before it (BossBase._signature_tell)
 	signature_sound = "tell_duelist"
+	hit_material = "flesh"
+	strike_kind = "blade"
+	heavy_blows = false
+	roar_pitch = 1.28
 	signature_color = Color(0.6, 0.8, 1.0)
 	display_name = "THE MIRROR DUELIST"
 	player_potions = 3
@@ -274,7 +278,7 @@ func _on_state_changed(_new_state: State) -> void:
 
 
 func _on_enrage() -> void:
-	Sfx.play("deflect", 0.0, 0.0)
+	Sfx.play("deflect", -6.0, 0.0)
 
 
 func time_until_impact() -> float:

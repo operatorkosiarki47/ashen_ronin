@@ -111,7 +111,7 @@ func _strike() -> void:
 		"ice":
 			for i in 5:   # ice spikes
 				_debris(PackedVector2Array([Vector2(-7, 0), Vector2(-2, -40), Vector2(2, -34), Vector2(7, 0)]), Color(0.7, 0.9, 1.0))
-			Sfx.play("deflect", -6.0, 0.2)
+			Sfx.play("ice_break", -5.0, 0.12, 1.15)
 			GameFeel.shockwave(get_parent(), global_position, Color(0.7, 0.9, 1.0, 0.85), radius * 1.2)
 		"chain":
 			for i in 3:

@@ -104,6 +104,12 @@ var enrage_tremble: float = 2.5
 var death_fall_time: float = 0.6
 var walk_bob_speed: float = 9.0
 var walk_bob_height: float = 4.0
+## How it SOUNDS: what your blade lands on (metal, stone, ice, bone, flesh), how
+## its own blows hurt (blade, blunt, pierce), whether they are huge, and its roar.
+var hit_material: String = "flesh"
+var strike_kind: String = "blade"
+var heavy_blows: bool = false
+var roar_pitch: float = 1.0
 var aura_color: Color = Color(1.0, 0.8, 0.65)   # the faint light around it
 var player_potions: int = 3   # potions the player starts this fight with (set per boss)
 ## Hard mode: windups take this fraction of their usual time (1 = normal).
@@ -359,6 +365,7 @@ func _start_enrage() -> void:
 	enraged = true
 	base_color = color_enraged
 	_change_state(State.ENRAGE)
+	Sfx.play("roar", 0.0, 0.03, roar_pitch)
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 10), "THE %s IS ENRAGED!" % short_name, enrage_text_color, 28)
 	_on_enrage()
 
@@ -623,7 +630,8 @@ func _become_second_phase() -> void:
 	GameFeel.shockwave(get_parent(), global_position, second_phase_aura, 200.0)
 	GameFeel.screen_pulse(self, 0.9)
 	GameFeel.impact(get_parent(), global_position + Vector2(0, -body_center), Vector2.ZERO, second_phase_aura, 1.6)
-	Sfx.play("slam", 4.0, 0.0)
+	Sfx.play("slam", 2.0, 0.0)
+	Sfx.play("roar", 2.0, 0.0, roar_pitch * 0.88)
 	if player != null and player.has_method("shake"):
 		player.shake(10.0, 0.6)
 	_on_second_phase()

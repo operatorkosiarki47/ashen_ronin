@@ -112,6 +112,10 @@ var deflected_this_swing: bool = false
 func _init() -> void:
 	signature_move = Move.POWER   # its own sound before it (BossBase._signature_tell)
 	signature_sound = "tell_archer"
+	hit_material = "flesh"
+	strike_kind = "pierce"
+	heavy_blows = false
+	roar_pitch = 1.35
 	signature_color = Color(0.6, 1.0, 0.6)
 	display_name = "THE WIND ARCHER"
 	player_potions = 3
