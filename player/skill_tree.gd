@@ -4,11 +4,19 @@ extends RefCounted
 ##
 ##        keystone (2 points)      needs ONE of the two below it
 ##        /        \
-##    left fork   right fork       need the root
+##    left deep   right deep       each needs the fork under it
+##       |           |
+##    left fork   right fork       need the root (or a bridge beside them)
 ##        \        /
 ##          root
 ##
-## Ten points in all, so two whole branches (never three). Forgetting is free.
+## BRIDGES grow between two branches (BRIDGES, from either side's inner fork)
+## and are a way around into the next branch: a fork beside a learned bridge
+## opens without its root. The HEART (HEARTS, 3 points) needs TWO keystones.
+## 26 points of skills, 16 to spend: every tree is a choice. Forgetting is free.
+##
+## Places are (branch, k): k = 0 root, 1-2 forks, 3 keystone, 4-5 deep ones;
+## branch 3 (MIDDLE) holds the bridges (k 0-1) and the heart (k 2).
 ## A skill: [id, name, text, player stats, weapon numbers, flags]
 ##   player stats   [property of player.gd, "mul" / "add", value]
 ##   weapon numbers [key of the weapon (weapons.gd), "mul" / "add", value]
@@ -16,6 +24,8 @@ extends RefCounted
 ## Kept in Progress.skills. The Armory draws it (ui/skill_tree_view.gd).
 
 const KEYSTONE_COST: int = 2
+const HEART_COST: int = 3
+const MIDDLE: int = 3
 ## Weapon numbers that only exist once a skill touches them.
 const BASE := {
 	"art_power": 1.0, "art_haste": 1.0, "qte_wide": 1.0, "armor_cut": 0.7, "cry_time": 5.0, "bind_time": 4.0,
@@ -187,46 +197,192 @@ const TREES := {
 }
 
 
+## The second row of each branch: [above the left fork, above the right fork].
+const DEEP := {
+	"katana": [
+		[["opener", "First Blood", "If you have not touched him for 3 s, your next hit is 35% harder.", [], [], ["opener"]],
+			["short_breath", "Short Breath", "You recover from a full combo 0.2 s sooner.", [["combo_cooldown", "add", -0.2]], [], []]],
+		[["perfect_sip", "Clean Steel", "A perfect parry heals you for 3.", [], [], ["perfect_sip"]],
+			["quick_guard", "Quick Guard", "A parry that catches nothing leaves you open for 30% less time.", [["deflect_recovery", "mul", 0.7]], [], []]],
+		[["shaken", "Crack in the Wall", "+15% damage while his stance is more than half broken.", [], [], ["shaken"]],
+			["art_rage", "Afterglow", "Iaijutsu leaves you with +15% damage for 4 s.", [], [], ["art_rage"]]],
+	],
+	"odachi": [
+		[["shaken", "Falling Wall", "+15% damage while his stance is more than half broken.", [], [], ["shaken"]],
+			["full_swing", "Full Swing", "A charged overhead hits 15% harder.", [], [["charge_mult", "mul", 1.15]], []]],
+		[["stubborn_heart", "Stubborn Heart", "Potions heal 12 more.", [["potion_heal", "add", 12.0]], [], []],
+			["battle_drunk", "Battle Drunk", "+20% damage for 6 s after a potion.", [], [], ["battle_drunk"]]],
+		[["opener", "First Swing", "If you have not touched him for 3 s, your next hit is 35% harder.", [], [], ["opener"]],
+			["grim_will", "Grim Will", "Your late parries let 15% less of the pain through.", [["late_deflect_damage", "add", -0.15]], [], []]],
+	],
+	"daggers": [
+		[["shaken", "Smell of Blood", "+15% damage while his stance is more than half broken.", [], [], ["shaken"]],
+			["short_breath", "No Rest", "You recover from a full combo 0.2 s sooner.", [["combo_cooldown", "add", -0.2]], [], []]],
+		[["fleet", "Out of the Mist", "Your first cut after a dodge hits 25% harder.", [], [], ["fleet"]],
+			["quick_step", "Quick Step", "You can dodge again 35% sooner.", [["dodge_cooldown", "mul", 0.65]], [], []]],
+		[["split", "Split Guard", "Counter strikes break 30% more stance.", [["counter_posture_mult", "mul", 1.3]], [], []],
+			["heavy_knives", "Weighted Knives", "Thrown knives hit 50% harder.", [["knife_damage", "mul", 1.5], ["knife_posture", "mul", 1.25]], [], []]],
+	],
+	"yari": [
+		[["opener", "First Thrust", "If you have not touched him for 3 s, your next hit is 35% harder.", [], [], ["opener"]],
+			["deep_lunge", "Deep Lunge", "A charged lunge hits 15% harder.", [], [["charge_mult", "mul", 1.15]], []]],
+		[["perfect_sip", "Still Hands", "A perfect parry heals you for 3.", [], [], ["perfect_sip"]],
+			["pin", "Pin Him Down", "Stepping into a red attack breaks 12% more of his stance.", [["mikiri_posture", "add", 0.12]], [], []]],
+		[["art_rage", "Moonlit", "Moon Sweep leaves you with +15% damage for 4 s.", [], [], ["art_rage"]],
+			["moon_sip", "Cold Light", "+15% stance damage.", [["attack_posture_damage", "mul", 1.15]], [], []]],
+	],
+	"talisman": [
+		[["shaken", "Dry Tinder", "+15% damage while his stance is more than half broken.", [], [], ["shaken"]],
+			["great_blaze", "Great Blaze", "Fireballs hit 15% harder.", [], [["charge_mult", "mul", 1.15]], []]],
+		[["perfect_ember", "Spark of Steel", "A perfect parry gives one more ember.", [], [], ["perfect_ember"]],
+			["battle_drunk", "Bitter Ash", "+20% damage for 6 s after a potion.", [], [], ["battle_drunk"]]],
+		[["art_rage", "Trance", "Ember Storm leaves you with +15% damage for 4 s.", [], [], ["art_rage"]],
+			["light_robes", "Light Robes", "You walk 6% faster.", [["speed", "mul", 1.06]], [], []]],
+	],
+	"kusarigama": [
+		[["opener", "Out of Nowhere", "If you have not touched him for 3 s, your next hit is 35% harder.", [], [], ["opener"]],
+			["heavy_weight", "Heavy Weight", "+15% stance damage.", [["attack_posture_damage", "mul", 1.15]], [], []]],
+		[["art_rage", "The Hunt", "Binding Chain leaves you with +15% damage for 4 s.", [], [], ["art_rage"]],
+			["drag", "Drag Him Down", "Stepping into a red attack breaks 12% more of his stance.", [["mikiri_posture", "add", 0.12]], [], []]],
+		[["fleet", "Slip and Reap", "Your first swing after a dodge hits 25% harder.", [], [], ["fleet"]],
+			["grim_will", "Grim Will", "Your late parries let 15% less of the pain through.", [["late_deflect_damage", "add", -0.15]], [], []]],
+	],
+	"fists": [
+		[["perfect_beat", "On the Beat", "A perfect parry gives 2 momentum.", [], [], ["perfect_beat"]],
+			["shaken", "Smell Weakness", "+15% damage while his stance is more than half broken.", [], [], ["shaken"]]],
+		[["perfect_sip", "Second Skin", "A perfect parry heals you for 3.", [], [], ["perfect_sip"]],
+			["stomp", "Stomp", "Stepping into a red attack breaks 12% more of his stance.", [["mikiri_posture", "add", 0.12]], [], []]],
+		[["art_rage", "Warmed Up", "Thousand Fists leaves you with +15% damage for 4 s.", [], [], ["art_rage"]],
+			["fleet", "Bob and Weave", "Your first punch after a dodge hits 25% harder.", [], [], ["fleet"]]],
+	],
+	"bow": [
+		[["opener", "Patient Shot", "If you have not touched him for 3 s, your next hit is 35% harder.", [], [], ["opener"]],
+			["shaken", "Weak Point", "+15% damage while his stance is more than half broken.", [], [], ["shaken"]]],
+		[["fleet", "Shot on the Run", "Your first arrow after a dodge hits 25% harder.", [], [], ["fleet"]],
+			["art_rage", "Eye of the Rain", "Arrow Rain leaves you with +15% damage for 4 s.", [], [], ["art_rage"]]],
+		[["heavy_knives", "Weighted Knives", "Thrown knives hit 50% harder.", [["knife_damage", "mul", 1.5], ["knife_posture", "mul", 1.25]], [], []],
+			["quick_step", "Quick Step", "You can dodge again 35% sooner.", [["dodge_cooldown", "mul", 0.65]], [], []]],
+	],
+}
+
+## Between the branches: [first and second branch, second and third].
+const BRIDGES := {
+	"katana": [["edge_guard", "Edge and Guard", "+4% damage and +6 health.", [["attack_damage", "mul", 1.04], ["max_health", "add", 6.0]], [], []],
+		["mikiri_art", "Read the Red", "Stepping into a red attack makes Iaijutsu ready.", [], [], ["mikiri_art"]]],
+	"odachi": [["mass", "Mass", "+8% stance damage and +6 health.", [["attack_posture_damage", "mul", 1.08], ["max_health", "add", 6.0]], [], []],
+		["mikiri_art", "Crush the Red", "Stepping into a red attack makes War Cry ready.", [], [], ["mikiri_art"]]],
+	"daggers": [["wet_steps", "Wet Steps", "+4% damage and 3% faster feet.", [["attack_damage", "mul", 1.04], ["speed", "mul", 1.03]], [], []],
+		["mikiri_art", "Under the Red", "Stepping into a red attack makes Shadow Fang ready.", [], [], ["mikiri_art"]]],
+	"yari": [["phalanx", "Phalanx", "+4% damage and +6 health.", [["attack_damage", "mul", 1.04], ["max_health", "add", 6.0]], [], []],
+		["mikiri_art", "Pierce the Red", "Stepping into a red attack makes Moon Sweep ready.", [], [], ["mikiri_art"]]],
+	"talisman": [["warm_ash", "Warm Ash", "Bolts hit 4% harder, and +6 health.", [["max_health", "add", 6.0]], [["bolt_damage", "mul", 1.04]], []],
+		["mikiri_art", "Burn the Red", "Stepping into a red attack makes Ember Storm ready.", [], [], ["mikiri_art"]]],
+	"kusarigama": [["taut", "Taut", "+4% damage and +8% stance damage.", [["attack_damage", "mul", 1.04], ["attack_posture_damage", "mul", 1.08]], [], []],
+		["mikiri_art", "Hook the Red", "Stepping into a red attack makes Binding Chain ready.", [], [], ["mikiri_art"]]],
+	"fists": [["bone", "Bone on Bone", "+4% damage and +6 health.", [["attack_damage", "mul", 1.04], ["max_health", "add", 6.0]], [], []],
+		["mikiri_art", "Answer the Red", "Stepping into a red attack makes Thousand Fists ready.", [], [], ["mikiri_art"]]],
+	"bow": [["tracker", "Tracker", "+4% damage and 3% faster feet.", [["attack_damage", "mul", 1.04], ["speed", "mul", 1.03]], [], []],
+		["mikiri_art", "Through the Red", "Stepping into a red attack makes Arrow Rain ready.", [], [], ["mikiri_art"]]],
+}
+
+## THE HEART of each tree: what a master of this weapon becomes.
+const HEARTS := {
+	"katana": ["still_water", "Still Water", "Three perfect parries without being hit: your next cut lands for twice the damage.", [], [], ["still_water"]],
+	"odachi": ["crit_shock", "World Splitter", "After a critical blow the ground breaks under him: half of it again, half a second later.", [], [], ["crit_shock"]],
+	"daggers": ["tenth_cut", "Thousand Cuts", "Every tenth cut opens him completely: his bleed bursts at once.", [], [], ["tenth_cut"]],
+	"yari": ["dragon", "Dragon's Tooth", "A full lunge that lands leaves you untouchable for 0.5 s and brings Moon Sweep back 4 s sooner.", [], [], ["dragon"]],
+	"talisman": ["phoenix", "Phoenix", "Once per fight, below 30% health: you burst into flame, heal 25, refill every ember and set him burning.", [], [], ["phoenix"]],
+	"kusarigama": ["spider", "Spider", "While he is bound, every hit echoes for 40% of its damage.", [], [], ["spider"]],
+	"fists": ["asura", "Asura", "At full momentum you have more arms than he can count: every punch echoes for 35%.", [], [], ["asura"]],
+	"bow": ["black_rain", "Black Rain", "Every fifth arrow that lands calls another down from the sky for 150% damage.", [], [], ["black_rain"]],
+}
+
+
 static func branches(weapon: String) -> Array:
 	return TREES.get(weapon, [])
 
 
-## [branch, place in it] of a skill, or [] (place: 0 root, 1-2 forks, 3 keystone).
+## Every place of a tree: [[branch, k], ...].
+static func places() -> Array:
+	var out: Array = []
+	for b in 3:
+		for k in 6:
+			out.append([b, k])
+	return out + [[MIDDLE, 0], [MIDDLE, 1], [MIDDLE, 2]]
+
+
+static func at(weapon: String, b: int, k: int) -> Array:
+	if b == MIDDLE:
+		return HEARTS[weapon] if k == 2 else BRIDGES[weapon][k]
+	return TREES[weapon][b][1][k] if k < 4 else DEEP[weapon][b][k - 4]
+
+
+## [branch, k] of a skill, or [].
 static func find(weapon: String, id: String) -> Array:
-	var tree: Array = branches(weapon)
-	for b in tree.size():
-		for k in 4:
-			if tree[b][1][k][0] + str(b) == id:
-				return [b, k]
+	if TREES.has(weapon):
+		for p in places():
+			if key(weapon, p[0], p[1]) == id:
+				return p
 	return []
+
+
+## Every skill of every weapon (the player keeps their plain numbers).
+static func every() -> Array:
+	var out: Array = []
+	for weapon in TREES:
+		for p in places():
+			out.append(at(weapon, p[0], p[1]))
+	return out
 
 
 ## A skill's own name in the save: its id and its branch.
 static func key(weapon: String, b: int, k: int) -> String:
-	return str(TREES[weapon][b][1][k][0]) + str(b)
+	return str(at(weapon, b, k)[0]) + str(b)
 
 
 static func skill(weapon: String, id: String) -> Array:
-	var at: Array = find(weapon, id)
-	return [] if at.is_empty() else TREES[weapon][at[0]][1][at[1]]
+	var p: Array = find(weapon, id)
+	return [] if p.is_empty() else at(weapon, p[0], p[1])
 
 
-static func cost(k: int) -> int:
+static func cost(b: int, k: int) -> int:
+	if b == MIDDLE:
+		return HEART_COST if k == 2 else 1
 	return KEYSTONE_COST if k == 3 else 1
 
 
 static func spent(weapon: String, known: Array) -> int:
 	var sum: int = 0
 	for id in known:
-		var at: Array = find(weapon, str(id))
-		if not at.is_empty():
-			sum += cost(at[1])
+		var p: Array = find(weapon, str(id))
+		if not p.is_empty():
+			sum += cost(p[0], p[1])
 	return sum
 
 
 ## Is what it grows from already learned?
 static func reachable(weapon: String, known: Array, b: int, k: int) -> bool:
+	if b == MIDDLE:
+		if k == 2:
+			return [0, 1, 2].filter(func(i): return key(weapon, i, 3) in known).size() >= 2
+		return key(weapon, k, 2) in known or key(weapon, k + 1, 1) in known
 	match k:
 		0: return true
-		3: return key(weapon, b, 1) in known or key(weapon, b, 2) in known
-	return key(weapon, b, 0) in known
+		3: return key(weapon, b, 4) in known or key(weapon, b, 5) in known
+		4: return key(weapon, b, 1) in known
+		5: return key(weapon, b, 2) in known
+	if key(weapon, b, 0) in known:
+		return true
+	var beside: int = b if k == 2 else b - 1      # the bridge next to this fork
+	return beside in [0, 1] and key(weapon, MIDDLE, beside) in known
+
+
+## What a closed skill is waiting for, in words.
+static func needs(weapon: String, b: int, k: int) -> String:
+	if b == MIDDLE:
+		return "learn TWO of the great skills at the top" if k == 2 else "learn %s or %s" % [at(weapon, k, 2)[1], at(weapon, k + 1, 1)[1]]
+	match k:
+		3: return "learn %s or %s" % [at(weapon, b, 4)[1], at(weapon, b, 5)[1]]
+		4: return "learn %s" % at(weapon, b, 1)[1]
+		5: return "learn %s" % at(weapon, b, 2)[1]
+	return "learn %s" % at(weapon, b, 0)[1]

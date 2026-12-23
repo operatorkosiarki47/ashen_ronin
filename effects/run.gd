@@ -19,6 +19,20 @@ const HARD_DAMAGE_TAKEN: float = 1.3
 const RUSH_START_POTIONS: int = 3
 const RUSH_POTION_PER_WIN: int = 1
 
+## HOW HARD every fight is, from the easiest foe (1) to the hardest (5):
+## [his health, his stance, the damage you take, his windups, his pauses].
+## Hard mode multiplies on top. Windups never get shorter than WINDUP_FLOOR:
+## you can always see a blow coming.
+const DIFFICULTY: Dictionary = {
+	1: [1.15, 1.1, 1.25, 0.95, 0.85],
+	2: [1.2, 1.12, 1.3, 0.94, 0.82],
+	3: [1.22, 1.15, 1.35, 0.92, 0.79],
+	4: [1.25, 1.18, 1.4, 0.91, 0.76],
+	5: [1.28, 1.2, 1.45, 0.9, 0.74],
+}
+const WINDUP_FLOOR: float = 0.77
+var difficulty_enabled: bool = true   # (off in tests: they measure the plain numbers)
+
 var mode: String = "normal"
 ## The next arena plays its boss intro (set when you PICK a boss, not on a retry).
 var intro_pending: bool = false
@@ -58,6 +72,7 @@ func _ready() -> void:
 		hazards_enabled = false
 		reckonings_enabled = false
 		finishers_enabled = false
+		difficulty_enabled = false
 
 
 func is_hard() -> bool:

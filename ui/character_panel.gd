@@ -29,6 +29,7 @@ var _mastery_bar: Control
 var _mastered: float = 0.0          # how far to the next level, 0..1
 var _tree: Control                  # the mastery tree (ui/skill_tree_view.gd)
 var _tree_button: Button
+var _row_of_buttons: Control
 var _blurb: Label
 var _bars: Control
 var _rules: VBoxContainer
@@ -100,7 +101,8 @@ func _ready() -> void:
 		var t: float = Time.get_ticks_msec() / 1000.0
 		for c in [[-79.5, 15.0], [-70.5, 10.0], [79.2, 13.0]]:
 			_flame(front, ALTAR + Vector2(c[0], -48.4 - c[1]) * ALTAR_SIZE, t, c[1])
-		front.get_tree().process_frame.connect(front.queue_redraw, CONNECT_ONE_SHOT))
+		if not front.get_tree().process_frame.is_connected(front.queue_redraw):
+			front.get_tree().process_frame.connect(front.queue_redraw, CONNECT_ONE_SHOT))
 	_stage.add_child(front)
 	# ---- what it is ----
 	var detail := VBoxContainer.new()
@@ -114,19 +116,24 @@ func _ready() -> void:
 	detail.add_child(_name)
 	_kind = Kit.label("", 24, GOLD)
 	detail.add_child(_kind)
-	_mastery = Kit.label("", 21, Kit.ASH)
-	_mastery.name = "Mastery"
-	detail.add_child(_mastery)
+	# MASTERY: a plate of its own. The level in a seal, how far to the next,
+	# and the way into the tree.
 	_mastery_bar = Control.new()
-	_mastery_bar.custom_minimum_size = Vector2(RIGHT_W, 16)
+	_mastery_bar.custom_minimum_size = Vector2(RIGHT_W, 168)
 	_mastery_bar.draw.connect(_draw_mastery)
 	detail.add_child(_mastery_bar)
+	_mastery = Kit.label("", 28, Color(1.0, 0.97, 0.9))
+	_mastery.name = "Mastery"
+	_mastery.position = Vector2(116, 12)
+	_mastery_bar.add_child(_mastery)
 	_tree_button = Button.new()
 	_tree_button.name = "TreeButton"
-	_tree_button.custom_minimum_size = Vector2(RIGHT_W, 52)
+	_tree_button.position = Vector2(14, 108)
+	_tree_button.custom_minimum_size = Vector2(RIGHT_W - 28, 52)
+	_tree_button.size = _tree_button.custom_minimum_size
 	_tree_button.pressed.connect(open_tree)
-	detail.add_child(_tree_button)
-	Kit.dress(_tree_button, 23)
+	_mastery_bar.add_child(_tree_button)
+	Kit.dress(_tree_button, 26)
 	_blurb = Kit.label("", 24, Kit.PAPER, true)
 	_blurb.custom_minimum_size = Vector2(RIGHT_W, 0)
 	detail.add_child(_blurb)
@@ -145,6 +152,7 @@ func _ready() -> void:
 	_tree.changed.connect(_refresh_points)
 	# ---- what to do with it ----
 	var buttons := HBoxContainer.new()
+	_row_of_buttons = buttons
 	buttons.position = Vector2(470, 716)
 	buttons.custom_minimum_size = Vector2(600, 0)
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -310,6 +318,7 @@ func open_tree() -> void:
 	_equip.visible = false
 	_train.visible = false
 	_tree.visible = true
+	_row_of_buttons.position.y = 808     # (under the tree's words)
 	_tree.open(shown)
 	_tree.take_focus()
 
@@ -319,6 +328,7 @@ func _refresh_points() -> void:
 	for id in _buttons:
 		var free: int = _progress().free_points(id)
 		var l: Label = _buttons[id].get_node("Below")
+		l.add_theme_font_size_override("font_size", 19 if free <= 0 else 21)
 		l.text = str(Weapons.get_weapon(id).kind) if free <= 0 else "%d mastery point%s" % [free, "" if free == 1 else "s"]
 		l.add_theme_color_override("font_color", Kit.ASH if free <= 0 else GOLD)
 
@@ -360,6 +370,7 @@ func _show(id: String) -> void:
 	_charm_view.visible = false
 	_equip.visible = true
 	_train.visible = true
+	_row_of_buttons.position.y = 716
 	var w: Dictionary = Weapons.get_weapon(id)
 	var equipped: String = _progress().weapon
 	_name.text = w.name
@@ -367,11 +378,15 @@ func _show(id: String) -> void:
 	var W = load("res://player/weapons.gd")
 	var xp: int = int(_progress().mastery.get(id, 0))
 	var lvl: int = W.mastery_level(xp)
-	_mastery.text = "Mastery %d  ·  %s  ·  %s" % [lvl, W.MASTERY_NAMES[lvl], "MASTERED" if lvl >= W.MASTERY_MAX else "%d / %d xp" % [xp, W.MASTERY_XP[lvl + 1]]]
+	_mastery.text = "MASTERY   ·   %s" % W.MASTERY_NAMES[lvl]
+	_level = lvl
+	_to_next = "Nothing left to learn" if lvl >= W.MASTERY_MAX else "%d xp to level %d" % [W.MASTERY_XP[lvl + 1] - xp, lvl + 1]
 	_mastered = 1.0 if lvl >= W.MASTERY_MAX else clampf(float(xp - W.MASTERY_XP[lvl]) / maxf(W.MASTERY_XP[lvl + 1] - W.MASTERY_XP[lvl], 1.0), 0.0, 1.0)
 	_mastery_bar.queue_redraw()
 	var free: int = _progress().free_points(id)
-	_tree_button.text = "Mastery tree" if free <= 0 else "Mastery tree   ·   %d point%s to spend" % [free, "" if free == 1 else "s"]
+	_tree_button.text = "OPEN MASTERY TREE" if free <= 0 else "SPEND %d POINT%s" % [free, "" if free == 1 else "S"]
+	for c in ["font_color", "font_hover_color", "font_focus_color"]:
+		_tree_button.add_theme_color_override(c, Color(1.0, 0.8, 0.45) if free > 0 else Color(0.93, 0.9, 0.84))
 	_refresh_points()
 	_blurb.text = w.blurb
 	for child in _rules.get_children():
@@ -398,13 +413,29 @@ func _line(text: String, color: Color) -> Label:
 	return l
 
 
-## Mastery: a thin line filling with ember.
+var _level: int = 0
+var _to_next: String = ""
+
+## Mastery: the plate, the seal with the level, a bar filling with ember.
 func _draw_mastery() -> void:
-	_mastery_bar.draw_line(Vector2(0, 7), Vector2(RIGHT_W, 7), Color(0.02, 0.02, 0.024, 0.9), 7.0, true)
-	_mastery_bar.draw_line(Vector2(0, 7), Vector2(RIGHT_W, 7), Color(0.32, 0.31, 0.3), 2.0, true)
+	var ci: Control = _mastery_bar
+	ci.draw_rect(Rect2(0, 0, RIGHT_W, 168), Color(0.04, 0.037, 0.04, 0.94))
+	ci.draw_rect(Rect2(0, 0, RIGHT_W, 168), Color(0.6, 0.51, 0.37, 0.9), false, 1.8)
+	var c := Vector2(58, 56)
+	Kit.ember_glow(ci, c, Vector2(80, 80), 0.4)
+	var seal := PackedVector2Array()
+	for i in 9:
+		seal.append(c + Vector2.from_angle(TAU * i / 8.0) * 42.0)
+	ci.draw_colored_polygon(seal.slice(0, 8), Color(0.3, 0.11, 0.05))
+	ci.draw_polyline(seal, Color(1.0, 0.74, 0.42), 3.0, true)
+	Gothic.text(ci, c + Vector2(0, 16), str(_level), 46, Color(1.0, 0.95, 0.85), 0.5)
+	var x0: float = 118.0
+	var x1: float = RIGHT_W - 20.0
+	ci.draw_line(Vector2(x0, 62), Vector2(x1, 62), Color(0.0, 0.0, 0.0), 16.0)
+	ci.draw_line(Vector2(x0 + 2, 62), Vector2(x1 - 2, 62), Color(0.24, 0.23, 0.225), 11.0)
 	if _mastered > 0.0:
-		_mastery_bar.draw_line(Vector2(0, 7), Vector2(RIGHT_W * _mastered, 7), Color(0.78, 0.45, 0.22), 4.0, true)
-		Kit.ember_glow(_mastery_bar, Vector2(RIGHT_W * _mastered, 7), Vector2(26, 18), 0.6)
+		ci.draw_line(Vector2(x0 + 2, 62), Vector2(lerpf(x0 + 2, x1 - 2, _mastered), 62), Color(0.95, 0.55, 0.22), 11.0)
+	ci.draw_string(Kit.title_font(), Vector2(x0, 96), _to_next, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.87, 0.85, 0.8))
 
 
 ## Its numbers, as rows of nails driven in: iron where it is strong.
@@ -498,6 +529,7 @@ func _build_charm_view(body: Control) -> void:
 
 
 func _show_charms() -> void:
+	_row_of_buttons.position.y = 716
 	_tree.visible = false
 	_detail.visible = false
 	_stage.visible = false

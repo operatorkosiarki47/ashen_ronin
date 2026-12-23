@@ -119,6 +119,9 @@ const ADAPT: Dictionary = {
 	"hunt": ["Come back! I haven't finished ruining your fucking day!", "I've seen shit slide downhill with more backbone."],
 	"thirst": ["Reach for that bottle. I fucking dare you.", "I'm going to make you drop it, and then I'm going to laugh."],
 	"lead": ["You run in straight lines, genius. Arrows love that shit.", "I'm not aiming at you. I'm aiming at the dumb place you're going."],
+	"wait": ["You rolled before I even moved, you jumpy little shit.", "I just stand here and you throw yourself on the floor. Fucking magic.", "Dodge early, die early. Your choice, dickhead."],
+	"trap": ["Parry, swing. Parry, swing. You fight like a fucking wind-up toy.", "Knew you'd swing back. You always swing back, moron.", "Thanks for leaning into it, dumbass."],
+	"count": ["One, two, three, and then you just stand there. My turn, bitch.", "I can count to three. It's all I need to beat you, you predictable fuck.", "Done tickling? Good. Now eat this, shithead."],
 	"plan": ["Right. That didn't work. Time to be a complete bastard.", "Let's try something you'll hate even fucking more.", "New idea. It ends with you in pieces, shithead."],
 }
 

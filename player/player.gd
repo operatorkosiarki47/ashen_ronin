@@ -474,6 +474,7 @@ func _start_dodge(input_direction: Vector2) -> void:
 	action_started.emit("dodge")
 	_end_charge()
 	_change_state(State.DODGE)
+	_fleet = 0.9
 	dodge_buffer_timer = 0.0
 	dodges_left -= 1
 	_dodge_refill = 0.0
@@ -787,6 +788,7 @@ func _on_deflect_success(attacker_direction: Vector2) -> void:
 	# Pressed at the very last instant? A PERFECT one: whiter, louder.
 	var perfect: bool = state == State.DEFLECT and state_time <= PERFECT_TIME
 	if perfect:
+		_skill_perfect()
 		Sfx.play("glint", 0.0, 0.03, 1.5)
 		GameFeel.shockwave(get_parent(), global_position, Color(0.8, 0.96, 1.0, 0.9), 95.0)
 	GameFeel.clash(get_parent(), spark_pos, attacker_direction, Color(0.7, 0.95, 1.0) if perfect else Color(1.0, 0.78, 0.35), 1.0 + chain * 0.1 + (0.35 if perfect else 0.0))
@@ -856,6 +858,7 @@ func _state_heal(delta: float) -> void:
 	flask.rotation = lerpf(0.0, -2.2, minf(state_time / potion_heal_point, 1.0))
 	if not potion_healed and state_time >= potion_heal_point:
 		potion_healed = true
+		_drunk = 6.0
 		var healed: float = minf(potion_heal, max_health - health)
 		health += healed
 		health_bar.set_ratio(health / max_health)
@@ -975,6 +978,9 @@ func land_critical(target: Node2D, dir: Vector2, much: float = 1.0) -> void:
 		health = minf(health + 20.0, max_health)
 		health_bar.set_ratio(health / max_health)
 		art_timer = 0.0
+	if has_flag("crit_shock"):
+		_ghost_blow(target, critical_damage * 0.5 * float(target.get("critical_multiplier") if target.get("critical_multiplier") != null else 1.0), 0.5)
+		GameFeel.shockwave(get_parent(), target.global_position, Color(1.0, 0.7, 0.4, 0.9), 230.0)
 	Sfx.play("critical")
 	var chest: Vector2 = target.global_position + Vector2(0, -40)
 	GameFeel.impact(get_parent(), chest, dir, Color(1.0, 0.35, 0.2), 2.2 * much)
@@ -1069,6 +1075,16 @@ func _take_damage(amount: float, knockback_direction: Vector2) -> void:
 	if armored:
 		amount *= _weapon_number("armor_cut")
 	health -= amount
+	_still = 0
+	if has_flag("phoenix") and not _reborn_once and health > 0.0 and health < max_health * 0.3:
+		_reborn_once = true
+		health = minf(health + 25.0, max_health)
+		embers = float(max_embers)
+		Sfx.play("critical", -2.0, 0.0, 0.8)
+		GameFeel.shockwave(get_parent(), global_position, Color(1.0, 0.55, 0.2, 0.95), 240.0)
+		var near: Node2D = _nearest_foe(320.0)
+		if near != null:
+			burn(near, 6.0, 5.0)
 	_break_streak()
 	damaged.emit(amount)
 	Sfx.play("hurt")
@@ -1344,6 +1360,8 @@ func _try_mikiri(attack: Hitbox) -> bool:
 	var spot: Vector2 = global_position + Vector2(0, -aim_height) + dir * 40.0
 	Sfx.play("critical", 0.0, 0.0, 1.15)
 	Sfx.play("deflect", -2.0, 0.0, 0.7)
+	if has_flag("mikiri_art"):
+		art_timer = 0.0
 	GameFeel.impact(get_parent(), spot, dir, Color(1.0, 0.5, 0.25), 1.8)
 	GameFeel.shockwave(get_parent(), global_position, Color(1.0, 0.5, 0.25, 0.9), 120.0)
 	GameFeel.hitstop(self, 0.18, 0.05)
@@ -1524,12 +1542,10 @@ func equip(id: String) -> void:
 			for m in c.mods:
 				if not _base_stats.has(m[0]):
 					_base_stats[m[0]] = get(m[0])
-		for tree in SkillTree.TREES.values():
-			for branch in tree:
-				for skill in branch[1]:
-					for m in skill[3]:
-						if not _base_stats.has(m[0]):
-							_base_stats[m[0]] = get(m[0])
+		for skill in SkillTree.every():
+			for m in skill[3]:
+				if not _base_stats.has(m[0]):
+					_base_stats[m[0]] = get(m[0])
 	weapon_id = id if Weapons.WEAPONS.has(id) else Weapons.DEFAULT
 	weapon = Weapons.get_weapon(weapon_id).duplicate(true)   # (its own copy: the mastery tree changes it)
 	for k in _base_stats:
@@ -1835,6 +1851,7 @@ func _tick_art(delta: float) -> void:
 			_punch()
 	art_timer = maxf(art_timer - delta, 0.0)
 	_riposte = maxf(_riposte - delta, 0.0)
+	_tick_skills(delta)
 	if _art_buff > 0.0:
 		_art_buff -= delta
 		visual.modulate = Color(1.35, 0.85, 0.75) if fmod(_art_buff, 0.5) < 0.4 else Color.WHITE
@@ -1970,6 +1987,35 @@ static func _bent(now, m: Array):
 var _riposte: float = 0.0        # >0: the next blow is a riposte
 var _refused_death: bool = false # DEATH REFUSED was used in this fight
 var _hot_bolts: int = 0
+var _fleet: float = 0.0          # >0: just dodged
+var _fury: float = 0.0           # >0: after a weapon art (AFTERGLOW and its kin)
+var _drunk: float = 0.0          # >0: after a potion (BATTLE DRUNK)
+var _untouched: float = 9.0      # since your last hit landed (FIRST BLOOD)
+var _still: int = 0              # perfect parries in a row (STILL WATER)
+var _landed: int = 0             # hits (THOUSAND CUTS) and arrows (BLACK RAIN)
+var _reborn_once: bool = false   # PHOENIX was used
+
+func _tick_skills(delta: float) -> void:
+	_fleet = maxf(_fleet - delta, 0.0)
+	_fury = maxf(_fury - delta, 0.0)
+	_drunk = maxf(_drunk - delta, 0.0)
+	_untouched += delta
+
+
+## A PERFECT parry (pressed at the last instant).
+func _skill_perfect() -> void:
+	_still += 1
+	if has_flag("perfect_sip") and health > 0.0:
+		health = minf(health + 3.0, max_health)
+		health_bar.set_ratio(health / max_health)
+	if has_flag("perfect_ember") and max_embers > 0:
+		embers = minf(embers + 1.0, float(max_embers))
+	if has_flag("perfect_beat"):
+		momentum = mini(momentum + 2, momentum_max())
+		_momentum_t = _weapon_number("momentum_time")
+	if has_flag("still_water") and _still == 3:
+		Sfx.play("streak", 2.0, 0.0, 1.5)
+		GameFeel.shockwave(get_parent(), global_position, Color(0.85, 0.95, 1.0, 0.95), 170.0)
 
 ## How much harder a blow lands right now.
 func _skill_damage() -> float:
@@ -1977,10 +2023,24 @@ func _skill_damage() -> float:
 	if _riposte > 0.0 and has_flag("riposte"):
 		much *= 1.4
 		_riposte = 0.0
+	if _fleet > 0.0 and has_flag("fleet"):
+		much *= 1.25
+		_fleet = 0.0
+	if _untouched > 3.0 and has_flag("opener"):
+		much *= 1.35
+	if _fury > 0.0:
+		much *= 1.15
+	if _drunk > 0.0 and has_flag("battle_drunk"):
+		much *= 1.2
+	if _still >= 3 and has_flag("still_water"):
+		much *= 2.0
+		_still = 0
 	if has_flag("last_stand") and health < max_health * 0.35:
 		much *= 1.25
-	var foe: Node2D = _nearest_foe(1400.0) if has_flag("execute") or has_flag("bound_hurt") else null
+	var foe: Node2D = _nearest_foe(1400.0) if has_flag("execute") or has_flag("bound_hurt") or has_flag("shaken") else null
 	if foe != null:
+		if has_flag("shaken") and "posture" in foe and "max_posture" in foe and foe.posture > foe.max_posture * 0.5:
+			much *= 1.15
 		if has_flag("execute") and "max_health" in foe and "health" in foe and foe.health < foe.max_health * 0.3:
 			much *= 1.2
 		if has_flag("bound_hurt") and foe.has_meta("bound"):
@@ -2022,6 +2082,17 @@ func _ghost_blow(foe: Node2D, amount: float, after: float) -> void:
 func skill_hit(target: Node, amount: float) -> void:
 	if not target is Node2D or not target.has_method("can_take_status"):
 		return
+	_untouched = 0.0
+	_landed += 1
+	if has_flag("tenth_cut") and _landed % 10 == 0:
+		_bleed(target, 200.0)
+	if has_flag("asura") and momentum >= momentum_max():
+		_ghost_blow(target, amount * 0.35, 0.1)
+	if has_flag("spider") and target.has_meta("bound"):
+		_ghost_blow(target, amount * 0.4, 0.12)
+	if has_flag("dragon") and charge_level >= 0.95:
+		mikiri_timer = maxf(mikiri_timer, 0.5)
+		art_timer = maxf(art_timer - 4.0, 0.0)
 	if has_flag("art_hit"):
 		art_timer = maxf(art_timer - (0.3 if weapon_id == "fists" else 0.5), 0.0)
 	if charge_level > 0.0 and has_flag("lunge_bleed"):
@@ -2042,6 +2113,8 @@ func shot_landed(target: Node, arrow: bool, amount: float) -> void:
 	skill_hit(target, amount)
 	if not target is Node2D or not target.has_method("can_take_status"):
 		return
+	if arrow and has_flag("black_rain") and _landed % 5 == 0:
+		_ghost_blow(target, attack_damage * 1.5, 0.25)
 	if arrow and has_flag("bleed"):
 		_bleed(target, _weapon_number("bleed_per_hit"))
 	if not arrow and has_flag("hot_bolts"):
@@ -2052,6 +2125,8 @@ func shot_landed(target: Node, arrow: bool, amount: float) -> void:
 
 ## The weapon art went off.
 func _skill_art() -> void:
+	if has_flag("art_rage"):
+		_fury = 4.0
 	if not has_flag("art_guard"):
 		return
 	mikiri_timer = maxf(mikiri_timer, 0.6)

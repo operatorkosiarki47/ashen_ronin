@@ -6,7 +6,7 @@ extends "res://levels/boss_arena.gd"
 ##   - ...but when one falls the other GRIEVES: he heals a little and fights the
 ##     way he does in his second phase. So: who do you kill first?
 ##   - only the last one standing kneels for the fatality.
-## They know you as well as they do in their own fights, but learn nothing here.
+## They have STUDIED you (BossMind.study), and what they learn here they keep.
 
 const Looks = preload("res://ui/boss_portrait.gd")
 const HEALTH: float = 0.62        # of what each has alone

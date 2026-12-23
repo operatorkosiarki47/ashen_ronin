@@ -333,7 +333,7 @@ func free_points(weapon_id: String) -> int:
 
 func can_learn(weapon_id: String, b: int, k: int) -> bool:
 	var known: Array = known_skills(weapon_id)
-	return not SkillTree.key(weapon_id, b, k) in known and SkillTree.reachable(weapon_id, known, b, k) and free_points(weapon_id) >= SkillTree.cost(k)
+	return not SkillTree.key(weapon_id, b, k) in known and SkillTree.reachable(weapon_id, known, b, k) and free_points(weapon_id) >= SkillTree.cost(b, k)
 
 
 func learn(weapon_id: String, b: int, k: int) -> bool:

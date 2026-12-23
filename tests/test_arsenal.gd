@@ -308,8 +308,8 @@ func reckoning_checks() -> void:
 			link._phase = "play"
 			link._end(1.0, true)
 		await frames(140)
-	var crit: float = player.critical_damage * boss.critical_multiplier * 1.25
-	check("...won too: a CRITICAL HIT x1.8 through him (-%d of %d), and he reels" % [int(hp - boss.health), int(crit * 1.8)], absf((hp - boss.health) - crit * 1.8) < 1.0 and boss.state == 4 and arena.stats.reckonings == 1)
+	var cut: float = boss.max_health * boss.RECKONING_SHARE * clampf(player.critical_damage / 50.0, 0.8, 1.4) * boss.RECKONING_PERFECT * arena.CHAIN_PERFECT
+	check("...won too: the deepest cut a skill check can give (-%d of %d), and he reels" % [int(hp - boss.health), int(cut)], absf((hp - boss.health) - cut) < 1.0 and boss.state == 4 and arena.stats.reckonings == 1)
 	check("...and time runs normally again", not paused and Engine.time_scale == 1.0 and not arena.reckoning_active)
 	run.reckonings_enabled = false
 	await close(arena)

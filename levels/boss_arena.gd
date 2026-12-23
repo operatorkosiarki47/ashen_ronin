@@ -106,7 +106,7 @@ func _wire(b: Node) -> void:
 		b.mind.adapted.connect(func(tactic: String, _text: String):
 			if tactic == "arms" and b.mind._clock > 3.0 and not get_tree().paused:
 				_taunt.call_deferred("arms", b)
-			elif TauntScript.ADAPT.has(tactic) and b.mind._clock - _adapt_taunt_at > 14.0 and not fight_over and not get_tree().paused:
+			elif (TauntScript.ADAPT.has(tactic) or TauntScript.More.ADAPT.has(tactic)) and b.mind._clock - _adapt_taunt_at > 14.0 and not fight_over and not get_tree().paused:
 				_adapt_taunt_at = b.mind._clock
 				_taunt.call_deferred("adapt_" + tactic, b))
 	b.risen.connect(func():
@@ -157,14 +157,33 @@ func _apply_mode() -> void:
 		room.player = player
 		add_child.call_deferred(room)
 		return
+	_apply_difficulty()
 	if run.is_hard():
 		boss.max_health *= run.HARD_BOSS_HEALTH
 		boss.health = boss.max_health
-		boss.windup_scale = run.HARD_WINDUP
+		boss.windup_scale = maxf(boss.windup_scale * run.HARD_WINDUP, run.WINDUP_FLOOR)
 		boss.idle_time *= run.HARD_PAUSES
-		player.damage_taken_scale = run.HARD_DAMAGE_TAKEN
+		player.damage_taken_scale *= run.HARD_DAMAGE_TAKEN
 	# (Every fight starts with the same 3 potions: normal, hard and the rush.)
 	_apply_modifiers()
+
+
+## The foe's place on the ladder decides how hard he is (Run.DIFFICULTY). The
+## rush is eleven fights on one supply of potions: there it stays at the start.
+func _apply_difficulty() -> void:
+	if not run.difficulty_enabled:
+		return
+	var rung: int = int(_fight()[4]) if _fight().size() > 4 else 3
+	if run.is_rush():
+		rung = mini(rung, 2)
+	var d: Array = run.DIFFICULTY[clampi(rung, 1, 5)]
+	for b in bosses:
+		b.max_health *= d[0]
+		b.health = b.max_health
+		b.max_posture *= d[1]
+		b.windup_scale *= d[3]
+		b.idle_time *= d[4]
+	player.damage_taken_scale *= d[2]
 
 
 ## Count what happens in the fight.
@@ -497,8 +516,8 @@ func _reckoning_done(hitstop_was: bool) -> void:
 
 
 ## The chain's reward: the Reckoning hits this much harder.
-const CHAIN_GOOD: float = 1.5
-const CHAIN_PERFECT: float = 1.8
+const CHAIN_GOOD: float = 1.25
+const CHAIN_PERFECT: float = 1.5
 
 func _reckoning_strike(score: float, perfect: bool, chain: float = 1.0) -> void:
 	stats.reckonings += 1
@@ -753,8 +772,9 @@ func _taunt(when: String, who: Node = null) -> String:
 
 # ============================ THE BOSS REMEMBERS YOU ============================
 ## What the boss learned about you lives in the game file: the next fight
-## with him starts where this one left off. Only normal fights TEACH him
-## (hard mode, the rush and modifiers face what he learned, and don't change it).
+## with him starts where this one left off. Every fight teaches
+## him. In a CHALLENGE (hard mode, the rush, modifiers, two graves) he has also
+## STUDIED you: he starts with what all the others know (BossMind.study).
 var _mind_saved: bool = false
 var _adapt_taunt_at: float = -99.0   # (his clock: he doesn't comment on everything)
 
@@ -768,20 +788,25 @@ func _wake_mind(b: Node) -> void:
 	if b == null or not "mind" in b or b.mind == null:
 		return
 	var known: Dictionary = Progress.mind_state(_key(b))
+	b.mind.weapon_kind = str(player.weapon_id) if "weapon_id" in player else ""
 	b.mind.restore(known)
-	if known.is_empty():
+	if is_challenge():
+		b.mind.study(Progress.minds.values())
+	elif known.is_empty():
 		b.mind.hear(Progress.minds.values())   # word of you may have spread
 
 
 func _remember_mind() -> void:
 	if not Progress.persist:
 		return
-	if _mind_saved or boss == null or not is_instance_valid(boss) or not "mind" in boss or boss.mind == null:
-		return
-	if bosses.size() > 1 or (run != null and (run.mode != "normal" or not run.modifiers.is_empty())):
-		return
-	var music: Node = get_node_or_null("/root/Music")
-	if music == null:
+	if _mind_saved or (run != null and run.is_training()):
 		return
 	_mind_saved = true
-	Progress.store_mind(music.key_for_scene(scene_file_path), boss.mind.to_state())
+	for b in bosses:
+		if is_instance_valid(b) and "mind" in b and b.mind != null and b.mind.blows_seen > 0:
+			Progress.store_mind(_key(b), b.mind.to_state())
+
+
+## Hard mode, the rush, modifiers, or two at once.
+func is_challenge() -> bool:
+	return bosses.size() > 1 or (run != null and (run.is_hard() or run.is_rush() or not run.modifiers.is_empty()))

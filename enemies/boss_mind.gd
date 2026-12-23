@@ -32,7 +32,20 @@ extends RefCounted
 ##    "am I hurting them?". If not, it drops the plan and tries another one.
 ##    The best plan against you is remembered for the next fight.
 ##
-## 5. WORD SPREADS. A boss you never met has heard how you fight the others
+## 5. IT KNOWS WHAT YOU ARE BAD AT (weak, rhythm): red attacks, held strikes,
+##    quick ones, long strings. Whatever gets through comes more often, and
+##    whatever you have solved comes less. It also reacts in the moment:
+##    press too soon and it holds the blow (_wait_out), end your string of
+##    cuts and it strikes (COUNTS YOUR CUTS).
+##
+## 6. IN A CHALLENGE HE HAS STUDIED YOU (study()): everything every boss ever
+##    learned about you, from the first second.
+##
+## FAIR: the white flash always comes right before the blow, nothing is
+## held after it, there are never three held strikes in a row, and a habit you
+## drop is forgotten again.
+##
+## 7. WORD SPREADS. A boss you never met has heard how you fight the others
 ##    (hear()): it starts suspicious, and is sure of you sooner.
 
 ## How much each new event changes a habit score (bigger = adapts faster, forgets faster).
@@ -53,6 +66,9 @@ const TACTICS := {
 	"bait":   {"on": 0.45, "off": 0.2, "text": "BAITS YOUR PARRY"},
 	"side":   {"on": 0.5, "off": 0.25, "text": "CUTS OFF YOUR DODGE"},
 	"thirst": {"on": 0.5, "off": -1.0, "text": "KNOWS WHEN YOU'LL DRINK"},
+	"wait":   {"on": 0.4, "off": 0.15, "text": "WAITS OUT YOUR DODGE"},
+	"trap":   {"on": 0.6, "off": 0.35, "text": "TRAPS YOUR RIPOSTE"},
+	"count":  {"on": 2.6, "off": 1.8, "text": "COUNTS YOUR CUTS"},
 }
 ## THE PLANS: how it fights as a whole. See _review_plan().
 const PLANS := {
@@ -64,7 +80,7 @@ const PLANS := {
 const PLAN_BLOWS: int = 6
 const PLAN_GOOD: float = 0.35
 ## However many tactics are on, its pauses never get shorter than this (except in a rush).
-const MIN_TEMPO: float = 0.45
+const MIN_TEMPO: float = 0.4
 ## Tips for the YOU DIED screen: what it adapted to, and how to beat that.
 const TIPS := {
 	"timing": "It learned your deflect timing and now HOLDS some strikes. Wait for the white flash, not the rhythm.",
@@ -76,6 +92,9 @@ const TIPS := {
 	"bait": "It saw you parry too EARLY, so it holds its strikes to bait you. Wait for the white flash, then press once.",
 	"side": "It knows which way you like to dodge and steps there first. Dodge the other way, or THROUGH it.",
 	"thirst": "It knows how hurt you are when you drink, and comes for you then. Drink earlier, or stagger it first.",
+	"wait": "It saw you dodge too SOON, so it holds the blow until your dodge is over. Wait for the white flash, then dodge.",
+	"trap": "You always swing right after a parry, so its next blow comes sooner. Parry the whole string first, then strike.",
+	"count": "It counts your cuts and strikes the moment your combo ends. Stop one cut earlier, and be ready to parry.",
 	"knives": "It learned to swat your knives away. Throw them while it attacks or staggers, not while it waits.",
 }
 ## IT READS YOUR WEAPON (player/weapons.gd): after a while (or at once, if it
@@ -122,6 +141,25 @@ var rush_time: float = 0.0             # > 0: rushing you right now (you're drin
 
 ## Sent when it switches a tactic on (the boss shows the text over its head).
 signal adapted(tactic: String, text: String)
+
+# ---- WHAT YOU ARE BAD AT (0 = never hurts you, 1 = always does). These are
+# about YOU, not about one boss: they travel to every other mind (hear, study).
+##   red = can't be deflected, held = slow or held strikes, fast = quick ones,
+##   string = the fourth blow of a string and later
+var weak: Dictionary = {"red": 0.4, "held": 0.4, "fast": 0.4, "string": 0.4}
+## How each RHYTHM did: a strike that comes sooner, as written, or late.
+var rhythm: Dictionary = {"quick": 0.4, "plain": 0.4, "held": 0.4}
+var cut_length: float = 0.0    # how many cuts you string together
+var strings_seen: int = 0
+var riposte: float = 0.0       # how often you swing right after a parry
+var hasty: float = 0.0         # how often you dodge too soon (and get hit)
+var fights: int = 0            # fights with you behind it: it reads you more sharply
+var _string: int = 0
+var _strike: String = "plain"  # the rhythm of the strike coming now
+var _held_in_a_row: int = 0
+var _stretched: bool = false   # it already waited you out in this windup
+var _parried_at: float = -99.0
+var _answered: bool = true     # your answer to the last parry was noted
 
 var _attack_times: Array[float] = []   # when you swung (for aggression)
 var _clock: float = 0.0
@@ -186,7 +224,9 @@ func _on_attack_resolved(result: String, attack: Hitbox) -> void:
 	# Did you press too soon? (Only for blows you COULD have deflected.)
 	if attack == null or not attack.unblockable:
 		var since: float = _clock - _last_deflect
-		if result == "hit":
+		if result == "hit" and since > 0.9:
+			pass   # (you did not even try to parry)
+		elif result == "hit":
 			early = _learn(early, 1.0 if since > 0.2 and since < 0.9 else 0.0)
 		elif result == "deflected":
 			early = _learn(early, 0.0)
@@ -195,6 +235,7 @@ func _on_attack_resolved(result: String, attack: Hitbox) -> void:
 		var m: String = str(boss.current_move)
 		var change: float = 0.2 if result == "hit" else -0.08
 		move_scores[m] = clampf(move_scores.get(m, 1.0) + change, 0.5, 2.0)
+	_study_blow(result, attack)
 	_judge(result)
 	# Which combo was it? Good combos get picked more, bad ones less.
 	var key: String = str(boss.last_combo)
@@ -216,11 +257,16 @@ func _on_action(what: String) -> void:
 	match what:
 		"attack":
 			_attack_times.append(_clock)
+			_count_cut()
 			_last_swing = _clock
 		"deflect":
 			_last_deflect = _clock
+			if has("bait"):
+				_wait_out(0.6)
 		"dodge":
 			_last_dodge = _clock
+			if has("wait") or has("dodge"):
+				_wait_out(0.65)
 			_read_dodge = true   # (the direction is known a moment later: tick)
 		"knife":
 			knives_seen += 1
@@ -242,6 +288,67 @@ func _on_action(what: String) -> void:
 				# The first drink teaches it. From the next one on: no mercy.
 				tactics["mercy"] = true
 				_announce("mercy", TACTICS.mercy.text)
+
+
+## What this blow says about YOU: which kinds of strikes get through, and
+## whether you dodge too soon.
+func _study_blow(result: String, attack: Hitbox) -> void:
+	var worth: float = {"hit": 1.0, "dodged": 0.15}.get(result, 0.0)
+	var since_dodge: float = _clock - _last_dodge
+	if result == "hit" and since_dodge > 0.2 and since_dodge < 0.8:
+		hasty = _learn(hasty, 1.0)
+	elif result == "dodged":
+		hasty = _learn(hasty, 0.0)
+	if result == "deflected":
+		_parried_at = _clock
+		_answered = false
+	if not boss.state in [1, 2, 3] or not "combo" in boss or boss.combo.is_empty():
+		return
+	var at: int = clampi(boss.combo_index, 0, boss.combo.size() - 1)
+	var base: float = float(boss.combo[at][1])
+	var kinds: Array[String] = []
+	if attack != null and attack.unblockable:
+		kinds.append("red")
+	if base >= 0.65 or _strike == "held":
+		kinds.append("held")
+	elif base < 0.32 or _strike == "quick":
+		kinds.append("fast")
+	if at >= 3:
+		kinds.append("string")
+	for k in kinds:
+		weak[k] = _learn(weak[k], worth)
+	rhythm[_strike] = _learn(rhythm[_strike], worth)
+
+
+## One more cut. A pause ends the string: how long was it?
+func _count_cut() -> void:
+	if not _answered:      # the first swing after a parry: how soon did it come?
+		_answered = true
+		riposte = _learn(riposte, 1.0 if _clock - _parried_at < 0.4 else 0.0)
+	if _clock - _last_swing > 0.75:
+		if _string > 0:
+			strings_seen += 1
+			cut_length = float(_string) if strings_seen == 1 else lerpf(cut_length, float(_string), 0.25)
+		_string = 0
+	_string += 1
+	# COUNTS YOUR CUTS: that was the last one of your string. Its turn.
+	if has("count") and _string >= roundi(cut_length):
+		rush_time = maxf(rush_time, 0.55)
+
+
+## You moved too soon (a dodge, a parry) while it winds up: it holds the blow
+## until that is over. Once per strike, never after the white flash, and the
+## flash still comes right before the hit: patience always beats it.
+func _wait_out(chance: float) -> void:
+	if _stretched or boss == null or boss.state != 1 or not "current_windup" in boss:
+		return
+	var left: float = boss.current_windup - boss.state_time
+	if left < 0.27 or left > 0.6 or randf() > chance:
+		return
+	_stretched = true
+	_strike = "held"
+	_held = true
+	boss.current_windup += 0.24
 
 
 ## The player's sword hit the boss, while the boss was in `state`.
@@ -292,6 +399,9 @@ func _think() -> void:
 	_switch("lead", strafe, sure or _clock > 10.0)
 	_switch("bait", early, sure)
 	_switch("side", absf(side), side_dodges >= 5)
+	_switch("wait", hasty, sure)
+	_switch("trap", riposte, sure)
+	_switch("count", cut_length, strings_seen >= 4)
 	_check_arms()
 	_apply_speed()
 
@@ -417,10 +527,14 @@ func _cause() -> String:
 	if _held:
 		if _clock - _last_deflect < 0.9:
 			return "bait" if has("bait") else "timing"
+		if has("wait") and _clock - _last_dodge < 0.9:
+			return "wait"
+	if _strike == "quick" and has("trap"):
+		return "trap"
 	if _clock - _last_dodge < 0.8:
 		return "side" if has("side") and not has("dodge") else "dodge"
 	if _clock - _last_swing < 0.5:
-		return "greed"
+		return "count" if has("count") and not has("greed") else "greed"
 	if _expects_drink():
 		return "thirst"
 	return ""
@@ -453,20 +567,48 @@ func tempo() -> float:
 ## the hit. `base` = the windup's normal length in seconds.
 func windup_factor(base: float = 0.0) -> float:
 	_held = false
+	_stretched = false
+	_strike = "plain"
 	var chance: float = 0.0
-	if plan == "patience":
+	if plan == "patience" or has("wait"):
 		chance = 0.25
 	if has("timing"):
 		chance = 0.4
 	if has("bait"):
 		chance = 0.5
+	# Whichever rhythm hurts you comes more often, one you have solved less.
+	if chance > 0.0:
+		chance = clampf(chance + (rhythm.held - rhythm.plain) * 0.5, 0.12, 0.62)
+	if _held_in_a_row >= 2:
+		chance = 0.0      # (never a third one: that would be a rhythm again)
+	var sooner: float = 0.0
+	if base >= 0.45:
+		if has("timing"):
+			sooner = clampf(0.15 + (rhythm.quick - rhythm.plain) * 0.4, 0.06, 0.35)
+		if has("trap") and _clock - _parried_at < 0.7:
+			sooner = 0.5      # you just parried and are about to swing
 	var roll: float = randf()
 	if roll < chance:
 		_held = true
+		_held_in_a_row += 1
+		_strike = "held"
 		return randf_range(1.3, 1.65)
-	if has("timing") and base >= 0.45 and roll > 0.85:
-		return 0.85
+	_held_in_a_row = 0
+	if roll > 1.0 - sooner:
+		_strike = "quick"
+		return 0.82
 	return 1.0
+
+
+## How long it catches its breath after a combo, times this: less, if you
+## always take that as an invitation. Never so short that you can't cut twice.
+func rest_factor() -> float:
+	return maxf(1.0 - 0.18 * float(has("greed")) - 0.12 * float(has("count")) - 0.1 * insight(), 0.65)
+
+
+## 0..1: how well it knows you from earlier fights.
+func insight() -> float:
+	return clampf(fights / 5.0, 0.0, 1.0)
 
 
 ## NO TRADING: it breaks free from your combo after fewer hits.
@@ -482,7 +624,9 @@ func choose(pool: Array, avoid: Array = []) -> Array:
 	var total: float = 0.0
 	var weights: Array[float] = []
 	for c in pool:
-		var w: float = combo_scores.get(str(c), 1.0) * _move_bias(c) * _style_bias(c)
+		# (The better it knows you, the more sharply it picks.)
+		var w: float = pow(combo_scores.get(str(c), 1.0) * _move_bias(c) * _style_bias(c), 1.0 + 0.7 * insight())
+		w = clampf(w, 0.2, 5.0)      # (he has favourites, but never only one trick)
 		if c == avoid and pool.size() > 1:
 			w *= 0.05
 		weights.append(w)
@@ -548,12 +692,20 @@ static func describe(state: Dictionary) -> Array[String]:
 		"timing": "you parry well", "bait": "you parry too early", "dodge": "you dodge a lot",
 		"side": "which way you dodge", "greed": "you get greedy", "hunt": "you keep your distance",
 		"lead": "you sidestep", "thirst": "when you drink", "mercy": "you drink potions", "knives": "you throw knives",
+		"wait": "you dodge too early", "trap": "you always swing after a parry", "count": "how many times you cut",
 	}
 	for tactic in words:
 		if known.get(tactic, false) and not (tactic == "mercy" and known.get("thirst", false)):
 			out.append(words[tactic])
 	if state.get("remembers_combo", false):
 		out.append("which combo hurts you")
+	var worst: String = ""
+	var soft: Dictionary = state.get("weak", {})
+	for k in soft:
+		if float(soft[k]) > 0.5 and (worst == "" or float(soft[k]) > float(soft[worst])):
+			worst = k
+	if worst != "":
+		out.append({"red": "you fear red attacks", "held": "slow strikes fool you", "fast": "quick strikes catch you", "string": "long combos break you"}[worst])
 	return out
 
 
@@ -573,6 +725,8 @@ func to_state() -> Dictionary:
 		"early": early, "side": side, "side_dodges": side_dodges, "heal_at": heal_at,
 		"move_scores": move_scores.duplicate(),
 		"plan": plan, "plan_scores": plan_scores.duplicate(),
+		"weak": weak.duplicate(), "rhythm": rhythm.duplicate(), "cut_length": cut_length, "strings_seen": strings_seen,
+		"riposte": riposte, "hasty": hasty, "fights": fights + 1,
 	}
 
 
@@ -606,6 +760,16 @@ func restore(state: Dictionary) -> void:
 	side = float(state.get("side", 0.0))
 	side_dodges = int(state.get("side_dodges", 0))
 	heal_at = float(state.get("heal_at", 0.5))
+	cut_length = float(state.get("cut_length", 0.0))
+	strings_seen = int(state.get("strings_seen", 0))
+	riposte = float(state.get("riposte", 0.0))
+	hasty = float(state.get("hasty", 0.0))
+	fights = int(state.get("fights", 1))
+	for mine in [[weak, state.get("weak", {})], [rhythm, state.get("rhythm", {})]]:
+		if mine[1] is Dictionary:
+			for k in mine[1]:
+				if mine[0].has(k):
+					mine[0][k] = float(mine[1][k])
 	var ms = state.get("move_scores", {})
 	move_scores = ms.duplicate() if ms is Dictionary else {}
 	var ps = state.get("plan_scores", {})
@@ -633,14 +797,111 @@ func restore(state: Dictionary) -> void:
 func hear(minds: Array) -> bool:
 	if minds.is_empty():
 		return false
-	var sum := {"deflects": 0.0, "dodges": 0.0, "greed": 0.0, "distance": 0.0, "strafe": 0.0, "early": 0.0}
-	for m in minds:
-		for habit in sum:
-			sum[habit] += float(m.get(habit, 0.0))
-	for habit in sum:
-		set(habit, sum[habit] / minds.size() * 0.6)
+	var all: Dictionary = profile(minds)
+	for habit in HABITS:
+		set(habit, all[habit] * 0.65)
+	for k in weak:
+		weak[k] = lerpf(0.4, all.weak[k], 0.65)
+	for k in rhythm:
+		rhythm[k] = lerpf(0.4, all.rhythm[k], 0.65)
 	blows_seen = 2
 	return true
+
+
+const HABITS: Array = ["deflects", "dodges", "greed", "aggression", "distance", "strafe", "early", "riposte", "hasty"]
+
+## EVERYTHING ALL OF THEM KNOW ABOUT YOU, in one picture. A mind that saw
+## more of you counts for more.
+static func profile(minds: Array) -> Dictionary:
+	var out := {"weak": {"red": 0.0, "held": 0.0, "fast": 0.0, "string": 0.0}, "rhythm": {"quick": 0.0, "plain": 0.0, "held": 0.0},
+		"cut_length": 0.0, "strings_seen": 0, "side": 0.0, "side_dodges": 0, "potions_seen": 0, "knives_seen": 0, "heal_at": 0.0}
+	for habit in HABITS:
+		out[habit] = 0.0
+	var total: float = 0.0
+	for m in minds:
+		var much: float = clampf(float(m.get("blows_seen", 1)), 1.0, 60.0)
+		total += much
+		for habit in HABITS:
+			out[habit] += float(m.get(habit, 0.0)) * much
+		for part in ["weak", "rhythm"]:
+			for k in out[part]:
+				out[part][k] += float(m.get(part, {}).get(k, 0.4)) * much
+		out.cut_length += float(m.get("cut_length", 0.0)) * much
+		out.side += float(m.get("side", 0.0)) * much
+		out.heal_at += float(m.get("heal_at", 0.5)) * much
+		for n in ["strings_seen", "side_dodges", "potions_seen", "knives_seen"]:
+			out[n] += int(m.get(n, 0))
+	total = maxf(total, 1.0)
+	for habit in HABITS + ["cut_length", "side", "heal_at"]:
+		out[habit] /= total
+	for part in ["weak", "rhythm"]:
+		for k in out[part]:
+			out[part][k] /= total
+	return out
+
+
+## A CHALLENGE (hard mode, the rush, modifiers, two graves): he has STUDIED
+## you. What he learned himself stays; the rest he takes from all the others.
+## He starts with your habits already countered, your weapon already read, and
+## the plan that worked best on you.
+func study(minds: Array) -> void:
+	if ARMS.has(weapon_kind) or (player != null and "weapon_id" in player and ARMS.has(str(player.weapon_id))):
+		arms_known[weapon_kind if weapon_kind != "" else str(player.weapon_id)] = true
+	if minds.is_empty():
+		_check_arms()
+		return
+	var all: Dictionary = profile(minds)
+	var mine: float = clampf(blows_seen / 30.0, 0.0, 0.6)     # how much he trusts his own eyes
+	for habit in HABITS:
+		set(habit, lerpf(all[habit], get(habit), mine))
+	for k in weak:
+		weak[k] = lerpf(all.weak[k], weak[k], mine)
+	for k in rhythm:
+		rhythm[k] = lerpf(all.rhythm[k], rhythm[k], mine)
+	cut_length = lerpf(all.cut_length, cut_length, mine)
+	side = lerpf(all.side, side, mine)
+	heal_at = lerpf(all.heal_at, heal_at, mine)
+	strings_seen = maxi(strings_seen, all.strings_seen)
+	side_dodges = maxi(side_dodges, all.side_dodges)
+	potions_seen = maxi(potions_seen, all.potions_seen)
+	knives_seen = maxi(knives_seen, all.knives_seen)
+	blows_seen = maxi(blows_seen, SURE)
+	fights = maxi(fights, 3)
+	if potions_seen >= 1:
+		tactics["mercy"] = true
+	if potions_seen >= 3:
+		tactics["thirst"] = true
+	if knives_seen >= 10:
+		tactics["knives"] = true
+	# Your three strongest habits are countered from the first second, even
+	# the ones that are only half a habit.
+	var score := {"timing": deflects, "dodge": dodges, "greed": maxf(greed, aggression * 0.8), "hunt": distance * (1.0 - aggression),
+		"lead": strafe, "bait": early, "wait": hasty, "trap": riposte}
+	if side_dodges >= 5:
+		score["side"] = absf(side)
+	if strings_seen >= 4:
+		score["count"] = cut_length
+	var order: Array = score.keys()
+	order.sort_custom(func(a, b): return score[a] / TACTICS[a].on > score[b] / TACTICS[b].on)
+	for i in order.size():
+		var share: float = score[order[i]] / TACTICS[order[i]].on
+		if share >= 1.0 or (i < 3 and score[order[i]] >= TACTICS[order[i]].off):
+			tactics[order[i]] = true
+	var hopes := {}
+	for m in minds:
+		for p in m.get("plan_scores", {}):
+			if PLANS.has(p):
+				hopes[p] = maxf(hopes.get(p, 0.0), float(m.plan_scores[p]))
+	for p in hopes:
+		plan_scores[p] = maxf(float(plan_scores.get(p, 0.0)), hopes[p])
+	if plan == "":
+		var best: float = -1.0
+		for p in PLANS:
+			if _plan_promise(p) > best:
+				best = _plan_promise(p)
+				plan = p
+	_check_arms()
+	_apply_speed()
 
 
 ## How much it knows about you (0 = a stranger), for the menu.
@@ -679,6 +940,11 @@ func _style_bias(combo: Array) -> float:
 			w *= 0.75   # you'd only dodge it
 	if maxf(greed, aggression) > 0.5 and shape.first < 0.4:
 		w *= 1.4
+	# WHAT YOU ARE BAD AT: combos full of it come up more.
+	var full_of := {"red": shape.unblockable, "held": shape.held, "fast": shape.fast, "string": shape.hits >= 4}
+	for k in full_of:
+		if full_of[k]:
+			w *= clampf(1.0 + (float(weak[k]) - 0.35) * 1.6, 0.6, 1.9)
 	match plan:
 		"pressure":
 			if shape.first < 0.4:
@@ -701,7 +967,7 @@ func _style_bias(combo: Array) -> float:
 					w *= 1.5
 				if shape.held:
 					w *= 1.3
-	return w
+	return clampf(w, 0.3, 2.8)
 
 
 ## How its single moves did against you, averaged over the combo.

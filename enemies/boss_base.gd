@@ -128,7 +128,7 @@ var step_sound: String = ""   # "" = by size (step / step_heavy), "none" = it fl
 var awaits_fatality: bool = false   # set by the arena when finishers are on
 var dazed: bool = false             # kneeling, waiting for the fatality
 ## THE RECKONING: at most once every this many seconds.
-var reckoning_cooldown: float = 6.0
+var reckoning_cooldown: float = 9.0
 ## Parries IN A ROW (this boss's attacks) that earn a Reckoning skill check.
 ## Getting hit, or dodging an attack you could have parried, starts it over.
 @export var reckoning_parries: int = 3
@@ -287,7 +287,7 @@ func _physics_process(delta: float) -> void:
 		State.ATTACK:
 			_process_attack(delta)
 		State.RECOVER:
-			if state_time >= recover_time:
+			if state_time >= recover_time * mind.rest_factor():
 				_change_state(State.IDLE)
 		State.STAGGER:
 			if state_time >= stagger_length:
@@ -960,21 +960,23 @@ func parries_needed() -> int:
 	return maxi(reckoning_parries - 1, 2) if early else reckoning_parries
 
 
-## The player passed a Reckoning: a CRITICAL HIT (as hard as a deathblow,
+## The player passed a Reckoning: a heavy cut (RECKONING_SHARE of his health,
 ## `score` 0..1 from the skill check). A PERFECT one cuts a quarter deeper and
 ## leaves us reeling longer.
 func receive_reckoning(score: float, perfect_run: bool, chain: float = 1.0) -> void:
 	if state == State.DEAD or state == State.REBORN or health <= 0.0:
 		return
-	var crit: float = player.critical_damage if player != null and "critical_damage" in player else 50.0
-	var damage: float = crit * (0.85 + 0.15 * clampf(score, 0.0, 1.0)) * (RECKONING_PERFECT if perfect_run else 1.0) * chain
-	receive_critical(damage)
+	# A share of his life, a little more if you are built for criticals.
+	var power: float = clampf((player.critical_damage if player != null and "critical_damage" in player else 50.0) / 50.0, 0.8, 1.4)
+	var damage: float = max_health * RECKONING_SHARE * power * (0.85 + 0.15 * clampf(score, 0.0, 1.0)) * (RECKONING_PERFECT if perfect_run else 1.0) * chain
+	receive_critical(damage / maxf(critical_multiplier, 0.1))   # (his own multiplier is for real criticals)
 	if health <= 0.0 or state == State.DEAD or state == State.REBORN:
 		return
 	posture = max_posture * 0.25   # (the critical wiped it: he comes back a little shaken)
 	_change_state(State.STAGGER)
-	stagger_length = stagger_time + (1.4 if perfect_run else 0.8)
+	stagger_length = stagger_time + (0.7 if perfect_run else 0.3)
 
+const RECKONING_SHARE: float = 0.07      # of his full health
 const RECKONING_PERFECT: float = 1.25
 
 

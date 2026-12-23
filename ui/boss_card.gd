@@ -5,7 +5,7 @@ extends Button
 ##
 ## STATES:
 ##   NEXT / OPEN - he lives: his candle burns (NEXT also has a mark under his name).
-##   SLAIN       - his candle is snuffed, only smoke; the niche has gone grey.
+##   SLAIN       - a red X across him; his candle is snuffed, the niche grey.
 ##   LOCKED      - (hard mode: beat him on normal first) a black shape, a padlock.
 ## Chosen: an ember wakes in the niche and he steps out of the dark.
 
@@ -149,6 +149,8 @@ func _draw() -> void:
 func _draw_front() -> void:
 	var sill: float = size.y - NAME_ROOM
 	var f: Font = Kit.title_font()
+	if state == State.SLAIN:
+		Kit.slain_mark(_front, Vector2(size.x * 0.5, sill * 0.53), Vector2(size.x * 0.36, sill * 0.3), 19.0)
 	var ledge := PackedVector2Array([Vector2(-5, sill - 5), Vector2(size.x * 0.3, sill - 7), Vector2(size.x * 0.7, sill - 6), Vector2(size.x + 5, sill - 5), Vector2(size.x + 3, sill + 4), Vector2(size.x * 0.6, sill + 6), Vector2(size.x * 0.35, sill + 4), Vector2(-3, sill + 5)])
 	if not Kit.draw_prop(_front, "Sill", Vector2(size.x * 0.5, sill), (size.x + 12.0) / 40.0):
 		_front.draw_polygon(ledge, PackedColorArray([Color(0.33, 0.32, 0.305), Color(0.39, 0.38, 0.36), Color(0.31, 0.3, 0.288), Color(0.22, 0.213, 0.206), Color(0.075, 0.073, 0.075), Color(0.1, 0.098, 0.1), Color(0.12, 0.118, 0.12), Color(0.13, 0.127, 0.128)]))

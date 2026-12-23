@@ -559,6 +559,12 @@ func _build_sun_door(s: Control) -> void:
 	var sun: ColorRect = Gothic.eclipse(Vector2(488, 52), 34.0, Color(0.55, 0.47, 0.38), 1.0)
 	b.add_child(sun)
 	sun.name = "Sun"
+	var cross := Control.new()      # (over the sun, not behind it)
+	cross.name = "Cross"
+	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cross.position = Vector2(488, 52)
+	cross.draw.connect(func(): Kit.slain_mark(cross, Vector2.ZERO, Vector2(44, 32), 13.0))
+	b.add_child(cross)
 	b.draw.connect(func(): _draw_sun_door(b))
 	b.mouse_entered.connect(func():
 		if not b.has_focus():
@@ -594,8 +600,9 @@ func _draw_sun_door(b: Button) -> void:
 	var ink: Color = Kit.DIM.lightened(0.12) if not open else Kit.PAPER.lerp(Color(1.0, 0.95, 0.88), hot)
 	Gothic.text(b, c + Vector2(-92, 13), "THE BLACK", 36, ink, 1.0, 7)
 	Gothic.text(b, c + Vector2(92, 13), "SUN", 36, ink, 0.0, 7)
-	var under: String = "Sealed until the Hollow Ronin falls" if not open else ("Slain.  The sky is empty." if _progress().is_defeated(LAST_FIGHT[2]) else "It is awake.  It is looking at you.")
+	var under: String = "Sealed until the Ronin falls" if not open else ("Slain.  The sky is empty." if _progress().is_defeated(LAST_FIGHT[2]) else "It is awake.  It is looking at you.")
 	b.draw_string(Kit.title_font(), Vector2(c.x + 214, c.y + 10), under, HORIZONTAL_ALIGNMENT_LEFT, 268, 17, Color(0.6, 0.585, 0.56) if not open else Kit.GOLD)
+	b.get_node("Cross").visible = _progress().is_defeated(LAST_FIGHT[2])
 	if open:
 		Gothic.sword(b, c + Vector2(-378, 1), Vector2.RIGHT, 62, Color(Gothic.BONE, 0.5 + 0.5 * hot))
 	else:
@@ -685,12 +692,8 @@ func _build_dossier(s: Control) -> void:
 	# SLAIN: a stroke of old blood across the arch.
 	_d_stamp = Control.new()
 	_d_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_d_stamp.position = Vector2(159, 690)
-	_d_stamp.draw.connect(func():
-		_d_stamp.draw_set_transform(Vector2.ZERO, -0.09)
-		Gothic.stroke(_d_stamp, -176, 182, 0, 66, Color(Gothic.BLOOD, 0.92), 4.0)
-		Gothic.stroke(_d_stamp, -150, 130, 6, 26, Color(Gothic.BLOOD_WET, 0.4), 9.0)
-		Gothic.text(_d_stamp, Vector2(4, 14), "SLAIN", 40, Gothic.BONE, 0.5, 8))
+	_d_stamp.position = Vector2(159, 490)
+	_d_stamp.draw.connect(func(): Kit.slain_mark(_d_stamp, Vector2.ZERO, Vector2(112, 190), 36.0))
 	d.add_child(_d_stamp)
 
 
@@ -1022,6 +1025,12 @@ func _build_pairs() -> void:
 		item.custom_minimum_size = Vector2(760, 98)
 		item.focus_entered.connect(func(): _show_duo(duo))
 		item.pressed.connect(func(): _start_duo(duo))
+		var cross := Control.new()
+		cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cross.position = Vector2(700, 49)
+		cross.draw.connect(func(): Kit.slain_mark(cross, Vector2.ZERO, Vector2(24, 24), 11.0))
+		item.add_child(cross)
+		item.set_meta("cross", cross)
 		col.add_child(item)
 		duo_items.append(item)
 	var back_b = MenuItem.new()
@@ -1087,6 +1096,8 @@ func _draw_duo(ci: Control) -> void:
 		return
 	var mid: float = ci.size.x * 0.5
 	var open: bool = duo_open(_shown_duo)
+	if _progress().is_defeated(_shown_duo[2]):
+		Kit.slain_mark(ci, Vector2(mid, 320), Vector2(230, 190), 40.0)
 	Kit.draw_prop(ci, "Ledge", Vector2(mid, 606), 6.6)
 	Gothic.text(ci, Vector2(mid, 662), _shown_duo[0], 34, Kit.PAPER if open else Kit.DIM.lightened(0.15), 0.5, 4)
 	var f: Font = Kit.title_font()
@@ -1107,6 +1118,7 @@ func _refresh_pairs() -> void:
 		item.subtitle = "%s  and  %s" % names if not item.locked else "Slay them both alone first."
 		var best: Dictionary = _progress().record(duo[2], false)
 		item.badge = "" if best.is_empty() else str(best.rank)
+		item.get_meta("cross").visible = _progress().is_defeated(duo[2])
 		item.queue_redraw()
 	_show_duo(_shown_duo)
 

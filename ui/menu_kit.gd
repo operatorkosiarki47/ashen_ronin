@@ -575,6 +575,18 @@ static func dress_slider(s: HSlider, height: float) -> void:
 
 
 ## The worn stroke of blood under the chosen row of a list, a sword before it.
+## SLAIN: a red X slashed across him, two strokes of a wet brush.
+static func slain_mark(ci: CanvasItem, c: Vector2, half: Vector2, thick: float = 20.0) -> void:
+	var long: float = half.length()
+	var tilt: float = half.angle()
+	for i in 2:
+		ci.draw_set_transform(c, tilt if i == 0 else PI - tilt)
+		GothicArt.stroke(ci, -long - 3.0, long + 3.0, 0.0, thick + 7.0, Color(0.02, 0.0, 0.0, 0.75), 3.0 + i * 5.0)
+		GothicArt.stroke(ci, -long, long, 0.0, thick, Color(0.78, 0.05, 0.04, 0.96), 3.0 + i * 5.0)
+		GothicArt.stroke(ci, -long * 0.85, long * 0.7, -thick * 0.12, thick * 0.3, Color(1.0, 0.3, 0.22, 0.6), 8.0 + i * 3.0)
+	ci.draw_set_transform(Vector2.ZERO, 0.0)
+
+
 static func row_mark(ci: Control, on: bool) -> void:
 	if not on:
 		return

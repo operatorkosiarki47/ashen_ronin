@@ -39,7 +39,7 @@ const LIST: Array = [
 	["far_sight", "Far Sight", "Win a fight with the Yumi."],
 	["armory", "Master of Arms", "Win a fight with every weapon."],
 	["charmed", "Charmed Life", "Win a fight wearing two charms."],
-	["weapon_master", "Weapon Master", "Reach full mastery (level 10) with any weapon."],
+	["weapon_master", "Weapon Master", "Reach full mastery (level 16) with any weapon."],
 	["trial_master", "Trial Master", "Complete eleven weapon trials (beat a boss with his trial weapon)."],
 	["legend", "Ashen Legend", "Unlock every other achievement."],
 ]

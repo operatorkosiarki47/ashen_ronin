@@ -331,13 +331,13 @@ func run() -> void:
 	check("...TEMPERED: +8%% damage (%.2f)" % player.attack_damage, is_equal_approx(player.attack_damage, raw * 1.08))
 	prog.mastery["yari"] = 9999
 	check("a keystone needs a fork", not prog.learn("yari", 0, 3))
-	check("fork and keystone (2 points): 6 left", prog.learn("yari", 0, 1) and prog.learn("yari", 0, 3) and prog.free_points("yari") == 6)
+	check("fork, deep one and keystone (2 points): 11 left", prog.learn("yari", 0, 1) and prog.learn("yari", 0, 4) and prog.learn("yari", 0, 3) and prog.free_points("yari") == 11)
 	player.equip("yari")
 	check("MASTERED: the keystone works and the blade glows", player.mastery_level == W.MASTERY_MAX and player.has_flag("lunge_bleed") and player.sword.get_node_or_null("MasteryAura") != null)
 	check("the shared weapon data stays clean", not "lunge_bleed" in W.get_weapon("yari").flags)
 	prog.forget_skills("yari")
 	player.equip("yari")
-	check("forgetting gives every point back", prog.free_points("yari") == 10 and is_equal_approx(player.attack_damage, raw) and not player.has_flag("lunge_bleed"))
+	check("forgetting gives every point back", prog.free_points("yari") == W.MASTERY_MAX and is_equal_approx(player.attack_damage, raw) and not player.has_flag("lunge_bleed"))
 	prog.mastery = {}
 	player.equip("yari")
 	check("...and the glow goes with the mastery", player.sword.get_node_or_null("MasteryAura") == null or player.sword.get_node("MasteryAura").is_queued_for_deletion())
