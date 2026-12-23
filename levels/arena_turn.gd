@@ -54,10 +54,10 @@ func turn(at: Vector2) -> void:
 	var air: Node = decor.get_node_or_null("Atmosphere")
 	if air != null:
 		var fog: float = decor.ATMOS.get(decor.theme, [0.3])[0]
-		tw.tween_property(air.material, "shader_parameter/fog_amount", minf(fog * t.fog, 0.62), TAKES * 1.5)
+		tw.tween_property(air.material, "shader_parameter/fog_amount", minf(fog * t.fog, 0.62) * decor.CALM, TAKES * 1.5)
 		tw.tween_property(air.material, "shader_parameter/fog_color", t.haze, TAKES * 1.5)
 	# What rises out of the cracks from now on.
-	var motes: CPUParticles2D = decor._flakes(38, 3.4, Vector2(0.1, -1), 20.0, Vector2(26, 78), Vector2(1.2, 2.8), Color(t.motes, 0.85))
+	var motes: CPUParticles2D = decor._flakes(22, 3.4, Vector2(0.1, -1), 20.0, Vector2(26, 78), Vector2(1.0, 2.2), Color(t.motes, 0.6))
 	motes.name = "Motes%d" % stage
 	motes.preprocess = 0.0
 	if decor.theme == "henge":
@@ -86,7 +86,7 @@ func _floor(tw: Tween, at: Vector2, t: Dictionary) -> void:
 			glow.position = at
 			decor.add_child(glow)
 		glow.color = t.crack
-		tw.tween_property(glow, "base_energy", 0.42 if stage < 2 else 0.6, TAKES)
+		tw.tween_property(glow, "base_energy", 0.2 if stage < 2 else 0.32, TAKES)
 
 
 func _fires(tw: Tween, t: Dictionary) -> void:

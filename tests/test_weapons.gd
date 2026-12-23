@@ -309,7 +309,7 @@ func run() -> void:
 	var runn: Node = root.get_node("Run")
 	runn.taunts_enabled = true
 	var line: String = current_scene._taunt("arms")
-	check("...and he TAUNTS your weapon: '%s'" % line, line != "" and line in load("res://effects/taunts.gd").ARMS["odachi"])
+	check("...and he TAUNTS your weapon: '%s'" % line, line != "" and (line in load("res://effects/taunts.gd").ARMS["odachi"] or line in load("res://effects/taunts_more.gd").ARMS["odachi"]))
 	for t in current_scene.get_children():
 		if t.name.begins_with("Taunt"):
 			t.queue_free()
@@ -324,10 +324,20 @@ func run() -> void:
 	var lv: Array = prog.add_mastery("yari", W.mastery_for(true, "S", false))
 	check("a win with an S: +160 xp, level %d" % lv[1], lv == [0, 1])
 	player.equip("yari")
-	check("...FAMILIAR: +4%% damage (%.2f)" % player.attack_damage, is_equal_approx(player.attack_damage, raw * 1.04))
-	prog.mastery["yari"] = 2000
+	check("...one point to spend, nothing for free", prog.free_points("yari") == 1 and is_equal_approx(player.attack_damage, raw))
+	check("a fork needs its root", not prog.learn("yari", 0, 1))
+	check("the root can be learned, once", prog.learn("yari", 0, 0) and not prog.learn("yari", 0, 0) and prog.free_points("yari") == 0)
 	player.equip("yari")
-	check("MASTERED: +health, art sooner, and the blade glows", player.mastery_level == 5 and player.max_health == 108.0 and player.art_cooldown_scale < 1.0 and player.sword.get_node_or_null("MasteryAura") != null)
+	check("...TEMPERED: +8%% damage (%.2f)" % player.attack_damage, is_equal_approx(player.attack_damage, raw * 1.08))
+	prog.mastery["yari"] = 9999
+	check("a keystone needs a fork", not prog.learn("yari", 0, 3))
+	check("fork and keystone (2 points): 6 left", prog.learn("yari", 0, 1) and prog.learn("yari", 0, 3) and prog.free_points("yari") == 6)
+	player.equip("yari")
+	check("MASTERED: the keystone works and the blade glows", player.mastery_level == W.MASTERY_MAX and player.has_flag("lunge_bleed") and player.sword.get_node_or_null("MasteryAura") != null)
+	check("the shared weapon data stays clean", not "lunge_bleed" in W.get_weapon("yari").flags)
+	prog.forget_skills("yari")
+	player.equip("yari")
+	check("forgetting gives every point back", prog.free_points("yari") == 10 and is_equal_approx(player.attack_damage, raw) and not player.has_flag("lunge_bleed"))
 	prog.mastery = {}
 	player.equip("yari")
 	check("...and the glow goes with the mastery", player.sword.get_node_or_null("MasteryAura") == null or player.sword.get_node("MasteryAura").is_queued_for_deletion())

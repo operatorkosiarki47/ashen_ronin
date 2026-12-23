@@ -635,14 +635,30 @@ static func ink_material() -> ShaderMaterial:
 		_ink.shader = load("res://effects/ink.gdshader")
 	return _ink
 
-static func ink(figure: Node) -> void:
+## WHO IS WHO at a glance: a thin line around the whole figure, bone-pale for
+## the hero, blood-red for everyone who wants him dead.
+const HALO_HERO := Color(0.93, 0.95, 1.0, 0.8)
+const HALO_FOE := Color(0.8, 0.2, 0.13, 0.85)
+static var _ink_hero: ShaderMaterial = null
+
+static func ink_hero_material() -> ShaderMaterial:
+	if _ink_hero == null:
+		_ink_hero = ShaderMaterial.new()
+		_ink_hero.shader = load("res://effects/ink.gdshader")
+		_ink_hero.set_shader_parameter("halo_color", HALO_HERO)
+	return _ink_hero
+
+static func ink(figure: Node, hero: bool = false) -> void:
 	if figure is CanvasGroup:
-		figure.material = ink_material()
-		figure.fit_margin = 6.0
+		figure.material = ink_hero_material() if hero else ink_material()
+		if not hero:
+			ink_material().set_shader_parameter("halo_color", HALO_FOE)
+		figure.fit_margin = 10.0
 
 static func set_ink_rim(color: Color, strength: float = 0.85) -> void:
-	ink_material().set_shader_parameter("rim_color", color)
-	ink_material().set_shader_parameter("rim", strength)
+	for m in [ink_material(), ink_hero_material()]:
+		m.set_shader_parameter("rim_color", color)
+		m.set_shader_parameter("rim", strength)
 
 
 ## Torches throw this figure's SHADOW across the floor (effects/cast_shadow.gd),

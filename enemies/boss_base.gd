@@ -957,11 +957,17 @@ func _on_player_resolved(result: String, attack: Hitbox) -> void:
 ## Enough parries in a row (any deflect counts): the player has earned a
 ## Reckoning, right on that parry.
 func _check_combo_mastered() -> void:
-	if health <= 0.0 or _reckon_timer > 0.0 or parry_chain < reckoning_parries:
+	if health <= 0.0 or _reckon_timer > 0.0 or parry_chain < parries_needed():
 		return
 	parry_chain = 0
 	_reckon_timer = reckoning_cooldown
 	combo_mastered.emit()
+
+
+## (One fewer with the katana's "Early Judgement", player/skill_tree.gd.)
+func parries_needed() -> int:
+	var early: bool = player != null and player.has_method("has_flag") and player.has_flag("reckon_early")
+	return maxi(reckoning_parries - 1, 2) if early else reckoning_parries
 
 
 ## The player passed a Reckoning: a CRITICAL HIT (as hard as a deathblow,

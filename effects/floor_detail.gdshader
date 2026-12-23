@@ -57,11 +57,26 @@ float border(vec2 p) {
 	return b;
 }
 
+// How much of the fine detail stays (cracks, grit, ash): the floor is a stage,
+// not a picture to read. And how dark it lies under the fighters.
+uniform float detail = 0.36;
+uniform float dim = 0.5;
+
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
+	{
+		vec2 far1 = TEXTURE_PIXEL_SIZE * 7.0;
+		vec2 far2 = TEXTURE_PIXEL_SIZE * 15.0;
+		vec3 soft = vec3(0.0);
+		for (int k = 0; k < 6; k++) {
+			float a = float(k) * 1.0472;
+			soft += texture(TEXTURE, UV + vec2(cos(a), sin(a)) * far1).rgb + texture(TEXTURE, UV + vec2(cos(a + 0.52), sin(a + 0.52)) * far2).rgb;
+		}
+		c.rgb = mix(soft / 12.0, c.rgb, detail);
+	}
 	vec2 px = TEXTURE_PIXEL_SIZE * 1.3;
 	vec2 slope = vec2(bright(TEXTURE, UV - vec2(px.x, 0.0)) - bright(TEXTURE, UV + vec2(px.x, 0.0)), bright(TEXTURE, UV - vec2(0.0, px.y)) - bright(TEXTURE, UV + vec2(0.0, px.y))) * relief;
-	slope = clamp(slope, vec2(-0.6), vec2(0.6));
+	slope = clamp(slope, vec2(-0.6), vec2(0.6)) * (0.25 + detail * 0.5);
 	mirror = 1.0 - c.a;
 	vec2 w = UV * area;
 	if (mirror > 0.03) {   // a dead sky slides over still water
@@ -91,20 +106,20 @@ void fragment() {
 			float b = border((w * vec2(1.0, 1.45) + rough) / 250.0 + split_seed * 40.0) * 250.0;
 			float some = texture(grain_tex, w / 1500.0 + 0.21 + split_seed).r;     // some seams stay shut
 			float open = smoothstep(0.36, 0.6, some + 0.16 * exp(-d / 260.0)) * smoothstep(reach, reach - 240.0, d);
-			float wide = (3.0 + 12.0 * open) * open * split_wide * (0.35 + 1.3 * texture(grain_tex, w / 420.0).r);
+			float wide = (2.0 + 7.0 * open) * open * split_wide * (0.35 + 1.3 * texture(grain_tex, w / 420.0).r);
 			float gap = smoothstep(wide, wide * 0.7, b) * step(0.02, open);
 			float lip = smoothstep(wide + 7.0, wide, b) * open;
 			c.rgb = mix(c.rgb, c.rgb * 0.45, lip);
 			c.rgb = mix(c.rgb, vec3(0.004), gap);
 			float beat = 0.8 + 0.2 * sin(TIME * 1.7 + some * 14.0);
 			float deep = smoothstep(wide * 0.9, 0.0, b);
-			glow = split_color * (gap * (0.05 + 0.47 * deep * deep * deep) + 0.075 * open * exp(-b / (16.0 * split_wide + 6.0))) * beat;
+			glow = split_color * (gap * (0.03 + 0.17 * deep * deep * deep) + 0.022 * open * exp(-b / (16.0 * split_wide + 6.0))) * beat;
 			slope = mix(slope, vec2(0.0), gap);
 		}
 	}
 	// (a step darker than the fighters: they must stand out from it)
 	tilt = slope;
-	COLOR = vec4(c.rgb * 0.74 + glow, step(0.008, c.a));
+	COLOR = vec4(c.rgb * dim + glow, step(0.008, c.a));
 }
 
 void light() {

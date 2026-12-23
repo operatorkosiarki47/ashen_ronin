@@ -220,17 +220,11 @@ static func has_flag(id: String, flag: String) -> bool:
 
 # ============================ MASTERY ============================
 ## Every fight with a weapon teaches you more of it. Experience needed for
-## each level (total), and what each level gives (it adds up).
-const MASTERY_XP: Array = [0, 100, 260, 480, 760, 1100]
-const MASTERY_PERKS: Array = [
-	["Novice", ""],
-	["Familiar", "+4% damage"],
-	["Practised", "+8 health"],
-	["Honed", "+6% stance damage, a golden edge on your trail"],
-	["Expert", "weapon art comes back 15% sooner"],
-	["Mastered", "+6% more damage, and the blade burns with light"],
-]
-const MASTERY_MAX: int = 5
+## each level (total). Every level is one point for the weapon's tree
+## (player/skill_tree.gd).
+const MASTERY_XP: Array = [0, 100, 260, 480, 760, 1100, 1480, 1900, 2360, 2860, 3400]
+const MASTERY_NAMES: Array = ["Novice", "Familiar", "Practised", "Honed", "Skilled", "Expert", "Feared", "Dreaded", "Legend", "Undone", "Mastered"]
+const MASTERY_MAX: int = 10
 
 
 static func mastery_level(xp: int) -> int:

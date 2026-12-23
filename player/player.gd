@@ -237,7 +237,7 @@ func _ready() -> void:
 	soul.position = Vector2(0, -30)
 	add_child(soul)
 	FlickerLight.light_up_glows(self)
-	GameFeel.ink(visual)
+	GameFeel.ink(visual, true)
 	GameFeel.cast_shadow(self)
 	preload("res://effects/motion.gd").attach(self)
 	health_bar.set_ratio(1.0)
@@ -583,7 +583,8 @@ func _start_attack() -> void:
 		_cast = "arrow"    # the bow: every attack is an arrow
 		_arrow_speed = 1.0
 	if has_flag("momentum") and momentum > 0:
-		hitbox.damage *= 1.0 + 0.08 * momentum
+		hitbox.damage *= 1.0 + _weapon_number("momentum_step") * momentum
+	hitbox.damage *= _skill_damage()
 	if not has_flag("arrows"):
 		Sfx.play(_weapon_sound("swing"), 0.0, 0.06)
 	counter_swing = false
@@ -864,11 +865,18 @@ func _state_heal(delta: float) -> void:
 
 
 ## Each successful deflect charges an EMPTY potion. Enough of them: refilled!
+## Deflects fill your flasks again up to this many (the rest you start with).
+const REFILL_UP_TO: int = 2
+
+func potion_refills() -> bool:
+	return can_refill_potion and potions < mini(REFILL_UP_TO, max_potions)
+
+
 func _charge_potion() -> void:
 	if not can_refill_potion:
 		return
-	if potions > 0:
-		return  # only an EMPTY flask refills (several potions per fight: no endless healing)
+	if not potion_refills():
+		return  # only the last flasks refill (several potions per fight: no endless healing)
 	parry_charge += 1
 	if parry_charge >= parries_to_refill:
 		parry_charge = 0
@@ -960,6 +968,10 @@ func land_critical(target: Node2D, dir: Vector2, much: float = 1.0) -> void:
 		health = minf(health + 15.0, max_health)
 		health_bar.set_ratio(health / max_health)
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "+15", Color(0.5, 1.0, 0.6), 18)
+	if has_flag("headsman"):
+		health = minf(health + 20.0, max_health)
+		health_bar.set_ratio(health / max_health)
+		art_timer = 0.0
 	Sfx.play("critical")
 	var chest: Vector2 = target.global_position + Vector2(0, -40)
 	GameFeel.impact(get_parent(), chest, dir, Color(1.0, 0.35, 0.2), 2.2 * much)
@@ -1051,11 +1063,11 @@ func _heal_through_hit(amount: float, knockback_direction: Vector2) -> void:
 
 
 func _take_damage(amount: float, knockback_direction: Vector2) -> void:
-	momentum = 0   # (Iron Fists: a hit breaks your rhythm)
+	momentum = momentum / 2 if has_flag("stubborn") else 0   # (Iron Fists: a hit breaks your rhythm)
 	# UNSTOPPABLE (the Ōdachi): mid-swing, a hit hurts less and can't stagger.
 	var armored: bool = _armored()
 	if armored:
-		amount *= 0.7
+		amount *= _weapon_number("armor_cut")
 	health -= amount
 	_break_streak()
 	damaged.emit(amount)
@@ -1075,6 +1087,8 @@ func _take_damage(amount: float, knockback_direction: Vector2) -> void:
 			# Training mode: no game over, just refill health.
 			health = max_health
 			GameFeel.floating_text(get_parent(), global_position + Vector2(0, -115), "You fell! Health restored", Color.WHITE, 16)
+		elif _refuse_death(knockback_direction):
+			return
 		else:
 			_die(knockback_direction)
 			return
@@ -1399,6 +1413,9 @@ func _perfect_dodge(attack: Hitbox) -> void:
 	_counter_spent = true
 	counter_timer = counter_window
 	_charge_potion()   # NEW: a perfect dodge fills the potion like a parry does
+	if has_flag("ghost_cuts") and attack.attacker is Node2D and attack.attacker.has_method("can_take_status"):
+		_bleed(attack.attacker, 40.0)
+		art_timer = maxf(art_timer - 2.0, 0.0)
 	if has_flag("blink") and attack.attacker is Node2D:
 		_shadow_step(attack.attacker)
 	var sfx: Node = get_node("/root/Sfx")
@@ -1454,7 +1471,7 @@ func _show_counter_aura() -> void:
 func _begin_counter_swing() -> void:
 	counter_swing = true
 	counter_timer = 0.0
-	hitbox.damage = attack_damage * counter_damage_mult
+	hitbox.damage = maxf(attack_damage, hitbox.damage) * counter_damage_mult
 	hitbox.posture_damage = attack_posture_damage * counter_posture_mult
 	get_node("/root/Sfx").play("big_whoosh", -2.0, 0.05, 1.5)
 	if _counter_aura != null and is_instance_valid(_counter_aura):
@@ -1483,6 +1500,7 @@ const EmberBoltScript = preload("res://player/ember_bolt.gd")
 const AfflictionsScript = preload("res://player/afflictions.gd")
 const WeaponArtScript = preload("res://player/weapon_art.gd")
 const Charms = preload("res://player/charms.gd")
+const SkillTree = preload("res://player/skill_tree.gd")
 
 ## The weapon changed (the HUD listens).
 signal weapon_changed
@@ -1518,8 +1536,14 @@ func equip(id: String) -> void:
 			for m in c.mods:
 				if not _base_stats.has(m[0]):
 					_base_stats[m[0]] = get(m[0])
+		for tree in SkillTree.TREES.values():
+			for branch in tree:
+				for skill in branch[1]:
+					for m in skill[3]:
+						if not _base_stats.has(m[0]):
+							_base_stats[m[0]] = get(m[0])
 	weapon_id = id if Weapons.WEAPONS.has(id) else Weapons.DEFAULT
-	weapon = Weapons.get_weapon(weapon_id)
+	weapon = Weapons.get_weapon(weapon_id).duplicate(true)   # (its own copy: the mastery tree changes it)
 	for k in _base_stats:
 		set(k, weapon.stats.get(k, _base_stats[k]))
 	_apply_mastery()
@@ -1532,7 +1556,7 @@ func equip(id: String) -> void:
 	if hitbox != null:
 		hitbox.set_arc(float(weapon.reach), float(weapon.arc))
 		hitbox.trail_color = weapon.get("trail", Color(0.7, 0.95, 1.0))
-		if mastery_level >= 3:
+		if mastery_level >= 5:
 			hitbox.trail_color = hitbox.trail_color.lerp(Color(1.0, 0.85, 0.4), 0.5)
 		_mastery_aura()
 	_build_weapon_art()
@@ -1541,6 +1565,14 @@ func equip(id: String) -> void:
 
 func has_flag(flag: String) -> bool:
 	return flag in weapon.get("flags", [])
+
+
+func _weapon_number(called: String) -> float:
+	return float(weapon.get(called, SkillTree.BASE.get(called, 1.0)))
+
+
+func momentum_max() -> int:
+	return int(_weapon_number("momentum_max"))
 
 
 func _build_weapon_art() -> void:
@@ -1616,7 +1648,7 @@ func _release_charge() -> void:
 			_active_extra = 0.12
 			sfx.play("big_whoosh", -2.0, 0.0, 1.3)
 		"fireball":
-			if embers >= 3.0:
+			if embers >= _weapon_number("fireball_cost"):
 				_cast = "fireball"
 			else:
 				GameFeel.floating_text(get_parent(), global_position + Vector2(0, -100), "not enough embers", Color(1.0, 0.6, 0.3), 14)
@@ -1645,6 +1677,13 @@ func _cast_spell() -> void:
 		arrow.arrow = true
 		get_parent().add_child(arrow)
 		arrow.launch(global_position + Vector2(0, -aim_height) + attack_direction * 30.0, attack_direction, 1250.0 * _arrow_speed, hitbox.damage, hitbox.posture_damage, self, false)
+		if has_flag("twin_arrow"):
+			var twin = EmberBoltScript.new()
+			twin.arrow = true
+			twin.second = true
+			get_parent().add_child(twin)
+			var way: Vector2 = attack_direction.rotated(0.07 * swing_side)
+			twin.launch(global_position + Vector2(0, -aim_height) + way * 14.0, way, 1150.0 * _arrow_speed, hitbox.damage * 0.5, hitbox.posture_damage * 0.5, self, false)
 		get_node("/root/Sfx").play(_weapon_sound("swing"), -2.0, 0.06, 1.0 / _arrow_speed)
 		kick(-attack_direction, 2.0 + 4.0 * (_arrow_speed - 1.0))
 		if counter_swing:
@@ -1658,7 +1697,7 @@ func _cast_spell() -> void:
 	var pos: float = float(weapon.get("bolt_posture", 6.0))
 	var sfx: Node = get_node("/root/Sfx")
 	if _cast == "fireball":
-		embers -= 3.0
+		embers -= _weapon_number("fireball_cost")
 		bolt.launch(from, attack_direction, 720.0, dmg * 3.2 * maxf(scale_by, 1.0), pos * 3.0, self, true)
 		sfx.play("orb", 0.0, 0.0, 0.7)
 		kick(-attack_direction, 8.0)
@@ -1675,8 +1714,8 @@ func _cast_spell() -> void:
 ## A cut landed: the weapon's own extra (bleed, a crushing charged blow).
 func _weapon_hit(target: Node) -> void:
 	if has_flag("momentum"):
-		momentum = mini(momentum + 1, 8)
-		_momentum_t = 1.6
+		momentum = mini(momentum + 1, momentum_max())
+		_momentum_t = _weapon_number("momentum_time")
 	if _whip and has_flag("reel") and target is Node2D:
 		_whip = false
 		_reel_to(target)
@@ -1687,9 +1726,10 @@ func _weapon_hit(target: Node) -> void:
 	if has_charm("kindling") and target is Node2D and target.has_method("can_take_status"):
 		_kindle += 1
 		if _kindle % 4 == 0:
-			AfflictionsScript.of(target).burn(4.0, 3.0)
+			burn(target, 4.0, 3.0)
 	if has_flag("bleed") and target is Node2D:
-		AfflictionsScript.of(target).add_bleed(float(weapon.get("bleed_per_hit", 14.0)) * (2.0 if counter_swing else 1.0), float(weapon.get("bleed_burst", 0.07)))
+		_bleed(target, _weapon_number("bleed_per_hit") * (2.0 if counter_swing else 1.0))
+	skill_hit(target, hitbox.damage)
 	if charge_level > 0.0 and weapon.get("charge_kind") == "overhead" and target is Node2D:
 		shake(6.0 + 6.0 * charge_level, 0.25)
 		GameFeel.shockwave(get_parent(), target.global_position, Color(1.0, 0.75, 0.4, 0.9), 110.0 + 60.0 * charge_level)
@@ -1703,14 +1743,22 @@ func _weapon_deflect(attacker: Node) -> void:
 		health = minf(health + 3.0, max_health)
 		health_bar.set_ratio(health / max_health)
 		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "+3", Color(0.5, 1.0, 0.6), 14)
+	if has_flag("sip") and health > 0.0:
+		health = minf(health + 2.0, max_health)
+		health_bar.set_ratio(health / max_health)
+	_riposte = 1.6
+	if has_flag("art_deflect"):
+		art_timer = maxf(art_timer - 1.0, 0.0)
 	if max_embers > 0:
 		embers = minf(embers + 1.0, float(max_embers))
 	if attacker == null or not is_instance_valid(attacker):
 		return
 	if has_flag("ward") and attacker is Node2D:
-		AfflictionsScript.of(attacker).burn(4.0, 3.0)
-	if has_flag("guard_push") and attacker.has_method("_add_posture") and "max_posture" in attacker:
-		attacker._add_posture(attacker.max_posture * 0.05)
+		burn(attacker, 4.0, 3.0)
+	if has_flag("guard_push"):
+		_shove(attacker, 0.05)
+	if has_flag("thorns") and attacker.has_method("take_status_damage"):
+		attacker.take_status_damage(9.0)
 
 
 ## UNSTOPPABLE: mid-swing (or charging) with the Ōdachi.
@@ -1800,6 +1848,7 @@ func _tick_art(delta: float) -> void:
 			_barrage -= 1
 			_punch()
 	art_timer = maxf(art_timer - delta, 0.0)
+	_riposte = maxf(_riposte - delta, 0.0)
 	if _art_buff > 0.0:
 		_art_buff -= delta
 		visual.modulate = Color(1.35, 0.85, 0.75) if fmod(_art_buff, 0.5) < 0.4 else Color.WHITE
@@ -1828,7 +1877,7 @@ func try_art() -> bool:
 		"katana":   # IAIJUTSU: a dash-cut, untouchable
 			_start_attack()
 			state_time = attack_windup
-			hitbox.damage *= 1.8
+			hitbox.damage *= 1.8 * _weapon_number("art_power")
 			hitbox.posture_damage *= 1.5
 			_lunge_speed = 1300.0
 			_active_extra = 0.1
@@ -1837,7 +1886,7 @@ func try_art() -> bool:
 			sfx.play("big_whoosh", 0.0, 0.0, 1.5)
 			GameFeel.glint(get_parent(), global_position + Vector2(0, -aim_height), Color(0.7, 0.95, 1.0))
 		"odachi":   # WAR CRY
-			_art_buff = 5.0
+			_art_buff = _weapon_number("cry_time")
 			sfx.play("critical", 0.0, 0.0, 0.6)
 			sfx.play("big_whoosh", -2.0, 0.0, 0.5)
 			GameFeel.shockwave(get_parent(), global_position, Color(1.0, 0.5, 0.3), 160.0)
@@ -1851,14 +1900,15 @@ func try_art() -> bool:
 			_start_attack()
 			_art_sweep = true
 			hitbox.set_arc(float(weapon.reach) * 0.75, 180.0)
-			hitbox.damage *= 1.3
+			hitbox.damage *= 1.3 * _weapon_number("art_power")
 			hitbox.posture_damage *= 1.6
 			sfx.play("big_whoosh", 0.0, 0.0, 1.1)
 		"talisman": # EMBER STORM
 			embers = float(max_embers)
 			var dmg: float = float(weapon.get("bolt_damage", 9.0)) * 1.2
-			for k in 5:
-				var dir: Vector2 = facing.rotated((k - 2) * 0.22)
+			var many: int = int(_weapon_number("storm"))
+			for k in many:
+				var dir: Vector2 = facing.rotated((k - (many - 1) * 0.5) * 0.22)
 				var bolt = EmberBoltScript.new()
 				get_parent().add_child(bolt)
 				bolt.launch(global_position + Vector2(0, -aim_height) + dir * 30.0, dir, 900.0, dmg, float(weapon.get("bolt_posture", 6.0)), self, false)
@@ -1868,7 +1918,7 @@ func try_art() -> bool:
 			var foe: Node2D = _nearest_foe(450.0)
 			used = foe != null and _bind(foe)
 		"fists":        # THOUSAND FISTS
-			_barrage = 8
+			_barrage = int(_weapon_number("barrage"))
 			_barrage_t = 0.0
 			sfx.play("big_whoosh", -4.0, 0.0, 1.6)
 		"bow":          # ARROW RAIN
@@ -1883,6 +1933,7 @@ func try_art() -> bool:
 	art_timer = float(art.get("cooldown", 10.0)) * art_cooldown_scale
 	action_started.emit("art")
 	art_used.emit(weapon_id)
+	_skill_art()
 	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -150), str(art.name).to_upper(), weapon.get("trail", Color.WHITE), 22)
 	return true
 
@@ -1909,17 +1960,136 @@ func _apply_mastery() -> void:
 	var progress: Node = get_node_or_null("/root/Progress")
 	var xp: int = int(progress.mastery.get(weapon_id, 0)) if progress != null and "mastery" in progress else 0
 	mastery_level = Weapons.mastery_level(xp)
-	art_cooldown_scale = 0.85 if mastery_level >= 4 else 1.0
-	if mastery_level >= 1:
-		attack_damage *= 1.04
-		critical_damage *= 1.04
-	if mastery_level >= 2:
-		max_health += 8.0
-	if mastery_level >= 3:
-		attack_posture_damage *= 1.06
-	if mastery_level >= 5:
-		attack_damage *= 1.06
-		critical_damage *= 1.06
+	var known: Array = progress.known_skills(weapon_id) if progress != null and progress.has_method("known_skills") else []
+	for id in known:
+		var s: Array = SkillTree.skill(weapon_id, str(id))
+		if s.is_empty():
+			continue
+		for m in s[3]:
+			set(m[0], _bent(get(m[0]), m))
+		for m in s[4]:
+			weapon[m[0]] = _bent(weapon.get(m[0], SkillTree.BASE.get(m[0], 1.0)), m)
+		for f in s[5]:
+			if not f in weapon.flags:
+				weapon.flags.append(f)
+	art_cooldown_scale = _weapon_number("art_haste")
+
+
+## A number after one skill ([what, "mul" / "add", by how much]).
+static func _bent(now, m: Array):
+	var value: float = float(now) * float(m[2]) if m[1] == "mul" else float(now) + float(m[2])
+	return int(round(value)) if typeof(now) == TYPE_INT else value
+
+
+# ---------- What the skills do (player/skill_tree.gd flags) ----------
+var _riposte: float = 0.0        # >0: the next blow is a riposte
+var _refused_death: bool = false # DEATH REFUSED was used in this fight
+var _hot_bolts: int = 0
+
+## How much harder a blow lands right now.
+func _skill_damage() -> float:
+	var much: float = 1.0
+	if _riposte > 0.0 and has_flag("riposte"):
+		much *= 1.4
+		_riposte = 0.0
+	if has_flag("last_stand") and health < max_health * 0.35:
+		much *= 1.25
+	var foe: Node2D = _nearest_foe(1400.0) if has_flag("execute") or has_flag("bound_hurt") else null
+	if foe != null:
+		if has_flag("execute") and "max_health" in foe and "health" in foe and foe.health < foe.max_health * 0.3:
+			much *= 1.2
+		if has_flag("bound_hurt") and foe.has_meta("bound"):
+			much *= 1.2
+	return much
+
+
+## Fire on him, twice as hot with WILDFIRE.
+func burn(foe: Node2D, dps: float, seconds: float) -> void:
+	AfflictionsScript.of(foe).burn(dps * (2.0 if has_flag("wildfire") else 1.0), seconds)
+
+
+func _bleed(foe: Node2D, amount: float) -> void:
+	var wound: Node2D = AfflictionsScript.of(foe)
+	var before: float = wound.bleed
+	wound.add_bleed(amount, _weapon_number("bleed_burst"))
+	if has_flag("rupture") and wound.bleed < before:
+		_shove(foe, 0.15)
+
+
+## Break this share of his stance.
+func _shove(foe: Node, share: float) -> void:
+	if foe != null and is_instance_valid(foe) and foe.has_method("_add_posture") and "max_posture" in foe:
+		foe._add_posture(foe.max_posture * share)
+
+
+## A second blow out of nowhere, a moment later (plain damage).
+func _ghost_blow(foe: Node2D, amount: float, after: float) -> void:
+	await get_tree().create_timer(after, false).timeout
+	if not is_inside_tree() or not is_instance_valid(foe) or not foe.has_method("take_status_damage") or not foe.can_take_status():
+		return
+	foe.take_status_damage(amount)
+	var chest: Vector2 = foe.global_position + Vector2(0, -(foe.body_center if "body_center" in foe else 40.0))
+	GameFeel.impact(get_parent(), chest, attack_direction.orthogonal(), weapon.get("trail", Color.WHITE), 1.1)
+	Sfx.play("hit", -3.0, 0.05, 1.35)
+
+
+## A blow of any kind landed (a cut, an arrow, a bolt).
+func skill_hit(target: Node, amount: float) -> void:
+	if not target is Node2D or not target.has_method("can_take_status"):
+		return
+	if has_flag("art_hit"):
+		art_timer = maxf(art_timer - (0.3 if weapon_id == "fists" else 0.5), 0.0)
+	if charge_level > 0.0 and has_flag("lunge_bleed"):
+		_bleed(target, 60.0)
+	if charge_level >= 0.95 and has_flag("aftershock"):
+		_ghost_blow(target, attack_damage * 0.6 * _weapon_number("charge_mult"), 0.18)
+		_shove(target, 0.05)
+		GameFeel.shockwave(get_parent(), target.global_position, Color(1.0, 0.7, 0.4, 0.9), 190.0)
+	if state == State.ATTACK and combo_count >= combo_length:
+		if has_flag("echo"):
+			_ghost_blow(target, amount * 0.7, 0.16)
+		if has_flag("palm"):
+			_shove(target, 0.07)
+
+
+## A bolt or an arrow landed (player/ember_bolt.gd).
+func shot_landed(target: Node, arrow: bool, amount: float) -> void:
+	skill_hit(target, amount)
+	if not target is Node2D or not target.has_method("can_take_status"):
+		return
+	if arrow and has_flag("bleed"):
+		_bleed(target, _weapon_number("bleed_per_hit"))
+	if not arrow and has_flag("hot_bolts"):
+		_hot_bolts += 1
+		if _hot_bolts % 3 == 0:
+			burn(target, 4.0, 3.0)
+
+
+## The weapon art went off.
+func _skill_art() -> void:
+	if not has_flag("art_guard"):
+		return
+	mikiri_timer = maxf(mikiri_timer, 0.6)
+	var foe: Node2D = _nearest_foe(320.0)
+	if foe != null:
+		_shove(foe, 0.15)
+
+
+## DEATH REFUSED: true if this blow does not kill you after all.
+func _refuse_death(blow_direction: Vector2) -> bool:
+	if _refused_death or not has_flag("undying"):
+		return false
+	_refused_death = true
+	health = 1.0
+	health_bar.set_ratio(health / max_health)
+	mikiri_timer = maxf(mikiri_timer, 1.4)
+	Sfx.play("critical", 0.0, 0.0, 0.7)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -150), "DEATH REFUSED", Color(1.0, 0.86, 0.55), 30)
+	GameFeel.shockwave(get_parent(), global_position, Color(1.0, 0.8, 0.45, 0.9), 200.0)
+	GameFeel.hitstop(self, 0.25, 0.05)
+	_change_state(State.MOVE)
+	velocity = blow_direction * hurt_knockback
+	return true
 
 
 ## MASTERED: little sparks of light rise off the blade.
@@ -1995,7 +2165,9 @@ func _bind(foe: Node2D) -> bool:
 	_chain_line(foe)
 	get_node("/root/Sfx").play("chain", 2.0, 0.0, 0.7)
 	GameFeel.floating_text(get_parent(), foe.global_position + Vector2(0, -160), "BOUND", Color(0.8, 0.85, 1.0), 24)
-	get_tree().create_timer(4.0, false).timeout.connect(func():
+	if has_flag("hangman"):
+		_shove(foe, 0.2)
+	get_tree().create_timer(_weapon_number("bind_time"), false).timeout.connect(func():
 		if is_instance_valid(foe) and foe.has_meta("bound"):
 			foe.remove_meta("bound")
 			foe.windup_scale /= 1.35
@@ -2011,7 +2183,7 @@ func _punch() -> void:
 	if foe == null or not foe.has_method("receive_hit"):
 		get_node("/root/Sfx").play(_weapon_sound("swing"), -6.0, 0.1)
 		return
-	hitbox.damage = attack_damage * 1.2 * (1.0 + 0.08 * momentum)
+	hitbox.damage = attack_damage * 1.2 * (1.0 + _weapon_number("momentum_step") * momentum) * _skill_damage()
 	hitbox.posture_damage = attack_posture_damage
 	var result: String = foe.receive_hit(hitbox)
 	if result == "hit":
@@ -2021,7 +2193,7 @@ func _punch() -> void:
 
 ## ARROW RAIN: six arrows fall on him, one after another.
 func _arrow_rain(foe: Node2D) -> void:
-	for k in 6:
+	for k in int(_weapon_number("rain")):
 		await get_tree().create_timer(0.16, false).timeout
 		if not is_instance_valid(foe) or not foe.has_method("receive_hit") or state == State.DEAD:
 			return
@@ -2035,8 +2207,9 @@ func _arrow_rain(foe: Node2D) -> void:
 		var tw := line.create_tween()
 		tw.tween_property(line, "modulate:a", 0.0, 0.25)
 		tw.tween_callback(line.queue_free)
-		hitbox.damage = attack_damage * 0.9
+		hitbox.damage = attack_damage * 0.9 * _skill_damage()
 		hitbox.posture_damage = attack_posture_damage
 		if foe.receive_hit(hitbox) == "hit":
 			get_node("/root/Sfx").play("hit", -6.0, 0.1, 1.3)
 			GameFeel.spark(get_parent(), spot + Vector2(0, -30), Color(0.95, 0.95, 0.85), 20.0)
+			shot_landed(foe, true, 0.0)

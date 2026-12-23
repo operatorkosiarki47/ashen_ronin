@@ -27,7 +27,8 @@ var _kind: Label
 var _mastery: Label
 var _mastery_bar: Control
 var _mastered: float = 0.0          # how far to the next level, 0..1
-var _next_perk: String = ""
+var _tree: Control                  # the mastery tree (ui/skill_tree_view.gd)
+var _tree_button: Button
 var _blurb: Label
 var _bars: Control
 var _rules: VBoxContainer
@@ -120,6 +121,12 @@ func _ready() -> void:
 	_mastery_bar.custom_minimum_size = Vector2(RIGHT_W, 16)
 	_mastery_bar.draw.connect(_draw_mastery)
 	detail.add_child(_mastery_bar)
+	_tree_button = Button.new()
+	_tree_button.name = "TreeButton"
+	_tree_button.custom_minimum_size = Vector2(RIGHT_W, 52)
+	_tree_button.pressed.connect(open_tree)
+	detail.add_child(_tree_button)
+	Kit.dress(_tree_button, 23)
 	_blurb = Kit.label("", 24, Kit.PAPER, true)
 	_blurb.custom_minimum_size = Vector2(RIGHT_W, 0)
 	detail.add_child(_blurb)
@@ -131,6 +138,11 @@ func _ready() -> void:
 	_rules.add_theme_constant_override("separation", 6)
 	detail.add_child(_rules)
 	_build_charm_view(body)
+	_tree = (load("res://ui/skill_tree_view.gd") as GDScript).new()
+	_tree.position = Vector2(500, 0)
+	_tree.visible = false
+	body.add_child(_tree)
+	_tree.changed.connect(_refresh_points)
 	# ---- what to do with it ----
 	var buttons := HBoxContainer.new()
 	buttons.position = Vector2(470, 716)
@@ -283,13 +295,40 @@ func _process(delta: float) -> void:
 
 func open() -> void:
 	visible = true
+	_tree.visible = false
 	shown = _progress().weapon
 	_show(shown)
 	_refresh_charms()
 	_buttons.get(shown, _buttons[Weapons.DEFAULT]).grab_focus()
 
 
+## THE MASTERY TREE of the weapon shown.
+func open_tree() -> void:
+	_detail.visible = false
+	_stage.visible = false
+	_charm_view.visible = false
+	_equip.visible = false
+	_train.visible = false
+	_tree.visible = true
+	_tree.open(shown)
+	_tree.take_focus()
+
+
+## How many points wait, in the list.
+func _refresh_points() -> void:
+	for id in _buttons:
+		var free: int = _progress().free_points(id)
+		var l: Label = _buttons[id].get_node("Below")
+		l.text = str(Weapons.get_weapon(id).kind) if free <= 0 else "%d mastery point%s" % [free, "" if free == 1 else "s"]
+		l.add_theme_color_override("font_color", Kit.ASH if free <= 0 else GOLD)
+
+
 func close() -> void:
+	if _tree.visible:      # first back to the weapon
+		_tree.visible = false
+		_show(shown)
+		_tree_button.grab_focus()
+		return
 	visible = false
 	closed.emit()
 
@@ -309,6 +348,10 @@ func _progress() -> Node:
 
 
 func _show(id: String) -> void:
+	if _tree.visible:      # looking at trees: the next weapon's tree
+		shown = id
+		_tree.open(id)
+		return
 	if shown != id or not _detail.visible:
 		_swap = 0.0
 	shown = id
@@ -324,10 +367,12 @@ func _show(id: String) -> void:
 	var W = load("res://player/weapons.gd")
 	var xp: int = int(_progress().mastery.get(id, 0))
 	var lvl: int = W.mastery_level(xp)
-	_mastery.text = "Mastery %d  ·  %s  ·  %s" % [lvl, W.MASTERY_PERKS[lvl][0], "MASTERED" if lvl >= W.MASTERY_MAX else "%d / %d xp" % [xp, W.MASTERY_XP[lvl + 1]]]
+	_mastery.text = "Mastery %d  ·  %s  ·  %s" % [lvl, W.MASTERY_NAMES[lvl], "MASTERED" if lvl >= W.MASTERY_MAX else "%d / %d xp" % [xp, W.MASTERY_XP[lvl + 1]]]
 	_mastered = 1.0 if lvl >= W.MASTERY_MAX else clampf(float(xp - W.MASTERY_XP[lvl]) / maxf(W.MASTERY_XP[lvl + 1] - W.MASTERY_XP[lvl], 1.0), 0.0, 1.0)
 	_mastery_bar.queue_redraw()
-	_next_perk = "" if lvl >= W.MASTERY_MAX else "Next mastery level:  %s" % W.MASTERY_PERKS[lvl + 1][1]
+	var free: int = _progress().free_points(id)
+	_tree_button.text = "Mastery tree" if free <= 0 else "Mastery tree   ·   %d point%s to spend" % [free, "" if free == 1 else "s"]
+	_refresh_points()
 	_blurb.text = w.blurb
 	for child in _rules.get_children():
 		child.queue_free()
@@ -337,8 +382,6 @@ func _show(id: String) -> void:
 		var settings: Node = get_node_or_null("/root/Settings")
 		var key: String = settings.key_short("skill") if settings != null and settings.has_method("key_short") else "Q"
 		_rules.add_child(_line("[%s]  %s:  %s  (every %ds)" % [key, w.art.name.to_upper(), w.art.text, int(w.art.cooldown)], GOLD))
-	if _next_perk != "":
-		_rules.add_child(_line(_next_perk, Kit.ASH))
 	_art.kind = w.look.kind
 	_art.reach = minf(float(w.reach), 200.0)
 	_art.queue_redraw()
@@ -455,6 +498,7 @@ func _build_charm_view(body: Control) -> void:
 
 
 func _show_charms() -> void:
+	_tree.visible = false
 	_detail.visible = false
 	_stage.visible = false
 	_charm_view.visible = true

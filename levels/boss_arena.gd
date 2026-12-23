@@ -115,7 +115,7 @@ func _wire(b: Node) -> void:
 			if is_instance_valid(b) and not get_tree().paused:
 				_taunt("rise", b))
 		if run != null and run.reckonings_enabled and player.has_flag("reckoning"):
-			GameFeel.floating_text(self, player.global_position + Vector2(0, -130), "Parry %d blows in a row to earn a RECKONING" % b.reckoning_parries, Color(1.0, 0.8, 0.45), 18))
+			GameFeel.floating_text(self, player.global_position + Vector2(0, -130), "Parry %d blows in a row to earn a RECKONING" % b.parries_needed(), Color(1.0, 0.8, 0.45), 18))
 	if run != null and run.finishers_enabled:
 		b.awaits_fatality = bosses.size() == 1   # (of two: only the last one left kneels)
 		b.fell.connect(_on_phase_break)
@@ -175,11 +175,15 @@ func _watch_player() -> void:
 	player.attack_resolved.connect(func(result: String, _attack):
 		if result == "deflected":
 			stats.deflects += 1
+			if player.parry_streak >= 6:
+				_jeer("parried", 0.2)
 			if player.parry_streak >= 10:
 				Progress.unlock("wall_of_steel")
 			if player.parry_streak >= 25:
 				Progress.unlock("fortress"))
-	player.damaged.connect(func(_amount: float): stats.hits += 1)
+	player.damaged.connect(func(_amount: float):
+		stats.hits += 1
+		_jeer("low" if player.health < player.max_health * 0.3 else "hit", 0.38))
 	player.action_started.connect(func(what: String):
 		if what == "potion":
 			stats.potions += 1
@@ -287,8 +291,8 @@ func _mastery_line(won: bool, rank: String, hard: bool) -> String:
 	var levels: Array = Progress.add_mastery(str(player.weapon_id), xp)
 	var line: String = "\nMastery +%d  (%s, level %d)" % [xp, player.weapon.get("name", ""), levels[1]]
 	if levels[1] > levels[0]:
-		var perk: Array = W.MASTERY_PERKS[levels[1]]
-		line += "\nMASTERY UP:  %s  -  %s" % [str(perk[0]).to_upper(), perk[1]]
+		var points: int = levels[1] - levels[0]
+		line += "\nMASTERY UP:  %d new point%s for the %s tree  -  spend %s in the Armory" % [points, "" if points == 1 else "s", player.weapon.get("name", ""), "it" if points == 1 else "them"]
 	if levels[1] >= W.MASTERY_MAX:
 		Progress.unlock("weapon_master")
 	return line
@@ -459,6 +463,7 @@ func _on_combo_mastered() -> void:
 	_last_trial = entry[0] + entry[1]
 	qte.setup(entry)
 	qte.speed = 1.15 if run.is_hard() else 1.0
+	qte.wide = float(player.weapon.get("qte_wide", 1.0))
 	add_child(qte)
 	var result: Dictionary = await qte.finished
 	# A PERFECT? The chain: a second, faster check for a bigger blow.
@@ -471,6 +476,8 @@ func _on_combo_mastered() -> void:
 		again[2] = "RECKONING CHAIN"
 		link.setup(again)
 		link.speed = qte.speed * 1.35
+		link.wait = 0.6
+		link.wide = qte.wide
 		link.accent = Color(1.0, 0.45, 0.3)
 		add_child(link)
 		var second: Dictionary = await link.finished
@@ -708,33 +715,40 @@ func _count_fatality() -> void:
 
 
 # ============================ TAUNTS ============================
+var _last_taunt: float = -99.0
+const JEER_GAP: float = 13.0     # he has to breathe between insults
+
+## Now and then he comments on the fight: a blow landed, you are nearly dead,
+## you will not stop parrying.
+func _jeer(when: String, chance: float) -> void:
+	if fight_over or fatality_pending or stats.time - _last_taunt < JEER_GAP or player.health <= 0.0 or randf() > chance:
+		return
+	if is_instance_valid(boss) and boss.health > 0.0 and get_node_or_null("Taunt") == null:
+		_taunt.call_deferred(when)
+
+
 ## The boss spits a line at you (effects/taunts.gd). Returns it ("" if none).
 func _taunt(when: String, who: Node = null) -> String:
 	if who == null:
 		who = boss
 	if run != null and run.is_training():
 		return ""
-	if not get_node("/root/Settings").taunts or (run != null and not run.taunts_enabled):
+	if run != null and not run.taunts_enabled:
 		return ""
 	var key: String = _key(who)
-	var line: String = TauntScript.pick(key, when)
-	if when.begins_with("adapt_"):
-		line = TauntScript.ADAPT[when.trim_prefix("adapt_")].pick_random()
-	if when == "arms":
-		var lines: Array = TauntScript.ARMS.get(str(player.weapon_id), [])
-		line = "" if lines.is_empty() else lines.pick_random()
+	var kind: String = when
 	if when == "meet" and "mind" in who and who.mind != null and who.mind.familiarity() > 0:
-		var again: Array = TauntScript.AGAIN.get(key, [])
-		if not again.is_empty():
-			line = again.pick_random()   # he remembers you
-		if who.mind.has("arms") and randf() < 0.5:
-			line = TauntScript.ARMS.get(str(player.weapon_id), [line]).pick_random()   # ...and your weapon
+		var what: float = randf()
+		if what < 0.6:   # he remembers you... or he knows your weapon
+			kind = "arms" if who.mind.has("arms") and what < 0.25 else "again"
+	var line: String = TauntScript.arms(key, str(player.weapon_id)) if kind == "arms" else TauntScript.pick(key, kind)
 	if line == "" or who == null or not is_instance_valid(who):
 		return ""
 	var old: Node = get_node_or_null("Taunt")
 	if old != null:
 		old.name = "OldTaunt"
 		old.queue_free()
+	_last_taunt = stats.time
 	var bubble = TauntBubbleScript.new()
 	bubble.name = "Taunt"
 	bubble.target = who

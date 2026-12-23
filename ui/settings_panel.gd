@@ -17,7 +17,6 @@ signal closed
 @onready var flash_slider: HSlider = $FlashRow/Slider
 @onready var flash_value: Label = $FlashRow/Value
 @onready var colorblind_box: CheckBox = $ColorblindBox
-@onready var taunts_box: CheckBox = $TauntsBox
 @onready var bloom_box: CheckBox = $BloomBox
 @onready var back_button: Button = $BackButton
 
@@ -58,7 +57,6 @@ func _ready() -> void:
 	shake_slider.value = Settings.shake_amount * 100.0
 	flash_slider.value = Settings.flash_amount * 100.0
 	colorblind_box.button_pressed = Settings.colorblind
-	taunts_box.button_pressed = Settings.taunts
 	bloom_box.button_pressed = Settings.bloom
 	shake_slider.value_changed.connect(func(v: float):
 		Settings.shake_amount = v / 100.0
@@ -69,7 +67,6 @@ func _ready() -> void:
 		Settings.apply()
 		_update_labels())
 	colorblind_box.toggled.connect(func(on: bool): Settings.colorblind = on)
-	taunts_box.toggled.connect(func(on: bool): Settings.taunts = on)
 	bloom_box.toggled.connect(func(on: bool):
 		Settings.bloom = on
 		for g in get_tree().root.find_children("Glow", "WorldEnvironment", true, false):
@@ -121,11 +118,10 @@ func _dress() -> void:
 	move_child(_columns, 1)
 	var heard: VBoxContainer = _column("SOUND")
 	var seen: VBoxContainer = _column("SIGHT")
-	for n in ["MasterRow", "SfxRow", "MusicRow", "MuteBox", "TauntsBox"]:
+	for n in ["MasterRow", "SfxRow", "MusicRow", "MuteBox"]:
 		get_node(n).reparent(heard, false)
 	for n in ["ShakeRow", "FlashRow", "RingBox", "ColorblindBox", "BloomBox"]:
 		get_node(n).reparent(seen, false)
-	taunts_box.text = "Boss taunts (crude)"
 	colorblind_box.text = "Colour-blind colours"
 	bloom_box.text = "Glow (off for slow PCs)"
 	var h: float = 40.0 * big
@@ -146,7 +142,7 @@ func _dress() -> void:
 			row.queue_redraw()
 		slider.focus_entered.connect(light)
 		slider.focus_exited.connect(light)
-	for box in [mute_box, ring_box, colorblind_box, taunts_box, bloom_box]:
+	for box in [mute_box, ring_box, colorblind_box, bloom_box]:
 		Kit.dress_check(box, int(18 * big), h)
 	_word_button(back_button)
 

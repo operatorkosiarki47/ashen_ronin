@@ -85,8 +85,8 @@ func _process(delta: float) -> void:
 	liquid.color = LIQUID_FULL if has_potion else LIQUID_EMPTY
 	count_label.text = "x%d" % player.potions
 	key_label.text = "[%s]" % _heal_key
-	# Deflects only refill an EMPTY flask: the dots show up once you're out.
-	pips_box.visible = player.potions == 0
+	# Deflects refill the last two flasks: the dots show while they can.
+	pips_box.visible = player.potion_refills()
 	for i in pips.size():
 		pips[i].color = PIP_ON if i < player.parry_charge else PIP_OFF
 	var want: float = 1.0 if has_potion else 0.75 * float(player.parry_charge) / maxf(player.parries_to_refill, 1.0)
@@ -144,7 +144,7 @@ func _build_flask_panel() -> void:
 		ci.draw_line(c + Vector2(-3.8, -13.5), c + Vector2(3.8, -14.5), Color(0.42, 0.13, 0.12), 2.0, true)   # a rag tied around its neck
 		Gothic.text(ci, Vector2(FLASK_AT.end.x - 1, FLASK_AT.end.y - 4), str(player.potions), 15, Gothic.BONE if on else Gothic.DIM, 0.5)
 		_key(ci, FLASK_AT, _heal_key, on)
-		if not on:
+		if player.potion_refills():
 			var n: int = player.parries_to_refill
 			for i in n:
 				var full: bool = i < player.parry_charge
@@ -232,7 +232,7 @@ func _draw_weapon() -> void:
 			ci.draw_line(Vector2(WEAPON_AT.position.x - 3, y0), Vector2(WEAPON_AT.position.x - 3 + (WEAPON_AT.size.x + 6) * frac, y0), Gothic.EMBER_HOT, 2.0, true)
 		_key(ci, WEAPON_AT, _skill_key, ready)
 	# The names.
-	var y: float = 6.0 if player.potions > 0 else -6.0   # (room for the drops over the vial)
+	var y: float = -6.0 if player.potion_refills() else 6.0   # (room for the drops over the vial)
 	Gothic.text(ci, Vector2(26, y), str(player.weapon.name), 15, Gothic.BONE, 0.0, 1)
 	if not art.is_empty():
 		var w: float = Gothic.font(1).get_string_size(str(player.weapon.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
@@ -258,7 +258,7 @@ func _draw_weapon() -> void:
 					ci.draw_circle(c, 2.6 + 0.4 * sin(_t * 3.0 + i), Gothic.EMBER_HOT)
 		y -= 20.0
 	if player.has_flag("momentum"):
-		_ticks(ci, y, "Momentum", 8, player.momentum, Gothic.EMBER_HOT)
+		_ticks(ci, y, "Momentum", player.momentum_max(), player.momentum, Gothic.EMBER_HOT)
 		y -= 18.0
 	if player.max_dodges > 1:
 		_ticks(ci, y, "Dodges", player.max_dodges, player.dodges_left, Gothic.BONE)

@@ -11,6 +11,7 @@ const LIFE: float = 1.0
 
 var velocity: Vector2 = Vector2.ZERO
 var big: bool = false
+var second: bool = false  # (the twin arrow: its own skills don't count again)
 var arrow: bool = false   # the bow's arrow: a thin shaft, no fire
 var hitbox: Hitbox
 var _life: float = LIFE
@@ -81,7 +82,12 @@ func _on_hit_landed(target: Node, result: String) -> void:
 		return
 	if result == "hit":
 		if big and target is Node2D and target.has_method("can_take_status"):
-			(load("res://player/afflictions.gd") as GDScript).of(target).burn(6.0, 5.0)
+			if hitbox.attacker != null and hitbox.attacker.has_method("burn"):
+				hitbox.attacker.burn(target, 6.0, 5.0)
+			else:
+				(load("res://player/afflictions.gd") as GDScript).of(target).burn(6.0, 5.0)
+		if not second and hitbox.attacker != null and hitbox.attacker.has_method("shot_landed"):
+			hitbox.attacker.shot_landed(target, arrow, hitbox.damage)
 		_burst(true)
 	elif result == "deflected":
 		_burst(false)

@@ -6,7 +6,7 @@ class_name WeaponLook
 ## to deflect (see BossBase._update_weapon_cue).
 
 ## Calm: a quiet grey thread around the shape. (The cue makes it wide and bright.)
-const OUTLINE_COLOR := Color(0.74, 0.73, 0.71, 0.35)
+const OUTLINE_COLOR := Color(0.86, 0.85, 0.82, 0.6)
 const OUTLINE_WIDTH: float = 1.2
 
 

@@ -2,7 +2,11 @@ extends RefCounted
 ## BOSS TAUNTS: what each boss spits at you.
 ##   "meet" - when you first walk up to him
 ##   "kill" - over your corpse (also quoted on the death screen)
-## Switch them off in Settings ("Boss taunts").
+##   "hit" / "low" / "parried" / "potion" - during the fight, now and then
+## More of them in effects/taunts_more.gd. A line said is not said again until
+## the whole pool is used up (fresh(): remembered in the game file).
+
+const More = preload("res://effects/taunts_more.gd")
 
 const LINES: Dictionary = {
 	"warden": {
@@ -221,10 +225,46 @@ const TALK: Dictionary = {
 
 ## A random line ("meet", "kill", "rise" or "potion") for a boss, or "" if it has none.
 static func pick(boss_key: String, when: String) -> String:
-	if when == "potion":
-		return POTION.pick_random()
-	var lines: Array = LINES.get(boss_key, {}).get(when, []) + X_LINES.get(boss_key, {}).get(when, [])
-	return "" if lines.is_empty() else lines.pick_random()
+	if when.begins_with("adapt_"):
+		var habit: String = when.trim_prefix("adapt_")
+		return _voice(boss_key, fresh(when, ADAPT.get(habit, []) + More.ADAPT.get(habit, [])))
+	if when == "again":
+		return fresh("again_" + boss_key, AGAIN.get(boss_key, []) + More.LINES.get(boss_key, {}).get("again", []))
+	var own: Array = LINES.get(boss_key, {}).get(when, []) + X_LINES.get(boss_key, {}).get(when, []) + More.LINES.get(boss_key, {}).get(when, [])
+	var any: Array = More.RHINO.get(when, []) if boss_key == "rhino" else More.ANY.get(when, []) + (POTION if when == "potion" else [])
+	if any.is_empty() or (not own.is_empty() and randf() < 0.6):
+		return fresh(when + "_" + boss_key, own)
+	return _voice(boss_key, fresh(when + ("_rhino" if boss_key == "rhino" else ""), any))
+
+
+## What he thinks of the weapon in your hands.
+static func arms(boss_key: String, weapon: String) -> String:
+	return _voice(boss_key, fresh("arms_" + weapon, ARMS.get(weapon, []) + More.ARMS.get(weapon, [])))
+
+
+static func _voice(boss_key: String, line: String) -> String:
+	return line.to_upper() if boss_key == "black_sun" else line
+
+
+static var _said: Dictionary = {}     # (when there is no game file: tests)
+
+## A line of this pool you have not heard yet. Once all of them were said it
+## starts over, but the latest third still waits its turn.
+static func fresh(pool: String, lines: Array) -> String:
+	if lines.is_empty():
+		return ""
+	var tree := Engine.get_main_loop() as SceneTree
+	var progress: Node = tree.root.get_node_or_null("Progress") if tree != null else null
+	var book: Dictionary = progress.heard if progress != null and "heard" in progress else _said
+	var heard: Array = book.get(pool, [])
+	var left: Array = lines.filter(func(l): return not hash(l) in heard)
+	if left.is_empty():
+		heard = heard.slice(-int(lines.size() / 3.0)) if lines.size() >= 3 else []
+		left = lines.filter(func(l): return not hash(l) in heard)
+	var line: String = left.pick_random()
+	heard.append(hash(line))
+	book[pool] = heard
+	return line
 
 
 ## "arms": when he figures out your weapon (BossMind tactic "arms"),

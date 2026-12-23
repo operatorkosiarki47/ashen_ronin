@@ -56,8 +56,13 @@ var accent: Color = GOLD
 var score: float = 0.0
 var perfect: bool = true
 
-## Seconds the check shows before the needle starts (no countdown).
-static var ready_time: float = 0.2
+## Seconds the check stands there before the needle starts: a ring closes on
+## the dial. You were in the middle of a fight, so clicks do NOTHING yet, and
+## neither do they while the needle leaves the top (EARLY).
+static var ready_time: float = 0.9
+const EARLY: float = 1.05       # (radians: 60 degrees; the zone never starts before 130)
+var wait: float = -1.0          # this check's own waiting time (-1 = ready_time)
+var wide: float = 1.0           # bigger zones (mastery: "Clear Eye")
 
 var _ui: Control
 var _veil: ColorRect     # the world drained to ash
@@ -112,8 +117,10 @@ func _ready() -> void:
 	add_child(_ui)
 	var tune: Array = TUNE.get(boss_key, TUNE.warden)
 	_sk_spin = tune[0] / speed * (0.85 if variant.begins_with("fast") else 1.0)
-	_sk_good = deg_to_rad(tune[1])
-	_sk_great = deg_to_rad(tune[2])
+	if wait < 0.0:
+		wait = ready_time
+	_sk_good = deg_to_rad(tune[1]) * wide
+	_sk_great = deg_to_rad(tune[2]) * wide
 	_sk_dir = -1.0 if variant.ends_with("reverse") else 1.0
 	# The zone: somewhere in the second half of the sweep, never at the very end.
 	_sk_zone = _rng.randf_range(deg_to_rad(130.0), TAU - _sk_good - deg_to_rad(25.0))
@@ -133,9 +140,11 @@ func _process(delta: float) -> void:
 	_shake = maxf(_shake - delta * 5.0, 0.0)
 	match _phase:
 		"in":
-			if _phase_t >= ready_time:
+			test_strike = false
+			if _phase_t >= wait:
 				_phase = "play"
 				_phase_t = 0.0
+				_sfx("ui_move", 0.0, 0.0, 1.3)
 		"play":
 			_tick_skill(delta)
 		"out":
@@ -164,7 +173,7 @@ func _strike_pressed() -> bool:
 
 func _tick_skill(delta: float) -> void:
 	# The press is judged where the needle IS on screen, before it moves on.
-	if _strike_pressed():
+	if _strike_pressed() and _sk_angle >= EARLY:
 		_sk_hit_at = _sk_angle
 		var into: float = _sk_angle - _sk_zone
 		if into >= 0.0 and into <= _sk_great:
@@ -242,8 +251,13 @@ func _draw_ui() -> void:
 	_ui.draw_arc(Vector2.ZERO, RADIUS, minf(z0, z1), maxf(z0, z1), 32, Color(0.2, 0.19, 0.185, a), 10.0, true)
 	_ui.draw_arc(Vector2.ZERO, RADIUS, minf(z0, g1), maxf(z0, g1), 12, Color(1.0, 0.8, 0.42, 0.35 * a), 26.0, true)
 	_ui.draw_arc(Vector2.ZERO, RADIUS, minf(z0, g1), maxf(z0, g1), 12, Color(1.0, 0.93, 0.74, a), 16.0, true)
+	# GET READY: a ring closes on the dial; when it touches, the needle goes.
+	if _phase == "in":
+		var left: float = 1.0 - clampf(_phase_t / maxf(wait, 0.01), 0.0, 1.0)
+		_ui.draw_arc(Vector2.ZERO, RADIUS + 12.0 + 74.0 * left, 0.0, TAU, 72, Color(Gothic.SOOT, 0.8 * a), 6.0, true)
+		_ui.draw_arc(Vector2.ZERO, RADIUS + 12.0 + 74.0 * left, 0.0, TAU, 72, Color(GOLD, (0.95 - 0.5 * left) * a), 2.6, true)
 	# The key in the middle.
-	_text(_key_label(), Vector2(0, 8), 22, Color(Gothic.BONE, a))
+	_text("READY" if _phase == "in" else _key_label(), Vector2(0, 8), 22, Color(GOLD if _phase == "in" else Gothic.BONE, a))
 	# The needle: a sword sweeping around the dead sun.
 	var na: float = _screen_angle(_sk_angle)
 	var way := Vector2.from_angle(na)

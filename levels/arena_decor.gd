@@ -808,6 +808,7 @@ func _prop(prop_name: String, kind: String, pos: Vector2, footprint: Vector2, he
 	p.stone = cfg.stone
 	p.accent = Color(0.95, 0.62, 0.36)   # (every fire in this world is the same dying ember)
 	p.glow = glow
+	p.modulate = Color(0.68, 0.68, 0.7)   # (a step back: the fighters come first)
 	add_child(p)
 
 
@@ -815,20 +816,20 @@ func _prop(prop_name: String, kind: String, pos: Vector2, footprint: Vector2, he
 ## Ash falls everywhere, on everything. Some places add their own.
 func _add_particles() -> void:
 	var windy: bool = cfg.particles == "ash_wind"
-	var ash := _flakes(110, 7.0, Vector2(1, 0.45) if windy else Vector2(0.35, 1), 18.0, Vector2(50, 120) if windy else Vector2(14, 38), Vector2(1.2, 2.9), Color(0.6, 0.6, 0.6, 0.62))
+	var ash := _flakes(60, 7.0, Vector2(1, 0.45) if windy else Vector2(0.35, 1), 18.0, Vector2(50, 120) if windy else Vector2(14, 38), Vector2(1.0, 2.2), Color(0.55, 0.55, 0.55, 0.4))
 	ash.tangential_accel_min = -9.0
 	ash.tangential_accel_max = 9.0
 	match cfg.particles:
 		"embers":
 			_flakes(26, 4.5, Vector2(0.15, -1), 25.0, Vector2(12, 38), Vector2(1.2, 2.2), Color(0.95, 0.5, 0.22, 0.9))
 		"rain":
-			var rain := _flakes(190, 0.7, Vector2(-0.25, 1), 2.0, Vector2(750, 900), Vector2(1, 1), Color(0.6, 0.63, 0.68, 0.26))
+			var rain := _flakes(120, 0.7, Vector2(-0.25, 1), 2.0, Vector2(750, 900), Vector2(1, 1), Color(0.6, 0.63, 0.68, 0.26))
 			rain.color_ramp = null
 			rain.color = Color(0.6, 0.63, 0.68, 0.26)
 			rain.texture = _streak_texture()
 			rain.particle_flag_align_y = true
 		"snow":
-			_flakes(130, 6.0, Vector2(-0.3, 1), 20.0, Vector2(25, 60), Vector2(1.3, 3.2), Color(0.8, 0.81, 0.83, 0.75))
+			_flakes(80, 6.0, Vector2(-0.3, 1), 20.0, Vector2(25, 60), Vector2(1.3, 3.2), Color(0.72, 0.73, 0.75, 0.5))
 		"petals":   # scraps of burnt prayers
 			var scraps := _flakes(22, 8.0, Vector2(0.6, 1), 25.0, Vector2(18, 42), Vector2(2.4, 4.6), Color(0.42, 0.38, 0.32, 0.85))
 			scraps.angular_velocity_min = -120.0
@@ -880,7 +881,7 @@ func _add_fog(count: int, alpha: float) -> void:
 		fog.texture = FlickerLight.soft_texture()
 		fog.scale = Vector2(randf_range(3.0, 5.0), randf_range(1.2, 1.8))
 		fog.position = Vector2(randf_range(-cfg.half_width, cfg.half_width), randf_range(cfg.top, cfg.bottom))
-		fog.modulate = Color(0.5, 0.5, 0.51, alpha)
+		fog.modulate = Color(0.5, 0.5, 0.51, alpha * CALM)
 		fog.z_index = 15
 		fog.speed = randf_range(8.0, 22.0) * (1 if randf() < 0.5 else -1)
 		fog.limit = cfg.half_width + 300.0
@@ -940,6 +941,9 @@ func _exit_tree() -> void:
 		sfx.stop_ambience(0.4)
 
 
+## How much of the fog and the light shafts is left: they must not hide the fight.
+const CALM: float = 0.55
+
 func _add_atmosphere() -> void:
 	var a: Array = ATMOS.get(theme, [0.1, 0.0, Color.WHITE, 0.4])
 	var w: float = cfg.half_width
@@ -950,7 +954,7 @@ func _add_atmosphere() -> void:
 	rect.size = Vector2(w * 2 + 1400, cfg.bottom - cfg.top + 1200)
 	rect.z_index = 60
 	rect.material = PaintNoise.material("res://effects/atmosphere.gdshader", {
-		"fog_color": Color(0.43, 0.43, 0.44), "fog_amount": a[0], "ray_amount": a[1], "ray_angle": a[2],
+		"fog_color": Color(0.43, 0.43, 0.44), "fog_amount": a[0] * CALM, "ray_amount": a[1] * CALM, "ray_angle": a[2],
 		"origin": rect.position, "world_size": rect.size, "half_size": Vector2(w, 465.0), "top": cfg.top,
 	})
 	add_child(rect)

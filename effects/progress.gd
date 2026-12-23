@@ -42,6 +42,10 @@ var weapon: String = "katana"
 var charms: Array = []
 ## Weapon mastery: experience per weapon (player/weapons.gd MASTERY).
 var mastery: Dictionary = {}
+## What you learned with the points: weapon -> [skills] (player/skill_tree.gd).
+var skills: Dictionary = {}
+## Taunts already heard: pool -> [their hashes] (effects/taunts.gd fresh()).
+var heard: Dictionary = {}
 
 
 func _ready() -> void:
@@ -78,6 +82,7 @@ func reset() -> void:
 	weapon = "katana"
 	charms = []
 	mastery = {}
+	skills = {}
 	save_progress()
 	changed.emit()
 
@@ -94,6 +99,8 @@ func save_progress() -> void:
 	config.set_value("loadout", "weapon", weapon)
 	config.set_value("loadout", "charms", charms)
 	config.set_value("loadout", "mastery", mastery)
+	config.set_value("loadout", "skills", skills)
+	config.set_value("minds", "heard", heard)
 	config.set_value("meta", "played", Time.get_unix_time_from_system())
 	config.save(save_path)
 
@@ -107,6 +114,8 @@ func load_progress() -> void:
 	weapon = "katana"
 	charms = []
 	mastery = {}
+	skills = {}
+	heard = {}
 	if not persist:
 		return
 	var config := ConfigFile.new()
@@ -128,6 +137,12 @@ func load_progress() -> void:
 	var mastery_saved = config.get_value("loadout", "mastery", {})
 	if mastery_saved is Dictionary:
 		mastery = mastery_saved
+	var learned = config.get_value("loadout", "skills", {})
+	if learned is Dictionary:
+		skills = learned
+	var said = config.get_value("minds", "heard", {})
+	if said is Dictionary:
+		heard = said
 	var c = config.get_value("loadout", "charms", [])
 	if c is Array:
 		charms = c
@@ -301,6 +316,38 @@ func _move_old_save_into_slot() -> void:
 	for f in ["progress.cfg", "settings.cfg"]:
 		if FileAccess.file_exists("user://" + f):
 			DirAccess.copy_absolute(ProjectSettings.globalize_path("user://" + f), ProjectSettings.globalize_path(slot_dir(1) + "/" + f))
+
+
+# ============================ MASTERY TREES ============================
+const SkillTree = preload("res://player/skill_tree.gd")
+
+func known_skills(weapon_id: String) -> Array:
+	return skills.get(weapon_id, [])
+
+
+## Points of this weapon that are not spent yet.
+func free_points(weapon_id: String) -> int:
+	var W = load("res://player/weapons.gd")
+	return W.mastery_level(int(mastery.get(weapon_id, 0))) - SkillTree.spent(weapon_id, known_skills(weapon_id))
+
+
+func can_learn(weapon_id: String, b: int, k: int) -> bool:
+	var known: Array = known_skills(weapon_id)
+	return not SkillTree.key(weapon_id, b, k) in known and SkillTree.reachable(weapon_id, known, b, k) and free_points(weapon_id) >= SkillTree.cost(k)
+
+
+func learn(weapon_id: String, b: int, k: int) -> bool:
+	if not can_learn(weapon_id, b, k):
+		return false
+	skills[weapon_id] = known_skills(weapon_id) + [SkillTree.key(weapon_id, b, k)]
+	save_progress()
+	return true
+
+
+## Take every point of this weapon back (free).
+func forget_skills(weapon_id: String) -> void:
+	skills.erase(weapon_id)
+	save_progress()
 
 
 # ============================ WHAT THE BOSSES LEARNED ============================
