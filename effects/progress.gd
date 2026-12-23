@@ -31,6 +31,8 @@ signal achievement_unlocked(id: String)
 
 signal changed
 
+var tutorial_done: bool = false   # finished (or skipped through) the tutorial
+
 ## GAME FILES: three save slots, each with its own progress, achievements,
 ## settings (effects/settings.gd) and what every boss has LEARNED about you
 ## (`minds`, enemies/boss_mind.gd). A new file starts from nothing.
@@ -83,6 +85,7 @@ func reset() -> void:
 	charms = []
 	mastery = {}
 	skills = {}
+	tutorial_done = false
 	save_progress()
 	changed.emit()
 
@@ -93,6 +96,7 @@ func save_progress() -> void:
 	var config := ConfigFile.new()
 	config.set_value("progress", "defeated", defeated)
 	config.set_value("progress", "records", records)
+	config.set_value("progress", "tutorial", tutorial_done)
 	config.set_value("achievements", "unlocked", unlocked)
 	config.set_value("achievements", "totals", totals)
 	config.set_value("minds", "bosses", minds)
@@ -116,6 +120,7 @@ func load_progress() -> void:
 	mastery = {}
 	skills = {}
 	heard = {}
+	tutorial_done = false
 	if not persist:
 		return
 	var config := ConfigFile.new()
@@ -123,6 +128,7 @@ func load_progress() -> void:
 		return   # first time playing: nothing defeated yet
 	for arena in config.get_value("progress", "defeated", []):
 		defeated.append(str(arena))
+	tutorial_done = bool(config.get_value("progress", "tutorial", false))
 	var saved = config.get_value("progress", "records", {})
 	if saved is Dictionary:
 		records = saved
@@ -205,7 +211,7 @@ func has_achievement(id: String) -> bool:
 ## Unlock one (shows the toast). True if it's new. Every other one done:
 ## ASHEN LEGEND too.
 func unlock(id: String) -> bool:
-	if id in unlocked or AchievementList.find(id).is_empty():
+	if id in unlocked or AchievementList.find(id).is_empty() or _only_practice():
 		return false
 	unlocked.append(id)
 	save_progress()
@@ -222,8 +228,16 @@ func unlock(id: String) -> bool:
 	return true
 
 
+## The tutorial and the training room: nothing you do there counts.
+func _only_practice() -> bool:
+	var run: Node = get_node_or_null("/root/Run")
+	return run != null and run.is_training()
+
+
 ## Count something across fights; returns the new total.
 func add_total(key: String, amount: int = 1) -> int:
+	if _only_practice():
+		return int(totals.get(key, 0))
 	totals[key] = int(totals.get(key, 0)) + amount
 	save_progress()
 	return totals[key]

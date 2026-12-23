@@ -356,7 +356,7 @@ func _ready() -> void:
 		var amb: Array = AMBIENCE.get(theme, ["amb_wind", -16.0])
 		sfx.play_ambience(amb[0], amb[1])
 	var run: Node = get_node_or_null("/root/Run")
-	if run != null and run.hazards_enabled:
+	if run != null and run.hazards_enabled and not run.is_tutorial():
 		_add_dangers()
 	_map_floor()
 	set_process(theme == "henge")

@@ -43,7 +43,7 @@ func run() -> void:
 	await frames(3)
 	check("game starts on the save-file screen", ProjectSettings.get_setting("application/run/main_scene") == "res://ui/save_select.tscn")
 	var menu = current_scene
-	check("the hub opens with JOURNEY chosen", menu.current == "hub" and menu.journey_item.has_focus())
+	check("a new player: the hub opens with TUTORIAL chosen", menu.current == "hub" and menu.tutorial_item.has_focus() and menu.tutorial_item.badge == "NEW")
 	menu.journey_item.pressed.emit()
 	await create_timer(0.5).timeout
 	check("JOURNEY opens the boss list, the first boss chosen", menu.current == "journey" and menu.warden_button.has_focus())

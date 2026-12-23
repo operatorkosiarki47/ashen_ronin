@@ -94,8 +94,18 @@ func pick_training() -> void:
 	mode = "training"
 	intro_pending = false
 
+## The tutorial (levels/tutorial.gd): the same arena, one lesson at a time.
+func pick_tutorial() -> void:
+	mode = "tutorial"
+	intro_pending = false
+
+func is_tutorial() -> bool:
+	return mode == "tutorial"
+
+
+## (Also true in the tutorial: in both, nothing counts.)
 func is_training() -> bool:
-	return mode == "training"
+	return mode == "training" or mode == "tutorial"
 
 
 ## Start a BOSS RUSH. Returns the first arena.

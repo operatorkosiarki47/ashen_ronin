@@ -93,6 +93,7 @@ var _busy: bool = false            # mid-transition
 var hub: Control
 var buttons: VBoxContainer         # the hub's list
 var journey_item: Button
+var tutorial_item: Button
 var challenges_item: Button
 var armory_item: Button
 var character_button: Button       # (= armory_item)
@@ -182,7 +183,7 @@ func _ready() -> void:
 	for s in screens.values():
 		s.visible = false
 	_show("hub", false)
-	journey_item.grab_focus()
+	_focus_screen("hub")
 
 
 
@@ -336,7 +337,7 @@ func _focus_screen(screen_name: String) -> void:
 		f.grab_focus()
 		return
 	match screen_name:
-		"hub": journey_item.grab_focus()
+		"hub": (tutorial_item if is_new_here() else journey_item).grab_focus()
 		"journey": next_card().grab_focus()
 		"challenges": hard_tile.grab_focus()
 		"pairs": duo_items[0].grab_focus()
@@ -427,6 +428,8 @@ func _build_hub() -> void:
 	col.add_child(buttons)
 	journey_item = _hub_item("JOURNEY", "Face the eleven, in any order.", func(): go("journey"))
 	journey_item.name = "JourneyButton"
+	tutorial_item = _hub_item("TUTORIAL", "Learn to fight, in two minutes.", _start_tutorial)
+	tutorial_item.name = "TutorialButton"
 	challenges_item = _hub_item("CHALLENGES", "Hard mode, the Boss Rush, two at once, modifiers.", func(): go("challenges"))
 	challenges_item.name = "ChallengesButton"
 	armory_item = _hub_item("ARMORY", "", func(): go("armory"))
@@ -457,13 +460,26 @@ func _hub_item(title: String, subtitle: String, action: Callable) -> Button:
 	b.title = title
 	b.subtitle = subtitle
 	b.font_size = 42
-	b.custom_minimum_size = Vector2(700, 88)
+	b.custom_minimum_size = Vector2(700, 80)
 	b.pressed.connect(action)
 	buttons.add_child(b)
 	return b
 
 
+func _start_tutorial() -> void:
+	var run: Node = get_node_or_null("/root/Run")
+	if run != null:
+		run.pick_tutorial()
+	start(FIGHTS[0][2])      # (the Iron Warden teaches)
+
+
+## Never fought before? Then the tutorial is the first thing offered.
+static func is_new_here() -> bool:
+	return not _progress().tutorial_done and slain_count() == 0
+
+
 func _refresh_hub() -> void:
+	tutorial_item.badge = "NEW" if is_new_here() else ""
 	var w: Dictionary = (load("res://player/weapons.gd") as GDScript).get_weapon(_progress().weapon)
 	var n: int = _progress().charms.size()
 	armory_item.subtitle = "Wielding the %s%s.  Weapons and charms." % [w.name, "" if n == 0 else ", %d charm%s" % [n, "" if n == 1 else "s"]]

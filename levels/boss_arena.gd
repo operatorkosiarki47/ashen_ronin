@@ -150,8 +150,8 @@ func _key(_who: Node = null) -> String:
 ## Hard mode and boss rush change the numbers before the fight starts.
 func _apply_mode() -> void:
 	if run.is_training():
-		var room = load("res://levels/training.gd").new()
-		room.name = "Training"
+		var room = load("res://levels/tutorial.gd" if run.is_tutorial() else "res://levels/training.gd").new()
+		room.name = "Tutorial" if run.is_tutorial() else "Training"
 		room.arena = self
 		room.boss = boss
 		room.player = player
@@ -779,6 +779,8 @@ var _mind_saved: bool = false
 var _adapt_taunt_at: float = -99.0   # (his clock: he doesn't comment on everything)
 
 func _restore_mind() -> void:
+	if run != null and run.is_tutorial():
+		return      # he plays no tricks on a beginner
 	if Progress.persist:   # (tests: every fight starts from a stranger)
 		for b in bosses:
 			_wake_mind(b)
