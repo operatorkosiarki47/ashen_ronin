@@ -256,20 +256,10 @@ func _on_action(what: String) -> void:
 	_mark_color = Color(0.75, 1.0, 0.9) if in_window else Color(0.62, 0.62, 0.7)
 
 
-## Hit although you pressed? Say what went wrong.
-func _on_resolved(result: String, attack: Node) -> void:
+func _on_resolved(result: String, _attack: Node) -> void:
 	if result == "deflected":
 		_quiet = 0.16   # done: the clash takes over
 		_flash = 0.0
-	if result != "hit" or not _enabled() or _pressed_ago > 0.7 or _pressed_at == INF:
-		return
-	if attack != null and "unblockable" in attack and attack.unblockable:
-		GameFeel.floating_text(player.get_parent(), player.global_position + Vector2(0, -140), "CAN'T DEFLECT: DODGE", _color_of(true), 15)
-	elif _pressed_at > WINDOW:
-		GameFeel.floating_text(player.get_parent(), player.global_position + Vector2(0, -140), "TOO EARLY", Color(0.78, 0.76, 0.72), 16)
-	elif "deflect_spam" in player and player.deflect_spam > 0:
-		GameFeel.floating_text(player.get_parent(), player.global_position + Vector2(0, -140), "MASHING: ONE PRESS", Color(0.78, 0.76, 0.72), 15)
-	_pressed_ago = INF
 
 
 func _color_of(peril: bool) -> Color:

@@ -267,11 +267,9 @@ func _process_attack(delta: float) -> void:
 						rehooked = true
 						combo = combo.duplicate()   # (a copy: don't change the combo list itself)
 						combo.insert(combo_index + 1, [Move.HOOK, rehook_windup])
-						GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 10), "AGAIN!", COLOR_DREAD, 20)
 						_next_hit()
 						return
 					# MISSED: the rest of the combo is off. He's open!
-					GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 10), "missed!", Color(0.6, 0.65, 0.7), 18)
 					combo_index = combo.size() - 1
 					_next_hit()
 		Move.LASH:
@@ -353,7 +351,6 @@ func _on_hook_landed(target: Node, result: String) -> void:
 	state_time = 0.0   # the pull starts now
 	target.pull_toward(global_position, pull_stop_distance, pull_time)
 	Sfx.play("chain", 3.0, 0.0)
-	GameFeel.floating_text(get_parent(), target.global_position + Vector2(0, -110), "CAUGHT!", COLOR_DREAD, 22)
 
 
 func _on_state_changed(_new_state: State) -> void:

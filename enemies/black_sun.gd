@@ -360,7 +360,6 @@ func _sink() -> void:
 func _begin_night() -> void:
 	nights += 1
 	Sfx.play("toll", 0.0, 0.0, 0.6)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 20), "NIGHT", Color(0.8, 0.34, 0.2), 30)
 	var place: Node = _place()
 	if place == null or not place.has_method("set_ambient"):
 		return

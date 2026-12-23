@@ -250,7 +250,6 @@ func play_phase_break() -> void:
 	tw.tween_property(self, "_ink", 1.0, 0.22).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(0.7)
 	tw.tween_property(self, "_ink", 2.0, 0.45)
-	var title := _big_text("%s FALLS" % boss.short_name, 58, Color(0.95, 0.88, 0.75), get_viewport().get_visible_rect().size.y * 0.74)   # (below the fighters, never over them)
 	await get_tree().create_timer(0.2, true, false, true).timeout
 	_sfx("gong", -6.0, 0.0, 1.25)
 	GameFeel.blood(arena, boss.global_position + Vector2(0, -boss.body_center), boss.global_position, Vector2.from_angle(-0.5), 3.0)
@@ -266,7 +265,6 @@ func play_phase_break() -> void:
 	if is_instance_valid(_camera):
 		_camera.queue_free()
 	player.camera.make_current()
-	_fade_out(title, 0.4)
 	await get_tree().create_timer(0.6, true, false, true).timeout
 	done.emit()
 	queue_free()

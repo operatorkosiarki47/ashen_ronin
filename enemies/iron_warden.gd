@@ -355,7 +355,6 @@ func _on_grab_landed(target: Node, result: String) -> void:
 	grab_hitbox.stop()
 	var away: Vector2 = (target.global_position - global_position).normalized()
 	target.velocity = away * 900.0
-	GameFeel.floating_text(get_parent(), target.global_position + Vector2(0, -110), "SEIZED!", COLOR_DREAD, 24)
 	if target.has_method("shake"):
 		target.shake(12.0, 0.35)
 

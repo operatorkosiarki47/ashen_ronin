@@ -279,7 +279,6 @@ func _put_on_armor() -> void:
 	armored = true
 	ice_shell.visible = true
 	Sfx.play("ice_form", 2.0, 0.05, 0.8)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 20), "ICE ARMOR", COLOR_WINDUP, 22)
 
 
 func _shatter_armor() -> void:
@@ -291,7 +290,6 @@ func _shatter_armor() -> void:
 	ice_shell.visible = false
 	Sfx.play("ice_break", 2.0, 0.03)
 	GameFeel.spark(get_parent(), global_position + Vector2(0, -body_center), COLOR_WINDUP, 70.0)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 20), "SHATTERED!", Color(0.8, 0.95, 1.0), 24)
 
 
 # ================= GETTING HIT =================

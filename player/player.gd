@@ -716,7 +716,6 @@ func _sword_parried() -> void:
 	GameFeel.impact(get_parent(), global_position + Vector2(0, -aim_height) + attack_direction * 50.0, -attack_direction, Color(0.6, 0.85, 1.0), 1.0)
 	kick(-attack_direction, 10.0)
 	GameFeel.screen_pulse(self, 0.4)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "PARRIED!", Color(0.55, 0.8, 1.0), 20)
 	_change_state(State.HURT)
 	velocity = -attack_direction * parried_recoil
 	sword_pivot.rotation = -swing_side * 2.2  # sword flung back
@@ -787,8 +786,9 @@ func _on_deflect_success(attacker_direction: Vector2) -> void:
 	GameFeel.impact(get_parent(), spark_pos, Vector2.ZERO, Color(1.0, 0.8, 0.35), 1.1 + chain * 0.12)
 	# Pressed at the very last instant? A PERFECT one: whiter, louder.
 	var perfect: bool = state == State.DEFLECT and state_time <= PERFECT_TIME
-	var word: String = "PERFECT" if perfect else "DEFLECT"
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), word + ("!" if deflect_chain < 3 else " x%d!" % deflect_chain), Color(0.85, 1.0, 1.0) if perfect else Color(1.0, 0.88, 0.4), 22 + int(chain) * 2 + (4 if perfect else 0))
+	if perfect:
+		Sfx.play("glint", 0.0, 0.03, 1.5)
+		GameFeel.shockwave(get_parent(), global_position, Color(0.8, 0.96, 1.0, 0.9), 95.0)
 	GameFeel.clash(get_parent(), spark_pos, attacker_direction, Color(0.7, 0.95, 1.0) if perfect else Color(1.0, 0.78, 0.35), 1.0 + chain * 0.1 + (0.35 if perfect else 0.0))
 	GameFeel.hitstop(self, 0.09)
 	GameFeel.screen_pulse(self, 0.45 + chain * 0.08)
@@ -819,7 +819,6 @@ func _late_deflect() -> void:
 	Sfx.play("late_deflect")
 	GameFeel.spark(get_parent(), global_position + Vector2(0, -aim_height) + facing * 30.0, Color(1.0, 0.65, 0.3), 18.0)
 	GameFeel.impact(get_parent(), global_position + Vector2(0, -aim_height) + facing * 30.0, facing, Color(1.0, 0.6, 0.3), 0.5)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "LATE! +%d" % int(late_deflect_refund), Color(1.0, 0.65, 0.3), 18)
 
 
 # ================= HEAL state: drinking the potion =================
@@ -829,12 +828,18 @@ func _late_deflect() -> void:
 # potion: you heal (heal - damage). If the hit is stronger than the potion,
 # you take the difference as damage instead.
 # Drink when the enemy isn't attacking (after staggering it, or from afar).
+## You asked for something you don't have (no potion, no knives...): a dull
+## click. The HUD shows what is missing.
+func _refuse() -> void:
+	Sfx.play("ui_back", 0.0, 0.0, 0.7)
+
+
 func _try_start_heal() -> void:
 	if potions <= 0:
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "no potion", Color(0.7, 0.7, 0.7), 14)
+		_refuse()
 		return
 	if health >= max_health:
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "health full", Color(0.7, 0.7, 0.7), 14)
+		_refuse()
 		return
 	potions -= 1            # used up the moment you start drinking
 	action_started.emit("potion")
@@ -854,7 +859,6 @@ func _state_heal(delta: float) -> void:
 		var healed: float = minf(potion_heal, max_health - health)
 		health += healed
 		health_bar.set_ratio(health / max_health)
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "+" + str(int(healed)), Color(0.4, 1.0, 0.5), 22)
 		GameFeel.spark(get_parent(), global_position + Vector2(0, -30), Color(0.4, 1.0, 0.5), 34.0)
 		visual.modulate = Color(1.4, 2.0, 1.4)  # green flash, fades below
 		Sfx.play("heal")
@@ -882,7 +886,7 @@ func _charge_potion() -> void:
 		parry_charge = 0
 		potions += 1
 		Sfx.play("refill")
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "POTION REFILLED!", Color(0.4, 1.0, 0.5), 20)
+		GameFeel.spark(get_parent(), global_position + Vector2(0, -40), Color(0.4, 1.0, 0.5), 40.0)
 
 
 # ================= CRITICAL HIT: finish a broken enemy =================
@@ -967,7 +971,6 @@ func land_critical(target: Node2D, dir: Vector2, much: float = 1.0) -> void:
 	if has_charm("reaper"):
 		health = minf(health + 15.0, max_health)
 		health_bar.set_ratio(health / max_health)
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "+15", Color(0.5, 1.0, 0.6), 18)
 	if has_flag("headsman"):
 		health = minf(health + 20.0, max_health)
 		health_bar.set_ratio(health / max_health)
@@ -1003,7 +1006,6 @@ func _resolve_hit(attack: Hitbox) -> String:
 		_perfect_dodge(attack)
 		return "dodged"
 	if is_invincible:
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "dodged", Color(0.7, 0.9, 1.0), 14)
 		return "dodged"
 
 	var to_attacker: Vector2 = (attack.attacker.global_position - global_position).normalized()
@@ -1054,8 +1056,6 @@ func _heal_through_hit(amount: float, knockback_direction: Vector2) -> void:
 	health_bar.set_ratio(health / max_health)
 	Sfx.play("hurt")
 	Sfx.play("heal", -6.0)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "+%d" % int(amount), Color(0.4, 1.0, 0.5), 20)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "potion absorbed the hit", Color(0.75, 1.0, 0.8), 13)
 	GameFeel.hitstop(self, 0.06)
 	_change_state(State.HURT)
 	velocity = knockback_direction * hurt_knockback
@@ -1079,14 +1079,12 @@ func _take_damage(amount: float, knockback_direction: Vector2) -> void:
 	GameFeel.screen_pulse(self, 0.35, 0.7)
 	kick(knockback_direction, 12.0)
 	shake(7.0, 0.25)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "-" + str(int(amount)), Color(1.0, 0.35, 0.3))
 	GameFeel.hitstop(self, 0.06)
 
 	if health <= 0.0:
 		if respawn_on_death:
 			# Training mode: no game over, just refill health.
 			health = max_health
-			GameFeel.floating_text(get_parent(), global_position + Vector2(0, -115), "You fell! Health restored", Color.WHITE, 16)
 		elif _refuse_death(knockback_direction):
 			return
 		else:
@@ -1094,7 +1092,6 @@ func _take_damage(amount: float, knockback_direction: Vector2) -> void:
 			return
 	health_bar.set_ratio(health / max_health)
 	if armored:
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "UNSTOPPABLE", Color(1.0, 0.75, 0.4), 15)
 		visual.modulate = Color(1.0, 0.6, 0.45)
 		return
 
@@ -1298,7 +1295,7 @@ func _try_throw_knife() -> void:
 	if knife_timer > 0.0:
 		return
 	if knives <= 0:
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "no knives", Color(0.7, 0.7, 0.7), 14)
+		_refuse()
 		return
 	if state == State.ATTACK:
 		_change_state(State.MOVE)
@@ -1320,7 +1317,6 @@ func pick_up_knife() -> bool:
 		return false
 	knives += 1
 	Sfx.play("glint", -10.0, 0.05, 1.3)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "+1 knife", Color(0.8, 0.85, 0.95), 13)
 	return true
 
 
@@ -1348,7 +1344,6 @@ func _try_mikiri(attack: Hitbox) -> bool:
 	var spot: Vector2 = global_position + Vector2(0, -aim_height) + dir * 40.0
 	Sfx.play("critical", 0.0, 0.0, 1.15)
 	Sfx.play("deflect", -2.0, 0.0, 0.7)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -110), "MIKIRI COUNTER!", Color(1.0, 0.45, 0.25), 28)
 	GameFeel.impact(get_parent(), spot, dir, Color(1.0, 0.5, 0.25), 1.8)
 	GameFeel.shockwave(get_parent(), global_position, Color(1.0, 0.5, 0.25, 0.9), 120.0)
 	GameFeel.hitstop(self, 0.18, 0.05)
@@ -1391,17 +1386,12 @@ func _add_to_streak() -> void:
 	knives += give
 	var sfx: Node = get_node("/root/Sfx")
 	sfx.play("streak", -2.0, 0.0, 1.0 + minf(parry_streak / float(streak_step), 6.0) * 0.08)
-	var text: String = "STREAK x%d" % parry_streak
 	if give > 0:
-		text += "   +%d KNIFE%s" % [give, "S" if give > 1 else ""]
 		sfx.play("glint", -6.0, 0.0, 1.4)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -140), text, Color(0.75, 0.9, 1.0), 20 + mini(parry_streak / streak_step, 4) * 2)
 	streak_rewarded.emit(give)
 
 
 func _break_streak() -> void:
-	if parry_streak >= streak_step:
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -140), "streak broken (%d)" % parry_streak, Color(0.6, 0.6, 0.65), 14)
 	parry_streak = 0
 
 
@@ -1421,7 +1411,6 @@ func _perfect_dodge(attack: Hitbox) -> void:
 	var sfx: Node = get_node("/root/Sfx")
 	sfx.play("counter_ready", 2.0, 0.0)
 	sfx.play("dodge", 0.0, 0.0, 0.7)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -110), "COUNTER!  [%s]" % get_node("/root/Settings").key_short("attack"), Color(0.5, 0.95, 1.0), 26)
 	GameFeel.shockwave(get_parent(), global_position, Color(0.5, 0.95, 1.0, 0.9), 90.0)
 	GameFeel.hitstop(self, 0.14, 0.15)
 	GameFeel.screen_pulse(self, 0.35)
@@ -1485,7 +1474,6 @@ func _counter_hit(target: Node) -> void:
 		var center: float = target.get("body_center") if target.get("body_center") != null else 40.0
 		var chest: Vector2 = target.global_position + Vector2(0, -center)
 		GameFeel.impact(get_parent(), chest, attack_direction, Color(0.5, 0.95, 1.0), 2.0)
-		GameFeel.floating_text(get_parent(), chest + Vector2(0, -70), "COUNTER STRIKE!", Color(0.5, 0.95, 1.0), 24)
 	GameFeel.hitstop(self, 0.1, 0.05)
 	punch_zoom(0.06)
 	counter_landed.emit()
@@ -1651,7 +1639,7 @@ func _release_charge() -> void:
 			if embers >= _weapon_number("fireball_cost"):
 				_cast = "fireball"
 			else:
-				GameFeel.floating_text(get_parent(), global_position + Vector2(0, -100), "not enough embers", Color(1.0, 0.6, 0.3), 14)
+				_refuse()
 		"whip":   # KUSARIGAMA: the chain cracks out much farther
 			_arc_override = true
 			_whip = true
@@ -1742,7 +1730,6 @@ func _weapon_deflect(attacker: Node) -> void:
 	if has_charm("leech") and health > 0.0:
 		health = minf(health + 3.0, max_health)
 		health_bar.set_ratio(health / max_health)
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -118), "+3", Color(0.5, 1.0, 0.6), 14)
 	if has_flag("sip") and health > 0.0:
 		health = minf(health + 2.0, max_health)
 		health_bar.set_ratio(health / max_health)
@@ -1782,7 +1769,6 @@ func _shadow_step(foe: Node2D) -> bool:
 	velocity = Vector2.ZERO
 	mikiri_timer = maxf(mikiri_timer, 0.25)
 	get_node("/root/Sfx").play("vanish", -2.0, 0.0, 1.3)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -130), "SHADOW STEP", Color(0.75, 0.6, 1.0), 20)
 	return true
 
 
@@ -1866,7 +1852,7 @@ func try_art() -> bool:
 	if art.is_empty() or state == State.DEAD:
 		return false
 	if not art_ready():
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "%s: %ds" % [art.name, ceili(art_timer)], Color(0.7, 0.7, 0.7), 14)
+		_refuse()
 		return false
 	var free: bool = state == State.MOVE or (state == State.ATTACK and state_time > attack_windup + attack_active)
 	if not free:
@@ -1934,7 +1920,6 @@ func try_art() -> bool:
 	action_started.emit("art")
 	art_used.emit(weapon_id)
 	_skill_art()
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -150), str(art.name).to_upper(), weapon.get("trail", Color.WHITE), 22)
 	return true
 
 
@@ -2084,7 +2069,6 @@ func _refuse_death(blow_direction: Vector2) -> bool:
 	health_bar.set_ratio(health / max_health)
 	mikiri_timer = maxf(mikiri_timer, 1.4)
 	Sfx.play("critical", 0.0, 0.0, 0.7)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -150), "DEATH REFUSED", Color(1.0, 0.86, 0.55), 30)
 	GameFeel.shockwave(get_parent(), global_position, Color(1.0, 0.8, 0.45, 0.9), 200.0)
 	GameFeel.hitstop(self, 0.25, 0.05)
 	_change_state(State.MOVE)
@@ -2137,7 +2121,6 @@ func _reel_to(foe: Node2D) -> void:
 	global_position = spot
 	velocity = Vector2.ZERO
 	get_node("/root/Sfx").play("chain", 0.0, 0.0, 0.9)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -120), "REELED IN", Color(0.8, 0.85, 1.0), 18)
 
 
 ## A chain flashes from you to him, then fades.
@@ -2164,7 +2147,7 @@ func _bind(foe: Node2D) -> bool:
 	foe.move_speed *= 0.7
 	_chain_line(foe)
 	get_node("/root/Sfx").play("chain", 2.0, 0.0, 0.7)
-	GameFeel.floating_text(get_parent(), foe.global_position + Vector2(0, -160), "BOUND", Color(0.8, 0.85, 1.0), 24)
+	GameFeel.shockwave(get_parent(), foe.global_position, Color(0.8, 0.85, 1.0, 0.9), 110.0)
 	if has_flag("hangman"):
 		_shove(foe, 0.2)
 	get_tree().create_timer(_weapon_number("bind_time"), false).timeout.connect(func():

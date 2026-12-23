@@ -175,7 +175,6 @@ func _process_windup(delta: float) -> void:
 			Move.MEDITATE:
 				meditations += 1
 				halo.visible = true
-				GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 20), "...meditates", COLOR_CALM, 20)
 
 
 # ================= ATTACK =================
@@ -254,7 +253,6 @@ func _move(delta: float) -> void:
 func receive_hit(attack: Hitbox) -> String:
 	if is_meditating():
 		halo.visible = false
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 20), "DISTURBED!", Color(1.0, 0.7, 0.3), 22)
 		var result: String = super(attack)
 		_add_posture(meditate_break_posture)
 		if state == State.ATTACK:

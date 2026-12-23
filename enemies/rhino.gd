@@ -273,7 +273,6 @@ func _crash() -> void:
 	velocity = -charge_direction * 120.0
 	Sfx.play("slam", 4.0, 0.0)
 	GameFeel.shockwave(get_parent(), global_position + charge_direction * 50.0, Color(0.9, 0.8, 0.6, 0.9), 140.0)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 20), "CRASH!", Color(0.84, 0.72, 0.58), 30)
 	# A pillar it hit cracks... the second crash shatters it.
 	var hit = get_last_slide_collision().get_collider() if get_slide_collision_count() > 0 else null
 	if hit != null and hit.has_method("crack"):
@@ -293,7 +292,6 @@ func _crash() -> void:
 	if state != State.BROKEN:
 		_change_state(State.STAGGER)
 		stagger_length = daze_time   # DAZED: a long stagger
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 50), "DAZED", Color(0.84, 0.81, 0.75), 22)
 	if not enraged and health <= max_health * 0.5:
 		enrage_pending = true
 

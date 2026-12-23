@@ -21,9 +21,6 @@ const Gothic = preload("res://ui/gothic.gd")
 var pointer: BossPointer   # the arrow at the screen edge when he's off screen
 var mind_label: Label      # what the boss has learned about you (above its name)
 var _marks: Control        # lives and damage
-var _seen: float = -1.0    # his health a moment ago
-var _damage: float = 0.0   # what you did to him just now, added up
-var _damage_t: float = 99.0
 var _in: float = 0.0       # sliding in at the start
 
 
@@ -76,20 +73,14 @@ func _process(delta: float) -> void:
 	var learned: String = boss.mind.summary() if "mind" in boss and boss.mind != null else ""
 	mind_label.text = ("ADAPTED:  " + learned) if learned != "" else ""
 	var risen: bool = "second_phase" in boss and boss.second_phase
-	phase_label.visible = boss.enraged
+	phase_label.visible = false   # (the user wants few words: his look and his suns say it)
+	mind_label.visible = false
 	phase_label.text = "ENRAGED" if not risen else ("GRIEVING" if boss.get("grieving") == true else ("LAST PHASE" if boss.phase > 2 else "SECOND PHASE"))
 	# Hidden once it's dead for good (not while it lies there, about to rise).
 	visible = boss.health > 0.0 or boss.state == 10   # 10 = REBORN
-	# The damage you just did.
-	_damage_t += delta
-	if _seen >= 0.0 and boss.health < _seen - 0.01:
-		_damage = (_damage if _damage_t < 1.6 else 0.0) + _seen - boss.health
-		_damage_t = 0.0
-	_seen = boss.health
 	if side != 0 and _alone < 1.0 and boss.get("grieving") == true:
 		_alone = minf(_alone + delta / 0.8, 1.0)
 		_stand_aside(_alone)
-		mind_label.visible = _alone >= 1.0
 	# He rises into view.
 	if _in < 1.0:
 		_in = minf(_in + delta / 0.9, 1.0)
@@ -126,7 +117,3 @@ func _draw_marks() -> void:
 			_marks.draw_line(at + d * 5.0, at + d * (9.0 if k % 2 == 0 else 7.0), Gothic.TARNISH, 1.2, true)
 		_marks.draw_circle(at, 5.6, Gothic.TARNISH)
 		_marks.draw_circle(at + Vector2(0.5, 0.6), 4.7, Gothic.SOOT)
-	if _damage_t < 1.6 and _damage >= 0.5:
-		var a: float = clampf((1.6 - _damage_t) / 0.4, 0.0, 1.0)
-		var pop: int = int(4.0 * clampf(1.0 - _damage_t / 0.12, 0.0, 1.0))
-		Gothic.text(_marks, Vector2(296, -51), "%d" % roundi(_damage), 18 + pop, Color(Gothic.PALE, a), 1.0)

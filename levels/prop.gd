@@ -167,7 +167,6 @@ func crack() -> bool:
 	if cracks < 2:
 		return false
 	GameFeel.spark(get_parent(), global_position + Vector2(0, -height * 0.5), Color(0.85, 0.78, 0.65), 90.0)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -height - 20), "SHATTERED!", Color(0.9, 0.82, 0.65), 22)
 	collision_layer = 0
 	if get_parent().has_method("map_things"):
 		get_parent().map_things()   # the way is clear now

@@ -70,7 +70,6 @@ var _sun: ColorRect      # the black sun in the middle of the dial
 var _phase: String = "in"       # in -> play -> out
 var _phase_t: float = 0.0
 var _t: float = 0.0
-var _stamp: String = ""
 var _flash: float = 0.0
 var _shake: float = 0.0
 var _rng := RandomNumberGenerator.new()
@@ -200,10 +199,10 @@ func _end(s: float, perf: bool) -> void:
 	_phase_t = 0.0
 	_flash = 1.0
 	if score >= PASS:
-		_stamp = "GREAT" if perfect else "GOOD"
 		_sfx("critical", 0.0, 0.0, 1.1 if perfect else 0.95)
+		if perfect:
+			_sfx("glint", 2.0, 0.0, 1.5)
 	else:
-		_stamp = "MISSED"
 		_sfx("stance_break", -2.0, 0.0, 0.6)
 
 
@@ -277,20 +276,19 @@ func _draw_ui() -> void:
 			var d := Vector2.from_angle(k * TAU / 7.0 + 0.4)
 			_ui.draw_line(hit + d * 5.0, hit + d * (13.0 + 26.0 * clampf(_phase_t / 0.2, 0.0, 1.0)), Color(c, a * 0.9), 2.0, true)
 		_ui.draw_circle(hit, 6.0, Color(c, a))
-	# The title above, the hint below.
-	_text(title, Vector2(0, -RADIUS - 46), 27, Color(Gothic.BONE, a), 5)
-	for side in [-1.0, 1.0]:
-		Gothic.thorns(_ui, Vector2(side * 14, -RADIUS - 33), Vector2(side * 190, -RADIUS - 32), 9.0, Color(Gothic.TARNISH, 0.85 * a), 2.0 + side)
-	_text(hint, Vector2(0, RADIUS + 50), 15, Color(Gothic.ASH, a), 1)
+	# How it went, without words: GREAT = two gold rings burst out, GOOD = one
+	# pale ring, MISSED = the dial bleeds red.
+	if _phase == "out":
+		var go: float = clampf(_phase_t / 0.35, 0.0, 1.0)
+		var ring: Color = (GOLD if perfect else Gothic.PALE) if score >= PASS else RED
+		if score >= PASS:
+			for k in (2 if perfect else 1):
+				_ui.draw_arc(Vector2.ZERO, RADIUS + 10.0 + (90.0 + 60.0 * k) * ease(go, 0.4), 0.0, TAU, 72, Color(ring, 1.0 - go), 6.0 if perfect else 3.0, true)
+		else:
+			_ui.draw_arc(Vector2.ZERO, RADIUS, 0.0, TAU, 72, Color(ring, 1.0 - go), 9.0, true)
 	_ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _flash > 0.0:
 		_ui.draw_rect(Rect2(Vector2.ZERO, size), Color(0.9, 0.87, 0.82, 0.1 * _flash))
-	if _phase == "out" and _stamp != "":
-		var good: bool = score >= PASS
-		var st: float = 1.4 - 0.4 * clampf(_phase_t / 0.12, 0.0, 1.0)
-		_ui.draw_set_transform(center + Vector2(0, -RADIUS - 104), 0.0, Vector2(st, st))
-		_text(_stamp, Vector2(0, 0), 50, Color((GOLD if perfect else Gothic.PALE) if good else RED, 1.0 - clampf((_phase_t - 0.3) / 0.2, 0.0, 1.0)), 6)
-		_ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _text(t: String, at: Vector2, font_size: int, col: Color, spaced: int = 0) -> void:

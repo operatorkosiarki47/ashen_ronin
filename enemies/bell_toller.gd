@@ -228,8 +228,6 @@ func _on_combo_start() -> void:
 func _on_windup_start() -> void:
 	if current_move == Move.SLAM:
 		pass   # (the PERIL warning comes from BossBase)
-	elif current_move == Move.TOLL:
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 10), "DONG", Color(0.84, 0.72, 0.58), 24)
 
 
 func _on_state_changed(new_state: State) -> void:

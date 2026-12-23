@@ -98,7 +98,6 @@ func receive_hit(attack: Hitbox) -> String:
 	# Guard down (after a combo), and sometimes he just isn't there any more.
 	if state == State.RECOVER and not is_guarding() and health > 0.0 and randf() < slip_chance:
 		slips += 1
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 20), "dodged", Color(1.0, 0.5, 0.45), 16)
 		_start_combo([[SLIP, 0.02], [KNIVES, 0.3]])
 		return "dodged"
 	return super(attack)

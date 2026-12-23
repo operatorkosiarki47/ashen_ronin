@@ -471,7 +471,6 @@ func receive_hit(attack: Hitbox) -> String:
 			shade.global_position = here
 			shade.pop(true)
 			swaps += 1
-			GameFeel.floating_text(get_parent(), here + Vector2(0, -text_height()), "A SHADE!", Color(0.74, 0.76, 0.84), 22)
 			_face_player()
 			return "dodged"
 	return super(attack)

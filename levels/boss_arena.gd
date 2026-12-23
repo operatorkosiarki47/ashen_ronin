@@ -109,13 +109,10 @@ func _wire(b: Node) -> void:
 			elif TauntScript.ADAPT.has(tactic) and b.mind._clock - _adapt_taunt_at > 14.0 and not fight_over and not get_tree().paused:
 				_adapt_taunt_at = b.mind._clock
 				_taunt.call_deferred("adapt_" + tactic, b))
-	# Phase two: tell the player what a perfect defence now earns.
 	b.risen.connect(func():
 		get_tree().create_timer(1.2).timeout.connect(func():
 			if is_instance_valid(b) and not get_tree().paused:
-				_taunt("rise", b))
-		if run != null and run.reckonings_enabled and player.has_flag("reckoning"):
-			GameFeel.floating_text(self, player.global_position + Vector2(0, -130), "Parry %d blows in a row to earn a RECKONING" % b.parries_needed(), Color(1.0, 0.8, 0.45), 18))
+				_taunt("rise", b)))
 	if run != null and run.finishers_enabled:
 		b.awaits_fatality = bosses.size() == 1   # (of two: only the last one left kneels)
 		b.fell.connect(_on_phase_break)
@@ -436,7 +433,6 @@ func _on_combo_mastered() -> void:
 	var sfx: Node = get_node("/root/Sfx")
 	# 0. A beat to get ready: the call, a glint, a breath.
 	sfx.play("glint", 0.0, 0.0, 0.6)
-	GameFeel.floating_text(self, boss.global_position + Vector2(0, -boss.head_height - 60), "RECKONING", Color(1.0, 0.82, 0.4), 36)
 	GameFeel.glint(self, boss.global_position + Vector2(0, -boss.body_center), Color(1.0, 0.85, 0.45))
 	await get_tree().create_timer(0.1, true, false, true).timeout
 	if fight_over or not is_inside_tree() or player.health <= 0.0 or boss.health <= 0.0:
@@ -553,10 +549,7 @@ func _reckoning_strike(score: float, perfect: bool, chain: float = 1.0) -> void:
 	GameFeel.screen_pulse(player, 1.0)
 	boss.receive_reckoning(score, perfect, chain)
 	if chain > 1.0:
-		GameFeel.floating_text(self, player.global_position + Vector2(0, -150), "CHAIN  x%.1f" % chain, Color(1.0, 0.5, 0.3), 30)
 		Progress.unlock("chain_breaker")
-	if perfect:
-		GameFeel.floating_text(self, player.global_position + Vector2(0, -120), "PERFECT RECKONING", Color(1.0, 0.9, 0.5), 26)
 	await get_tree().create_timer(0.55, true, false, true).timeout
 	# Time comes back up to speed.
 	for k in 6:
@@ -565,7 +558,6 @@ func _reckoning_strike(score: float, perfect: bool, chain: float = 1.0) -> void:
 
 
 func _reckoning_fail() -> void:
-	GameFeel.floating_text(self, player.global_position + Vector2(0, -110), "THE MOMENT PASSES", Color(0.85, 0.35, 0.3), 22)
 	get_node("/root/Sfx").play("heavy_swing", 0.0, 0.05, 0.8)
 	player.receive_blast(8.0, boss.global_position)
 
@@ -777,15 +769,8 @@ func _wake_mind(b: Node) -> void:
 		return
 	var known: Dictionary = Progress.mind_state(_key(b))
 	b.mind.restore(known)
-	if b.mind.familiarity() > 0:
-		var note: String = "%s REMEMBERS YOU" % b.short_name
-		get_tree().create_timer(1.2).timeout.connect(func():
-			if is_instance_valid(b) and b.health > 0.0:
-				GameFeel.floating_text(self, b.global_position + Vector2(0, -b.head_height - 50), note, Color(0.75, 0.6, 1.0), 22))
-	elif known.is_empty() and b.mind.hear(Progress.minds.values()):
-		get_tree().create_timer(1.2).timeout.connect(func():
-			if is_instance_valid(b) and b.health > 0.0:
-				GameFeel.floating_text(self, b.global_position + Vector2(0, -b.head_height - 50), "%s HAS HEARD OF YOU" % b.short_name, Color(0.75, 0.6, 1.0), 22))
+	if known.is_empty():
+		b.mind.hear(Progress.minds.values())   # word of you may have spread
 
 
 func _remember_mind() -> void:

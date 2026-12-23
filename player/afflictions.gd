@@ -57,7 +57,6 @@ func add_bleed(amount: float, burst_share: float) -> void:
 			sfx.play("critical", -6.0, 0.0, 1.4)
 		var chest: Vector2 = target.global_position + Vector2(0, -(target.get("body_center") if target.get("body_center") != null else 50.0))
 		GameFeel.blood(target.get_parent(), chest, target.global_position, Vector2.UP, 3.0)
-		GameFeel.floating_text(target.get_parent(), global_position + Vector2(0, -20), "BLEED!", Color(1.0, 0.15, 0.15), 28)
 		target.take_status_damage(max_hp * _burst_share)
 
 

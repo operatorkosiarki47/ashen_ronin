@@ -457,7 +457,6 @@ func _start_enrage() -> void:
 	base_color = color_enraged
 	_change_state(State.ENRAGE)
 	Sfx.play("roar", 0.0, 0.03, roar_pitch)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 10), "THE %s IS ENRAGED!" % short_name, enrage_text_color, 28)
 	_on_enrage()
 
 
@@ -591,7 +590,6 @@ func _break_free() -> void:
 	hit_streak = 0
 	break_frees += 1
 	Sfx.play("heavy_swing", 2.0)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 30), "COUNTER!", Color(1.0, 0.55, 0.2), 24)
 	_start_combo(counter_combo)
 
 
@@ -604,7 +602,6 @@ func begin_critical() -> void:
 
 
 func receive_critical(damage: float) -> void:
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 50), "CRITICAL!", Color(1.0, 0.25, 0.2), 32)
 	GameFeel.spark(get_parent(), global_position + Vector2(0, -body_center), Color(1.0, 0.3, 0.25), spark_size)
 	posture = 0.0
 	_take_damage(damage * critical_multiplier)
@@ -614,7 +611,6 @@ func receive_critical(damage: float) -> void:
 
 func _take_damage(damage: float) -> void:
 	health -= damage
-	GameFeel.floating_text(get_parent(), global_position + Vector2(randf_range(-20, 20), -text_height()), str(int(damage)), Color.WHITE)
 	visual.modulate = Color(2.5, 2.5, 2.5)
 	create_tween().tween_property(visual, "modulate", Color.WHITE, 0.15)
 	# FLINCH: the body jerks (leans) for an instant, then snaps back.
@@ -635,7 +631,6 @@ func _add_posture(amount: float) -> void:
 		posture = max_posture
 		_change_state(State.BROKEN)
 		Sfx.play("stance_break")
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 30), "STANCE BROKEN!", Color(1.0, 0.6, 0.2), 26)
 		GameFeel.hitstop(self, 0.15)
 		# The big moment: a burst of sparks, the screen flares, the camera leans in.
 		GameFeel.impact(get_parent(), global_position + Vector2(0, -body_center), Vector2.ZERO, Color(1.0, 0.6, 0.2), 1.8)
@@ -658,7 +653,6 @@ func _die() -> void:
 	body.color = color_broken
 	remove_from_group("enemy")
 	$CollisionShape2D.set_deferred("disabled", true)  # you can walk over it
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 50), "%s DEFEATED" % short_name, Color(1.0, 0.85, 0.3), 32)
 	GameFeel.hitstop(self, 0.35, 0.1)
 	Sfx.play("stance_break", 2.0, 0.0)
 	var tween := create_tween().set_parallel(true)
@@ -724,7 +718,6 @@ func _fall_for_rebirth() -> void:
 	for strike in live_strikes:
 		if is_instance_valid(strike):
 			strike.queue_free()   # its pending attacks fizzle out
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 50), "%s FALLS..." % short_name, Color(0.85, 0.8, 0.7), 28)
 	GameFeel.hitstop(self, 0.3, 0.1)
 	Sfx.play("stance_break", 2.0, 0.0)
 	var tween := create_tween().set_parallel(true)
@@ -772,7 +765,6 @@ func _become_next_phase(words: String = "...AND RISES AGAIN") -> void:
 	if aura != null:
 		aura.color = second_phase_aura
 		aura.energy = 0.9
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 60), words, Color(1.0, 0.2, 0.15), 32)
 	GameFeel.shockwave(get_parent(), global_position, second_phase_aura, 200.0)
 	GameFeel.screen_pulse(self, 0.9)
 	GameFeel.impact(get_parent(), global_position + Vector2(0, -body_center), Vector2.ZERO, second_phase_aura, 1.6)
@@ -903,7 +895,6 @@ func move_unblockable(move: int) -> bool:
 func _on_adapted(_tactic: String, text: String) -> void:
 	if health <= 0.0:
 		return
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 40), "%s %s" % [short_name, text], Color(0.75, 0.6, 1.0), 20)
 	Sfx.play("vanish", -6.0, 0.05, 0.7)
 	# Its eyes flare for a moment: it has seen through you.
 	visual.modulate = Color(1.6, 1.3, 2.2)
@@ -921,7 +912,6 @@ func receive_mikiri(posture_fraction: float) -> bool:
 	mind.on_mikiri()
 	for hb in hitboxes:
 		hb.stop()
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 30), "COUNTERED!", Color(1.0, 0.5, 0.25), 24)
 	_add_posture(max_posture * posture_fraction)
 	if state != State.BROKEN:
 		_change_state(State.STAGGER)
@@ -976,7 +966,6 @@ func parries_needed() -> int:
 func receive_reckoning(score: float, perfect_run: bool, chain: float = 1.0) -> void:
 	if state == State.DEAD or state == State.REBORN or health <= 0.0:
 		return
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 40), "RECKONING!", Color(1.0, 0.8, 0.35), 34)
 	var crit: float = player.critical_damage if player != null and "critical_damage" in player else 50.0
 	var damage: float = crit * (0.85 + 0.15 * clampf(score, 0.0, 1.0)) * (RECKONING_PERFECT if perfect_run else 1.0) * chain
 	receive_critical(damage)

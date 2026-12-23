@@ -70,7 +70,6 @@ func _on_hit_landed(target: Node, result: String) -> void:
 			GameFeel.spark(get_parent(), global_position, Color(0.72, 0.8, 0.86), 30.0)
 			if reflected:
 				Sfx.play("thunder", -8.0)
-				GameFeel.floating_text(get_parent(), global_position + Vector2(0, -40), "REFLECTED!", Color(1.0, 0.9, 0.4), 20)
 			queue_free()
 
 

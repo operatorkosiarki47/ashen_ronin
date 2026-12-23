@@ -178,12 +178,9 @@ func _build_knife_panel() -> void:
 		if player.parry_streak > 0:
 			var step: int = player.streak_step
 			var y: float = -66.0
-			Gothic.text(ci, Vector2(26, y), "%d" % player.parry_streak, 30, Gothic.PALE)
-			var w: float = Gothic.font().get_string_size("%d" % player.parry_streak, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-			Gothic.text(ci, Vector2(34 + w, y - 10), "IN A ROW", 11, Gothic.ASH, 0.0, 2)
 			for i in step:
 				var lit: bool = i < player.parry_streak % step
-				var p := Vector2(38 + w + i * 10.0, y - 1)
+				var p := Vector2(30 + i * 10.0, y - 1)
 				ci.draw_line(p + Vector2(-2, 4), p + Vector2(2, -5), Color(Gothic.SOOT, 0.9), 4.0, true)
 				ci.draw_line(p + Vector2(-2, 4), p + Vector2(2, -5), Gothic.BONE if lit else Gothic.DIM.darkened(0.35), 1.8, true))
 
@@ -231,14 +228,8 @@ func _draw_weapon() -> void:
 			var y0: float = WEAPON_AT.end.y + 1.0
 			ci.draw_line(Vector2(WEAPON_AT.position.x - 3, y0), Vector2(WEAPON_AT.position.x - 3 + (WEAPON_AT.size.x + 6) * frac, y0), Gothic.EMBER_HOT, 2.0, true)
 		_key(ci, WEAPON_AT, _skill_key, ready)
-	# The names.
-	var y: float = -6.0 if player.potion_refills() else 6.0   # (room for the drops over the vial)
-	Gothic.text(ci, Vector2(26, y), str(player.weapon.name), 15, Gothic.BONE, 0.0, 1)
-	if not art.is_empty():
-		var w: float = Gothic.font(1).get_string_size(str(player.weapon.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		Gothic.text(ci, Vector2(26 + w + 10, y - 0.5), str(art.name), 12, Gothic.ASH if ready else Gothic.DIM)
 	# What it runs on.
-	y -= 22.0
+	var y: float = -10.0 if player.potion_refills() else 2.0   # (room for the drops over the vial)
 	if player._charging:
 		var full: float = float(player.weapon.get("charge_max", 0.6))
 		var level: float = clampf(player._charge_hold / full, 0.0, 1.0)

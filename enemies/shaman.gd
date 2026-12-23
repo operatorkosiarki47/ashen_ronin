@@ -348,7 +348,6 @@ func try_bat_orb(orb: Node) -> bool:
 	create_tween().tween_property(staff, "rotation", 1.0, 0.12)
 	Sfx.play("deflect", 2.0)
 	GameFeel.spark(get_parent(), orb.global_position, Color(0.8, 0.66, 0.86), 44.0)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 20), "RETURNED!", Color(0.8, 0.66, 0.86), 22)
 	return true
 
 
