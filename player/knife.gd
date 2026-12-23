@@ -10,6 +10,8 @@ extends Node2D
 ## Walls only have collision at floor level, so (like an arrow) the knife
 ## casts a ray along the floor point below it, from last frame to this one.
 
+const WeaponArt = preload("res://player/weapon_art.gd")
+
 const FLOOR_OFFSET: float = 30.0
 const PICKUP_RADIUS: float = 42.0
 const LIFE: float = 1.1           # seconds in the air before it drops
@@ -53,6 +55,7 @@ func launch(from: Vector2, direction: Vector2, speed: float, damage: float, post
 func _ready() -> void:
 	add_to_group("knife")
 	material = GameFeel.unshaded()
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	z_index = 3
 	hitbox.hit_landed.connect(_on_hit_landed)
 
@@ -129,19 +132,16 @@ func _check_pickup() -> void:
 
 
 func _draw() -> void:
-	# A short blade, a dark grip, a ring at the pommel.
-	var blade := PackedVector2Array([Vector2(-2, -3), Vector2(16, -1.5), Vector2(22, 0), Vector2(16, 1.5), Vector2(-2, 3)])
-	draw_colored_polygon(blade, Color(0.86, 0.9, 0.95))
-	draw_line(Vector2(-2, 0), Vector2(18, 0), Color(1, 1, 1, 0.8), 1.0)
-	draw_rect(Rect2(-12, -2.5, 10, 5), Color(0.22, 0.14, 0.1))
-	draw_line(Vector2(-2, -5), Vector2(-2, 5), Color(0.55, 0.45, 0.3), 2.0)
-	draw_arc(Vector2(-14, 0), 2.5, 0.0, TAU, 8, Color(0.55, 0.45, 0.3), 1.5)
-	if flying:
-		draw_line(Vector2(-46, 0), Vector2(-14, 0), Color(0.85, 0.92, 1.0, 0.35), 2.0)
-	elif on_floor:
+	if flying:   # a hair of cold air behind it
+		draw_colored_polygon(PackedVector2Array([Vector2(-62, 0), Vector2(-14, -1.3), Vector2(10, 0), Vector2(-14, 1.3)]), Color(0.72, 0.76, 0.8, 0.4))
+	if not WeaponArt.paint(self, "Knife"):   # (painted in tools/figures/weapons.gd)
+		draw_colored_polygon(PackedVector2Array([Vector2(-2, -3), Vector2(16, -1.5), Vector2(22, 0), Vector2(16, 1.5), Vector2(-2, 3)]), Color(0.6, 0.62, 0.65))
+		draw_rect(Rect2(-12, -2.5, 10, 5), Color(0.13, 0.12, 0.12))
+	if on_floor:
 		# A glint every second or so: "pick me up".
 		var g: float = maxf(sin(_t * 4.0), 0.0)
 		g = g * g * g
 		if g > 0.05:
-			draw_line(Vector2(8 - 9 * g, 0), Vector2(8 + 9 * g, 0), Color(1, 1, 0.9, g), 1.5)
-			draw_line(Vector2(8, -9 * g), Vector2(8, 9 * g), Color(1, 1, 0.9, g), 1.5)
+			var c := Color(1.0, 0.97, 0.88, g)
+			draw_colored_polygon(PackedVector2Array([Vector2(8 - 13 * g, 0), Vector2(8, -1), Vector2(8 + 13 * g, 0), Vector2(8, 1)]), c)
+			draw_colored_polygon(PackedVector2Array([Vector2(8, -13 * g), Vector2(9, 0), Vector2(8, 13 * g), Vector2(7, 0)]), c)

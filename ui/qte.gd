@@ -39,8 +39,9 @@ const TUNE := {
 	"fox": [0.9, 40.0, 10.0], "ronin": [0.85, 38.0, 9.0], "toller": [1.05, 48.0, 12.0],
 }
 
-const GOLD := Color(1.0, 0.84, 0.45)
-const RED := Color(1.0, 0.25, 0.18)
+const Gothic = preload("res://ui/gothic.gd")
+const GOLD := Color(1.0, 0.88, 0.62)
+const RED := Color(0.72, 0.17, 0.14)
 const RADIUS: float = 78.0
 
 var kind: String = "skill"
@@ -58,6 +59,8 @@ var perfect: bool = true
 static var ready_time: float = 0.2
 
 var _ui: Control
+var _veil: ColorRect     # the world drained to ash
+var _sun: ColorRect      # the black sun in the middle of the dial
 var _phase: String = "in"       # in -> play -> out
 var _phase_t: float = 0.0
 var _t: float = 0.0
@@ -97,6 +100,10 @@ func _ready() -> void:
 	layer = 13
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.randomize()
+	_veil = Gothic.veil(Color(0.5, 0.45, 0.44), 0.12)
+	add_child(_veil)
+	_sun = Gothic.eclipse(Vector2.ZERO, RADIUS - 8.0, Color(0.6, 0.45, 0.33), 1.0)
+	add_child(_sun)
 	_ui = Control.new()
 	_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -202,11 +209,8 @@ func _draw_ui() -> void:
 	var size: Vector2 = _ui.size
 	var center: Vector2 = size * 0.5 + Vector2(0, 40)
 	var fade: float = clampf(_phase_t / 0.12, 0.0, 1.0) if _phase == "in" else (1.0 - clampf((_phase_t - 0.25) / 0.25, 0.0, 1.0) if _phase == "out" else 1.0)
-	# Time stands still: the world dims, red creeps in at the edges.
-	_ui.draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.0, 0.01, 0.45 * fade))
-	for k in 5:
-		var inset: float = k * 24.0
-		_ui.draw_rect(Rect2(Vector2(inset, inset), size - Vector2(inset, inset) * 2.0), Color(0.5, 0.03, 0.02, 0.06 * fade * (5 - k)), false, 24.0)
+	_veil.modulate.a = fade
+	_sun.modulate.a = fade
 	var s: float = 1.0
 	if _phase == "in":
 		var p: float = clampf(_phase_t / 0.12, 0.0, 1.0)
@@ -214,47 +218,68 @@ func _draw_ui() -> void:
 	elif _phase == "out":
 		s = 1.0 + 0.1 * clampf(_phase_t / 0.15, 0.0, 1.0)
 	var shake := Vector2(_rng.randf_range(-7, 7), _rng.randf_range(-5, 5)) * _shake
+	_sun.position = center + shake - _sun.size * 0.5
 	_ui.draw_set_transform(center + shake, 0.0, Vector2(s, s))
 	var a: float = fade
-	# The dial.
-	_ui.draw_circle(Vector2.ZERO, RADIUS + 10.0, Color(0.0, 0.0, 0.0, 0.55 * a))
-	_ui.draw_arc(Vector2.ZERO, RADIUS, 0.0, TAU, 96, Color(1, 1, 1, 0.75 * a), 3.0, true)
-	# The zone: a white outline (good), its first part solid (great).
+	# The dial: a ring of worn iron with thorns growing out of it.
+	_ui.draw_arc(Vector2.ZERO, RADIUS, 0.0, TAU, 96, Color(Gothic.SOOT, 0.95 * a), 13.0, true)
+	for i in 48:
+		var a0: float = TAU * i / 48.0
+		var wear: float = Gothic._h(i * 1.7)
+		_ui.draw_arc(Vector2.ZERO, RADIUS, a0, a0 + TAU / 48.0, 3, Color(Gothic.TARNISH.lightened(0.2 * wear), (0.55 + 0.4 * wear) * a), 2.0 + wear, true)
+		if i % 3 == 0:
+			var d := Vector2.from_angle(a0)
+			var o := d.orthogonal() * 2.2
+			var tall: float = 7.0 + 8.0 * Gothic._h(i * 3.1)
+			_ui.draw_colored_polygon(PackedVector2Array([d * (RADIUS + 5.0) - o, d * (RADIUS + 5.0) + o, d.rotated(0.05) * (RADIUS + 5.0 + tall)]), Color(Gothic.TARNISH.darkened(0.25), a))
+	# The zone: bone (good), its first part burning pale gold (great).
 	var z0: float = _screen_angle(_sk_zone)
 	var z1: float = _screen_angle(_sk_zone + _sk_good)
 	var g1: float = _screen_angle(_sk_zone + _sk_great)
-	_ui.draw_arc(Vector2.ZERO, RADIUS, minf(z0, z1), maxf(z0, z1), 32, Color(1, 1, 1, a), 14.0, true)
-	_ui.draw_arc(Vector2.ZERO, RADIUS, minf(z0, z1), maxf(z0, z1), 32, Color(0.05, 0.05, 0.05, a), 8.0, true)
-	_ui.draw_arc(Vector2.ZERO, RADIUS, minf(z0, g1), maxf(z0, g1), 12, Color(1, 1, 1, a), 14.0, true)
+	_ui.draw_arc(Vector2.ZERO, RADIUS, minf(z0, z1), maxf(z0, z1), 32, Color(Gothic.SOOT, a), 21.0, true)
+	_ui.draw_arc(Vector2.ZERO, RADIUS, minf(z0, z1), maxf(z0, z1), 32, Color(Gothic.PALE, a), 15.0, true)
+	_ui.draw_arc(Vector2.ZERO, RADIUS, minf(z0, z1), maxf(z0, z1), 32, Color(0.2, 0.19, 0.185, a), 10.0, true)
+	_ui.draw_arc(Vector2.ZERO, RADIUS, minf(z0, g1), maxf(z0, g1), 12, Color(1.0, 0.8, 0.42, 0.35 * a), 26.0, true)
+	_ui.draw_arc(Vector2.ZERO, RADIUS, minf(z0, g1), maxf(z0, g1), 12, Color(1.0, 0.93, 0.74, a), 16.0, true)
 	# The key in the middle.
-	_text(_key_label(), Vector2(0, 9), 24, Color(1, 1, 1, 0.9 * a))
-	# The needle.
+	_text(_key_label(), Vector2(0, 8), 22, Color(Gothic.BONE, a))
+	# The needle: a sword sweeping around the dead sun.
 	var na: float = _screen_angle(_sk_angle)
-	var tip := Vector2(cos(na), sin(na)) * (RADIUS + 10.0)
-	var base := Vector2(cos(na), sin(na)) * (RADIUS - 26.0)
-	_ui.draw_line(base, tip, Color(RED, a), 4.0, true)
+	var way := Vector2.from_angle(na)
+	var across := way.orthogonal()
+	for grow in [2.2, 0.0]:
+		var steel: Color = Color(Gothic.SOOT, 0.95 * a) if grow > 0.0 else Color(0.96, 0.95, 0.93, a)
+		var blade := PackedVector2Array([way * (RADIUS + 15.0 + grow * 1.5), way * (RADIUS + 5.0) + across * (2.6 + grow), way * 45.0 + across * (2.1 + grow), way * 45.0 - across * (2.1 + grow), way * (RADIUS + 5.0) - across * (2.6 + grow)])
+		_ui.draw_colored_polygon(blade, steel)
+		blade.append(blade[0])
+		_ui.draw_polyline(blade, steel, 1.0, true)
+		_ui.draw_line(way * 45.0 - across * (8.0 + grow), way * 45.0 + across * (8.0 + grow), Color(Gothic.SOOT, a) if grow > 0.0 else Color(Gothic.BLOOD_WET, a), 2.6 + grow * 1.6, true)
+		_ui.draw_line(way * 45.0, way * (34.0 - grow), Color(Gothic.SOOT, a) if grow > 0.0 else Color(Gothic.TARNISH, a), 2.6 + grow * 1.6, true)
 	if _phase == "out" and _sk_hit_at >= 0.0:
-		var ha: float = _screen_angle(_sk_hit_at)
-		_ui.draw_circle(Vector2(cos(ha), sin(ha)) * RADIUS, 7.0, Color(GOLD if score >= PASS else RED, a))
+		var hit := Vector2.from_angle(_screen_angle(_sk_hit_at)) * RADIUS
+		var c: Color = GOLD if score >= PASS else RED
+		for k in (7 if score >= PASS else 0):
+			var d := Vector2.from_angle(k * TAU / 7.0 + 0.4)
+			_ui.draw_line(hit + d * 5.0, hit + d * (13.0 + 26.0 * clampf(_phase_t / 0.2, 0.0, 1.0)), Color(c, a * 0.9), 2.0, true)
+		_ui.draw_circle(hit, 6.0, Color(c, a))
 	# The title above, the hint below.
-	_text(title, Vector2(0, -RADIUS - 34), 26, Color(GOLD, a))
-	_text(hint, Vector2(0, RADIUS + 46), 16, Color(0.85, 0.8, 0.75, a))
+	_text(title, Vector2(0, -RADIUS - 46), 27, Color(Gothic.BONE, a), 5)
+	for side in [-1.0, 1.0]:
+		Gothic.thorns(_ui, Vector2(side * 14, -RADIUS - 33), Vector2(side * 190, -RADIUS - 32), 9.0, Color(Gothic.TARNISH, 0.85 * a), 2.0 + side)
+	_text(hint, Vector2(0, RADIUS + 50), 15, Color(Gothic.ASH, a), 1)
 	_ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _flash > 0.0:
-		_ui.draw_rect(Rect2(Vector2.ZERO, size), Color(1, 0.95, 0.85, 0.1 * _flash))
+		_ui.draw_rect(Rect2(Vector2.ZERO, size), Color(0.9, 0.87, 0.82, 0.1 * _flash))
 	if _phase == "out" and _stamp != "":
 		var good: bool = score >= PASS
 		var st: float = 1.4 - 0.4 * clampf(_phase_t / 0.12, 0.0, 1.0)
-		_ui.draw_set_transform(center + Vector2(0, -RADIUS - 90), -0.06, Vector2(st, st))
-		_text(_stamp, Vector2(0, 0), 48, Color(GOLD if good else RED, 1.0 - clampf((_phase_t - 0.3) / 0.2, 0.0, 1.0)))
+		_ui.draw_set_transform(center + Vector2(0, -RADIUS - 104), 0.0, Vector2(st, st))
+		_text(_stamp, Vector2(0, 0), 50, Color((GOLD if perfect else Gothic.PALE) if good else RED, 1.0 - clampf((_phase_t - 0.3) / 0.2, 0.0, 1.0)), 6)
 		_ui.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-func _text(t: String, at: Vector2, font_size: int, col: Color) -> void:
-	var font: Font = _ui.get_theme_font("font")
-	var w: float = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	_ui.draw_string_outline(font, at - Vector2(w * 0.5, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 6, Color(0, 0, 0, col.a))
-	_ui.draw_string(font, at - Vector2(w * 0.5, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, col)
+func _text(t: String, at: Vector2, font_size: int, col: Color, spaced: int = 0) -> void:
+	Gothic.text(_ui, at, t, font_size, col, 0.5, spaced)
 
 
 ## The strike key's short name ("SPACE"), shown in the middle of the dial.

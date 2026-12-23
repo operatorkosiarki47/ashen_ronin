@@ -40,6 +40,7 @@ var active: bool = false
 var attacker: Node  # who is swinging this (the scene's root node)
 var _already_hit: Array[Node] = []
 var _trail: float = 0.0   # 1 = fully drawn, fades to 0 after stop()
+var _seed: int = 0         # every blow smears differently
 
 
 func _ready() -> void:
@@ -63,7 +64,7 @@ func _ready() -> void:
 		circle.radius = maxf(ground_radii.x, ground_radii.y) + absf(ground_drop) + 90.0
 		shape_node.shape = circle
 		shape_node.position = Vector2.ZERO
-	material = GameFeel.unshaded()   # bright even in the dark (one shared material)
+	material = GameFeel.slash_material()   # bright even in the dark (one shared material)
 	z_index = 2
 
 
@@ -84,6 +85,7 @@ func start() -> void:
 	active = true
 	_already_hit.clear()
 	_trail = 1.0
+	_seed = (_seed + 1 + randi() % 5) % 37
 	queue_redraw()
 
 
@@ -138,52 +140,66 @@ func feet_inside(feet: Vector2) -> bool:
 
 
 # ---------------------------------------------------------------- DRAWING
+# (effects/slash.gdshader does the painting; here are only the corners.)
 func _draw() -> void:
 	if not show_trail or _trail <= 0.0:
 		return
 	var c: Color = PERIL_COLOR if unblockable else trail_color
-	var a: float = _trail
+	c.a = _trail
 	match area_kind:
 		"arc":
-			# A pale wedge, and a bright crescent along the edge: the slash.
-			draw_colored_polygon(arc_polygon(), Color(c.r, c.g, c.b, 0.13 * a))
-			var half: float = deg_to_rad(arc_half_angle)
-			draw_arc(Vector2.ZERO, arc_radius - 4.0, -half, half, 16, Color(c.r, c.g, c.b, 0.85 * a), 6.0)
-			draw_arc(Vector2.ZERO, arc_radius - 12.0, -half * 0.8, half * 0.8, 14, Color(c.r, c.g, c.b, 0.35 * a), 4.0)
+			_draw_arc_smear(c)
 		"ground":
 			# Flat on the floor, whatever way the weapon is turned.
 			draw_set_transform_matrix(global_transform.affine_inverse() * Transform2D(0.0, ground_center()))
-			var ring := _ellipse(ground_radii, 32)
-			draw_colored_polygon(ring, Color(c.r, c.g, c.b, 0.18 * a))
-			ring.append(ring[0])
-			draw_polyline(ring, Color(c.r, c.g, c.b, 0.9 * a), 4.0)
+			_draw_square(ground_radii * SQUARE, 1, c)
 			draw_set_transform_matrix(Transform2D.IDENTITY)
 		_:
 			for child in get_children():
 				if child is CollisionShape2D and child.shape != null:
-					_draw_shape(child, c, a)
+					_draw_shape(child, c)
 
 
-func _draw_shape(node: CollisionShape2D, c: Color, a: float) -> void:
+const SQUARE: float = 1.12   # (the same number as in the shader)
+
+func _draw_arc_smear(c: Color) -> void:
+	const STEPS: int = 20
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var half: float = deg_to_rad(arc_half_angle)
+	for i in STEPS + 1:
+		var t: float = float(i) / STEPS
+		var dir := Vector2.from_angle(-half + 2.0 * half * t)
+		pts.append(dir * arc_radius * 0.1)
+		pts.append(dir * arc_radius)
+		uvs.append(Vector2(t, _seed * 10.0 + 0.1))
+		uvs.append(Vector2(t, _seed * 10.0 + 1.0))
+		if i < STEPS:
+			var n: int = i * 2
+			idx.append_array([n, n + 1, n + 2, n + 1, n + 3, n + 2])
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), idx, pts, PackedColorArray([c]), uvs)
+
+
+## A square (stretched to `half`) that the shader fills: kind 1 or 2.
+func _draw_square(half: Vector2, look: int, c: Color) -> void:
+	var u: float = look * 10.0
+	var v: float = _seed * 10.0
+	draw_primitive(PackedVector2Array([Vector2(-half.x, -half.y), Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]), PackedColorArray([c]),
+		PackedVector2Array([Vector2(u, v), Vector2(u + 1.0, v), Vector2(u + 1.0, v + 1.0), Vector2(u, v + 1.0)]))
+
+
+func _draw_shape(node: CollisionShape2D, c: Color) -> void:
 	draw_set_transform(node.position, node.rotation)
-	var fill := Color(c.r, c.g, c.b, 0.2 * a)
-	var edge := Color(c.r, c.g, c.b, 0.85 * a)
 	var s: Shape2D = node.shape
 	if s is RectangleShape2D:
-		var r := Rect2(-s.size * 0.5, s.size)
-		draw_rect(r, fill)
-		draw_rect(r, edge, false, 3.0)
+		_draw_square(s.size * 0.5, 2, c)
 	elif s is CircleShape2D:
-		draw_circle(Vector2.ZERO, s.radius, fill)
-		draw_arc(Vector2.ZERO, s.radius, 0.0, TAU, 32, edge, 3.0)
+		_draw_square(Vector2(s.radius, s.radius) * SQUARE, 1, c)
 	elif s is ConvexPolygonShape2D:
-		draw_colored_polygon(s.points, fill)
+		var flat := PackedVector2Array()
+		flat.resize(s.points.size())
+		flat.fill(Vector2(40.5, 0.5))
+		draw_colored_polygon(s.points, c, flat)
 	draw_set_transform(Vector2.ZERO, 0.0)
 
-
-static func _ellipse(radii: Vector2, n: int) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in n:
-		var t: float = TAU * i / n
-		pts.append(Vector2(cos(t) * radii.x, sin(t) * radii.y))
-	return pts

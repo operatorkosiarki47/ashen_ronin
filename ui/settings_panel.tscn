@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://ui/settings_panel.gd" id="1_script"]
 
 [node name="SettingsPanel" type="VBoxContainer"]
-custom_minimum_size = Vector2(380, 0)
+custom_minimum_size = Vector2(0, 0)
 theme_override_constants/separation = 14
 script = ExtResource("1_script")
 

@@ -86,7 +86,7 @@ func run() -> void:
 	check("warden's weapon has pale outlines (%d)" % boss.weapon_outlines.size(), boss.weapon_outlines.size() >= 3)
 	boss._start_combo([[0, 0.6]])   # a slash (deflectable)
 	await wait_until(func(): return boss.time_until_impact() <= 0.15)
-	check("just before the slash lands: the outline flashes WHITE", boss.weapon_outlines[0].default_color == boss.CUE_COLOR and boss.weapon_outlines[0].width > 3.0)
+	check("just before the slash lands: the outline flashes WHITE", boss.weapon_outlines[0].default_color == boss.CUE_COLOR and boss.weapon_outlines[0].width > 2.5)
 	await wait_until(func(): return boss.state == 3 or boss.state == 0)
 	await wait_until(func(): return boss.state == 0, 200)
 	heal()

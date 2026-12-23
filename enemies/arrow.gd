@@ -36,14 +36,16 @@ func launch(from: Vector2, direction: Vector2, speed: float, damage: float, by: 
 	hitbox.attacker = by  # deflecting = facing the ARCHER, like any attack
 	if power:
 		visual.scale = Vector2(1.35, 1.35)
-		visual.modulate = Color(2.2, 1.7, 0.6)  # glowing gold
+		visual.modulate = Color(2.4, 1.15, 0.5)  # burning
 
 
 var outline_width: float = 1.5   # the orb glows on its own: no outline (0)
+var skin: String = ""            # painted as this instead ("bone_knife"); set before it enters the scene
 
 
 func _ready() -> void:
 	add_to_group("arrow")
+	preload("res://effects/figure_skin.gd").wear(self, skin if skin != "" else scene_file_path.get_file().get_basename())
 	# Bright and outlined in the dark, with a pale streak behind it: easy to read.
 	WeaponLook.make_vivid($Visual, outline_width)
 	if outline_width > 0.0:
@@ -51,7 +53,7 @@ func _ready() -> void:
 		streak.points = PackedVector2Array([Vector2(-70, 0), Vector2(-20, 0)])
 		streak.width = 3.0
 		var fade := Gradient.new()
-		fade.colors = PackedColorArray([Color(1, 0.95, 0.8, 0.0), Color(1, 0.95, 0.8, 0.55)])
+		fade.colors = PackedColorArray([Color(0.84, 0.81, 0.75, 0.0), Color(0.84, 0.81, 0.75, 0.5)])
 		streak.gradient = fade
 		streak.use_parent_material = true
 		$Visual.add_child(streak)

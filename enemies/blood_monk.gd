@@ -33,7 +33,9 @@ enum Move { PALM, KICK, SWEEP, DASH, MEDITATE }
 
 const COLOR_WINDUP := Color(1.0, 0.45, 0.25)
 const COLOR_PERIL := Color(1.0, 0.1, 0.08)
-const COLOR_CALM := Color(1.0, 0.85, 0.5)
+const COLOR_CALM := Color(0.93, 0.74, 0.5)
+const TINT_PERIL := Color(2.6, 0.4, 0.3)     # (the painted robe is dark: a tint has to burn)
+const TINT_WINDUP := Color(2.1, 1.05, 0.6)
 
 @onready var fist_pivot: Node2D = $AimPivot/FistPivot
 @onready var palm_hitbox: Hitbox = $AimPivot/PalmHitbox
@@ -63,9 +65,9 @@ func _init() -> void:
 	player_potions = 3
 	death_hint = "His palms come in chains. Watch his fists, not the rhythm."
 	color_normal = Color(0.46, 0.07, 0.08)
-	color_enraged = Color(0.6, 0.05, 0.05)
+	color_enraged = Color(1.3, 0.78, 0.7)   # (tints on the painted robe)
 	enrage_text_color = Color(1.0, 0.3, 0.2)
-	aura_color = Color(1.0, 0.55, 0.45)
+	aura_color = Color(0.86, 0.68, 0.58)
 	head_height = 100.0
 	body_center = 40.0
 	spark_size = 44.0
@@ -84,8 +86,8 @@ func _init() -> void:
 	]
 	counter_combo = [[Move.SWEEP, 0.3]]   # hit too often: he sweeps your legs
 	second_phase_name = "THE BLOOD MONK, AWAKENED"
-	second_phase_color = Color(0.62, 0.04, 0.12)
-	second_phase_aura = Color(1.0, 0.2, 0.25)
+	second_phase_color = Color(1.45, 0.66, 0.62)
+	second_phase_aura = Color(0.9, 0.36, 0.3)
 	second_phase_combos = [
 		[[Move.PALM, 0.35], [Move.PALM, 0.12], [Move.PALM, 0.3], [Move.PALM, 0.12], [Move.PALM, 0.12], [Move.KICK, 0.22], [Move.SWEEP, 0.3]],  # "Thousand palms"
 		[[Move.DASH, 0.2], [Move.PALM, 0.12], [Move.DASH, 0.15], [Move.PALM, 0.12], [Move.KICK, 0.2]],
@@ -100,6 +102,8 @@ func _setup() -> void:
 	hitboxes = [palm_hitbox, kick_hitbox, sweep_hitbox]
 	for hb in hitboxes:
 		hb.hit_landed.connect(_on_hit_landed)
+	halo.material = GameFeel.unshaded()   # the wreath smoulders by itself
+	preload("res://enemies/calm_outline.gd").calm(weapon_outlines)
 	halo.visible = false
 
 
@@ -149,11 +153,11 @@ func _process_windup(delta: float) -> void:
 		Move.MEDITATE:
 			visual.scale.y = lerpf(1.0, 0.75, p)   # sits down
 	if current_move == Move.SWEEP:
-		body.color = base_color.lerp(COLOR_PERIL, p)
+		body.color = base_color.lerp(TINT_PERIL, p)
 	elif current_move == Move.MEDITATE:
 		body.color = base_color.lerp(COLOR_CALM, p * 0.4)
 	elif current_move != Move.DASH:
-		body.color = base_color.lerp(COLOR_WINDUP, p * 0.7)
+		body.color = base_color.lerp(TINT_WINDUP, p * 0.7)
 	if current_move in [Move.PALM, Move.KICK] and current_windup - state_time > 0.12:
 		_face_player()
 	if state_time >= current_windup:
@@ -171,7 +175,7 @@ func _process_windup(delta: float) -> void:
 			Move.MEDITATE:
 				meditations += 1
 				halo.visible = true
-				GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 20), "...meditates", COLOR_CALM, 20)
+				GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 20), "...meditates", COLOR_CALM, 20)
 
 
 # ================= ATTACK =================
@@ -250,7 +254,7 @@ func _move(delta: float) -> void:
 func receive_hit(attack: Hitbox) -> String:
 	if is_meditating():
 		halo.visible = false
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 20), "DISTURBED!", Color(1.0, 0.7, 0.3), 22)
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 20), "DISTURBED!", Color(1.0, 0.7, 0.3), 22)
 		var result: String = super(attack)
 		_add_posture(meditate_break_posture)
 		if state == State.ATTACK:

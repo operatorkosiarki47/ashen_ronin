@@ -52,9 +52,9 @@ static func create(from_fox: Node, where: Vector2, delay: float) -> FoxShade:
 	rect.size = Vector2(26, 10)
 	feet.shape = rect
 	shade.add_child(feet)
-	# Looks: the fox's body, smoky and violet-tinged. NO shadow node.
+	# Looks: the fox's body, thinned to cold smoke. NO shadow node.
 	shade.visual = from_fox.visual.duplicate()
-	shade.visual.modulate = Color(0.75, 0.65, 0.95, 0.82)
+	shade.visual.modulate = Color(0.66, 0.7, 0.8, 0.82)
 	shade.visual.scale = Vector2.ONE
 	shade.visual.rotation = 0.0
 	shade.add_child(shade.visual)
@@ -89,7 +89,7 @@ static func create(from_fox: Node, where: Vector2, delay: float) -> FoxShade:
 	shade.hitbox.hit_landed.connect(shade._on_hit_landed)
 	shade.outlines = WeaponLook.make_vivid(shade.weapon_pivot)
 	shade.phase_time = -delay   # they don't all come at once
-	GameFeel.spark(shade.get_parent(), where + Vector2(0, -40), Color(0.5, 0.4, 0.7), 55.0)
+	GameFeel.spark(shade.get_parent(), where + Vector2(0, -40), Color(0.42, 0.42, 0.48), 55.0)
 	return shade
 
 
@@ -213,7 +213,7 @@ func pop(by_player: bool) -> void:
 	popped = true
 	hitbox.stop()
 	remove_from_group("fox_shade")
-	GameFeel.spark(get_parent(), global_position + Vector2(0, -40), Color(0.55, 0.45, 0.75), 60.0)
+	GameFeel.spark(get_parent(), global_position + Vector2(0, -40), Color(0.46, 0.46, 0.52), 60.0)
 	if by_player:
 		Sfx.play("vanish", -2.0)
 	var tween := create_tween()

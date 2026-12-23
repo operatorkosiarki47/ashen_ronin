@@ -103,7 +103,7 @@ func run() -> void:
 	await reset_fight()
 	results.clear()
 	await wait_until(func(): return dummy.state == 1 and dummy.state_time > 0.45)
-	check("THRUST windup: red warning, blade drawn back", dummy.body.color.r > 0.6 and dummy.body.color.g < 0.4 and dummy.weapon_pivot.position.x < -5.0)
+	check("THRUST windup: red warning, blade drawn back", dummy.body.color.r > 1.2 and dummy.body.color.r > dummy.body.color.g * 1.8 and dummy.weapon_pivot.position.x < -5.0)
 	await wait_until(func(): return dummy.time_until_impact() <= 0.07)
 	await tap("deflect")
 	await wait_for_swing_to_end()

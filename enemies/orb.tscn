@@ -17,19 +17,10 @@ color = Color(0, 0, 0, 0.3)
 polygon = PackedVector2Array(-12, 0, -8, -3, 0, -4, 8, -3, 12, 0, 8, 3, 0, 4, -8, 3)
 
 [node name="Visual" type="Node2D" parent="."]
-modulate = Color(1.3, 1.5, 2.2, 1)
-
-[node name="Glow" type="Polygon2D" parent="Visual"]
-color = Color(0.4, 0.55, 1, 0.35)
-polygon = PackedVector2Array(18, 0, 12.7, 12.7, 0, 18, -12.7, 12.7, -18, 0, -12.7, -12.7, 0, -18, 12.7, -12.7)
+modulate = Color(1.15, 1.28, 1.38, 1)
 
 [node name="Core" type="Polygon2D" parent="Visual"]
-color = Color(0.75, 0.85, 1, 1)
-polygon = PackedVector2Array(10, 0, 7, 7, 0, 10, -7, 7, -10, 0, -7, -7, 0, -10, 7, -7)
-
-[node name="Spark" type="Polygon2D" parent="Visual"]
-color = Color(1, 1, 1, 1)
-polygon = PackedVector2Array(14, 0, 3, 2, 0, 12, -2, 3, -14, 0, -3, -2, 0, -12, 2, -3)
+polygon = PackedVector2Array(-72, -30, 32, -30, 32, 30, -72, 30)
 
 [node name="Hitbox" type="Area2D" parent="."]
 collision_layer = 0

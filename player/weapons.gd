@@ -40,7 +40,7 @@ const WEAPONS := {
 		"flags": ["reckoning"],
 		"look": {"kind": "katana"},
 		"art": {"name": "Iaijutsu", "cooldown": 9.0, "text": "A lightning draw: you dash through him, untouchable, and cut for 1.8x."},
-		"trail": Color(0.7, 0.95, 1.0),
+		"trail": Color(0.72, 0.8, 0.84),
 	},
 	"odachi": {
 		"name": "Ōdachi",
@@ -63,7 +63,7 @@ const WEAPONS := {
 		"flags": ["armor", "charge"], "charge_kind": "overhead", "charge_max": 0.8, "charge_mult": 2.4,
 		"look": {"kind": "odachi"},
 		"art": {"name": "War Cry", "cooldown": 14.0, "text": "A roar that hardens you for 5 s: nothing staggers you, even between swings, and you break his stance 40% faster."},
-		"trail": Color(1.0, 0.72, 0.35),
+		"trail": Color(0.86, 0.74, 0.58),
 	},
 	"daggers": {
 		"name": "Twin Fangs",
@@ -89,7 +89,7 @@ const WEAPONS := {
 		"flags": ["bleed", "dodges", "blink"], "dodges": 2, "bleed_per_hit": 15.0, "bleed_burst": 0.07,
 		"look": {"kind": "daggers"},
 		"art": {"name": "Shadow Fang", "cooldown": 10.0, "text": "Vanish and step behind him, wherever he faces. Your next cut is a counter strike."},
-		"trail": Color(1.0, 0.3, 0.32),
+		"trail": Color(0.74, 0.5, 0.48),
 	},
 	"yari": {
 		"name": "Yari",
@@ -112,7 +112,7 @@ const WEAPONS := {
 		"flags": ["charge", "guard_push"], "charge_kind": "lunge", "charge_max": 0.6, "charge_mult": 1.9,
 		"look": {"kind": "yari"},
 		"art": {"name": "Moon Sweep", "cooldown": 10.0, "text": "Spin the spear in a full circle: hits all around you, 1.3x damage, heavy stance damage."},
-		"trail": Color(0.8, 1.0, 0.7),
+		"trail": Color(0.7, 0.76, 0.68),
 	},
 	"talisman": {
 		"name": "Ember Talisman",
@@ -136,7 +136,7 @@ const WEAPONS := {
 		"embers": 6, "ember_regen": 2.6, "bolt_damage": 9.0, "bolt_posture": 6.0,
 		"look": {"kind": "talisman"},
 		"art": {"name": "Ember Storm", "cooldown": 12.0, "text": "Your embers refill at once, and five bolts fly out in a fan."},
-		"trail": Color(1.0, 0.5, 0.12),
+		"trail": Color(0.9, 0.55, 0.28),
 	},
 	"kusarigama": {
 		"name": "Kusarigama",
@@ -159,7 +159,7 @@ const WEAPONS := {
 		"flags": ["charge", "reel"], "charge_kind": "whip", "charge_max": 0.5, "charge_mult": 2.0,
 		"look": {"kind": "kusarigama"},
 		"art": {"name": "Binding Chain", "cooldown": 13.0, "text": "Wrap the chain around him for 4 s: he winds up 35% slower and walks 30% slower."},
-		"trail": Color(0.75, 0.8, 0.95),
+		"trail": Color(0.68, 0.71, 0.78),
 	},
 	"fists": {
 		"name": "Iron Fists",
@@ -182,7 +182,7 @@ const WEAPONS := {
 		"flags": ["momentum", "guard_push"],
 		"look": {"kind": "fists"},
 		"art": {"name": "Thousand Fists", "cooldown": 11.0, "text": "A barrage of eight blows in under a second, each one building your momentum."},
-		"trail": Color(1.0, 0.85, 0.55),
+		"trail": Color(0.85, 0.77, 0.63),
 	},
 	"bow": {
 		"name": "Yumi",
@@ -205,7 +205,7 @@ const WEAPONS := {
 		"flags": ["arrows", "charge"], "charge_kind": "shot", "charge_max": 0.7, "charge_mult": 2.6,
 		"look": {"kind": "bow"},
 		"art": {"name": "Arrow Rain", "cooldown": 12.0, "text": "Loose a volley into the sky: six arrows rain down on him over a second."},
-		"trail": Color(0.9, 0.95, 0.8),
+		"trail": Color(0.78, 0.8, 0.73),
 	},
 }
 

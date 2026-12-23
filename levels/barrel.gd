@@ -9,6 +9,8 @@ extends StaticBody2D
 ##   - an explosion sets off barrels near it (chain reactions!)
 ##   - a lava vent or a falling rock sets it off too (levels/hazard.gd)
 
+const Pieces = preload("res://levels/pieces.gd")
+
 const FOOTPRINT := Vector2(34, 16)
 const HEIGHT: float = 44.0
 const FUSE: float = 0.7              # seconds from being hit to the blast
@@ -22,6 +24,8 @@ var lit: bool = false
 var exploded: bool = false
 var _fuse_left: float = 0.0
 var _t: float = 0.0
+var _body: Polygon2D
+var _spark: Node2D
 
 
 func _ready() -> void:
@@ -139,9 +143,10 @@ static func _inside(feet: Vector2, at: Vector2, radii: Vector2) -> bool:
 
 ## A black burn mark on the floor, fading away slowly.
 func _scorch(parent: Node, at: Vector2) -> void:
-	var mark := Polygon2D.new()
-	mark.polygon = _ellipse(Vector2.ZERO, Vector2(BLAST_RADII.x * 0.55, BLAST_RADII.y * 0.5), 20)
-	mark.color = Color(0.04, 0.03, 0.03, 0.6)
+	var mark := Sprite2D.new()
+	mark.texture = FlickerLight.soft_texture()
+	mark.scale = BLAST_RADII * 1.7 / 256.0
+	mark.modulate = Color(0.02, 0.018, 0.018, 0.85)
 	mark.z_index = -8
 	parent.add_child(mark)
 	mark.global_position = at
@@ -152,27 +157,33 @@ func _scorch(parent: Node, at: Vector2) -> void:
 
 
 func _draw() -> void:
-	var w: float = FOOTPRINT.x * 0.5
-	var wood := Color(0.36, 0.22, 0.13)
-	var band := Color(0.18, 0.16, 0.16)
-	draw_colored_polygon(_ellipse(Vector2(5, -2), Vector2(w * 1.3, FOOTPRINT.y * 0.7), 14), Color(0, 0, 0, 0.35))
-	# The body, slightly bulging, lit from the left.
-	var body := PackedVector2Array([Vector2(-w, -2), Vector2(-w - 3, -HEIGHT * 0.5), Vector2(-w, -HEIGHT), Vector2(w, -HEIGHT), Vector2(w + 3, -HEIGHT * 0.5), Vector2(w, -2)])
-	var flash: float = 0.0
+	draw_texture_rect(FlickerLight.soft_texture(), Rect2(-22, -12, 54, 26), false, Color(0, 0, 0, 0.75))
+	if _body == null:   # the sculpted barrel; its fuse sparks in front of it
+		_body = Pieces.make("Barrel", Vector2(0, 4))
+		add_child(_body)
+		_spark = Node2D.new()
+		_spark.material = GameFeel.unshaded()
+		_spark.draw.connect(_draw_spark)
+		add_child(_spark)
 	if lit:
-		flash = 0.5 + 0.5 * sin(_t * (14.0 + 30.0 * (1.0 - clampf(_fuse_left / FUSE, 0.0, 1.0))))
-	draw_colored_polygon(body, wood.lerp(Color(1.0, 0.35, 0.15), flash * 0.6))
-	draw_colored_polygon(PackedVector2Array([Vector2(w * 0.3, -2), Vector2(w, -2), Vector2(w + 3, -HEIGHT * 0.5), Vector2(w, -HEIGHT), Vector2(w * 0.3, -HEIGHT)]), Color(0, 0, 0, 0.25))
-	for y in [-8.0, -HEIGHT * 0.5, -HEIGHT + 6.0]:
-		draw_line(Vector2(-w - 2, y), Vector2(w + 2, y), band, 3.0)
-	# The lid, and a red mark: a warning.
-	draw_colored_polygon(_ellipse(Vector2(0, -HEIGHT), Vector2(w, 5), 12), wood.lightened(0.15))
-	var mark := Vector2(-2, -HEIGHT * 0.5 - 7)
-	draw_colored_polygon(PackedVector2Array([mark + Vector2(0, -6), mark + Vector2(5, 3), mark + Vector2(-5, 3)]), Color(0.85, 0.15, 0.08))
-	# The fuse on top: a spark while it burns.
-	draw_line(Vector2(4, -HEIGHT - 2), Vector2(9, -HEIGHT - 10), Color(0.6, 0.55, 0.4), 1.5)
-	if lit:
-		draw_circle(Vector2(9, -HEIGHT - 11), 3.0 + 2.0 * flash, Color(1.0, 0.85, 0.4, 0.95))
+		var flash: float = _flash()
+		_body.color = Color.WHITE.lerp(Color(3.2, 1.1, 0.5), flash * 0.75)
+		_spark.queue_redraw()
+
+
+func _flash() -> float:
+	return 0.5 + 0.5 * sin(_t * (14.0 + 30.0 * (1.0 - clampf(_fuse_left / FUSE, 0.0, 1.0))))
+
+
+func _draw_spark() -> void:
+	if not lit:
+		return
+	var at := Vector2(12, -HEIGHT - 6)
+	var r: float = 15.0 + 9.0 * _flash()
+	_spark.draw_texture_rect(FlickerLight.soft_texture(), Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1.0, 0.55, 0.2, 0.9))
+	for k in 5:
+		var d := Vector2.from_angle(_t * 31.0 + k * 2.4) * r * (0.4 + 0.3 * sin(_t * 47.0 + k))
+		_spark.draw_line(at, at + d, Color(1.0, 0.88, 0.55), 1.4, true)
 
 
 static func _ellipse(center: Vector2, radii: Vector2, n: int) -> PackedVector2Array:

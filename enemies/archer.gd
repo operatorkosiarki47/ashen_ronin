@@ -84,9 +84,9 @@ const PULL_ANGLE: float = 1.4
 const END_ANGLE: float = 1.2
 const HIT_ARC: float = 0.5
 
-const COLOR_DRAW := Color(0.5, 0.85, 0.4)
-const COLOR_POWER := Color(1.0, 0.85, 0.3)
-const COLOR_KICK := Color(1.0, 0.45, 0.15)
+const COLOR_DRAW := Color(1.5, 1.3, 1.05)   # (tints multiply the dark painting)
+const COLOR_POWER := Color(2.1, 1.4, 0.7)
+const COLOR_KICK := Color(1.7, 1.2, 0.85)
 const STRING_REST: float = 6.0     # bowstring nock point at rest...
 const STRING_DRAWN: float = -14.0  # ...and fully drawn
 
@@ -116,16 +116,16 @@ func _init() -> void:
 	strike_kind = "pierce"
 	heavy_blows = false
 	roar_pitch = 1.35
-	signature_color = Color(0.6, 1.0, 0.6)
+	signature_color = Color(0.75, 0.7, 0.6)
 	display_name = "THE WIND ARCHER"
 	player_potions = 3
 	short_name = "ARCHER"
 	death_hint = "Deflect his arrows. Corner him when his leap is recharging."
 	color_normal = Color(0.24, 0.29, 0.24)
-	aura_color = Color(0.7, 1.0, 0.7)
-	color_enraged = Color(0.42, 0.2, 0.12)
-	color_stagger = Color(0.55, 0.6, 0.7)
-	color_broken = Color(0.3, 0.35, 0.4)
+	aura_color = Color(0.74, 0.78, 0.82)
+	color_enraged = Color(1.0, 0.74, 0.62)   # (these tint the painting)
+	color_stagger = Color(0.72, 0.76, 0.86)
+	color_broken = Color(0.5, 0.53, 0.6)
 	enrage_text_color = Color(1.0, 0.4, 0.2)
 	head_height = 100.0
 	body_center = 36.0
@@ -153,8 +153,8 @@ func _init() -> void:
 	counter_combo = [[Move.KICK, 0.3]]   # breaking free: a quick kick
 	# ---- SECOND PHASE: "Stormborn" ----
 	second_phase_name = "THE WIND ARCHER, STORMBORN"
-	second_phase_color = Color(0.12, 0.3, 0.32)
-	second_phase_aura = Color(0.5, 1.0, 0.95)
+	second_phase_color = Color(0.66, 0.74, 0.82)
+	second_phase_aura = Color(0.62, 0.72, 0.82)
 	second_phase_combos = [
 		[[Move.RAIN, 0.5], [Move.POWER, 0.75]],                         # "Pinned": rain herds you, the power shot finds you
 		[[Move.SPREAD, 0.5], [Move.SPREAD, 0.35], [Move.SPREAD, 0.35]], # "Hail"
@@ -163,6 +163,10 @@ func _init() -> void:
 
 
 func _setup() -> void:
+	# String and arrow lie over the bow, not under it.
+	bow_string.default_color = Color(0.72, 0.68, 0.6)
+	bow_string.get_parent().move_child(bow_string, -1)
+	nocked_arrow.get_parent().move_child(nocked_arrow, -1)
 	kick_hitbox.damage = kick_damage
 	kick_hitbox.hit_landed.connect(_on_kick_landed)
 	slash_hitbox.damage = slash_damage
@@ -369,7 +373,7 @@ func _process_attack(_delta: float) -> void:
 ## Animate the bow: draw = 0.0 (relaxed) to 1.0 (fully drawn).
 func _pose_bow(draw: float) -> void:
 	var nock_x: float = lerpf(STRING_REST, STRING_DRAWN, draw)
-	bow_string.points = PackedVector2Array([Vector2(8, -26), Vector2(nock_x, 0), Vector2(8, 26)])
+	bow_string.points = PackedVector2Array([Vector2(3, -37), Vector2(nock_x, 0), Vector2(3, 37)])
 	nocked_arrow.position.x = nock_x
 	nocked_arrow.visible = draw > 0.02 and state == State.WINDUP and current_move in [Move.SHOT, Move.SPREAD, Move.POWER, Move.RAIN]
 	if draw <= 0.02:

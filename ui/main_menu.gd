@@ -3,7 +3,7 @@ extends Control
 ##
 ##   HUB         the big list: Journey, Challenges, Armory, Trophies,
 ##               Settings, Game file, Quit (each says what it is below it)
-##   JOURNEY     the eleven bosses (and the secret one) on the left; the
+##   JOURNEY     eleven votive niches (and a twelfth) on the left; the
 ##               chosen one's dossier on the right; Normal / Hard tabs
 ##   CHALLENGES  Hard mode, the Boss Rush, Modifiers (each says how to open it)
 ##   MODIFIERS   the twists, switched on and off
@@ -58,6 +58,8 @@ const Kit = preload("res://ui/menu_kit.gd")
 const MenuItem = preload("res://ui/menu_item.gd")
 const Backdrop = preload("res://ui/menu_backdrop.gd")
 const BossCardScript = preload("res://ui/boss_card.gd")
+const Gothic = preload("res://ui/gothic.gd")
+const Portrait = preload("res://ui/boss_portrait.gd")
 const AchievementList = preload("res://effects/achievements.gd")
 
 var backdrop: Control
@@ -83,7 +85,7 @@ var quit_button: Button
 var _status: Label
 
 # JOURNEY
-var fights: VBoxContainer
+var fights: GridContainer
 var fight_buttons: Dictionary = {}   # arena scene -> its row
 var warden_button: Button
 var archer_button: Button
@@ -92,7 +94,7 @@ var hard_mode: bool = false
 var hard_toggle: Button              # the HARD tab
 var normal_tab: Button
 var _shown_fight: Array = []
-var _d_sigil: Control
+var _d_portrait: TextureRect
 var _d_name: Label
 var _d_place: Label
 var _d_lore: Label
@@ -109,6 +111,7 @@ var _challenge_text: Label
 var _mod_boxes: Dictionary = {}
 var _ultimate_box: CheckBox
 var _mod_total: Label
+var _mod_arch: Control
 
 # ARMORY / SETTINGS / TROPHIES
 var character_panel: VBoxContainer
@@ -309,7 +312,7 @@ func _on_enter(screen_name: String) -> void:
 			Kit.set_hints(hints, [["↑↓", "Move"], ["Enter", "Choose"]])
 			_refresh_hub()
 		"journey":
-			Kit.set_hints(hints, [["↑↓", "Choose foe"], ["Enter", "Fight"], ["Tab", "Normal / Hard"], back_hint])
+			Kit.set_hints(hints, [["←↑↓→", "Choose foe"], ["Enter", "Fight"], ["Tab", "Normal / Hard"], back_hint])
 			refresh()
 		"challenges":
 			Kit.set_hints(hints, [["←→", "Move"], ["Enter", "Choose"], back_hint])
@@ -350,50 +353,32 @@ func _input(event: InputEvent) -> void:
 			_set_hard(not hard_mode)
 
 
-## Vignette and grain, like the arenas (lighter: menus must read clearly).
+## A soft glow around the brightest things.
 func _add_screen_fx() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 4
-	var fx := ColorRect.new()
-	fx.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://effects/post_fx.gdshader")
-	mat.set_shader_parameter("vignette", 0.4)
-	mat.set_shader_parameter("saturation", 0.9)
-	mat.set_shader_parameter("tint", Color(1, 0.96, 0.92))
-	fx.material = mat
-	layer.add_child(fx)
-	add_child(layer)
-	GameFeel.add_glow(self)
+	GameFeel.add_glow(self)   # (the painting has its own dark edges; the words stay clear)
 
 
 # ============================ HUB ============================
 func _build_hub() -> void:
 	hub = _new_screen("hub")
 	var col := VBoxContainer.new()
-	col.position = Vector2(130, 70)
-	col.custom_minimum_size = Vector2(720, 0)
+	col.position = Vector2(110, 84)
+	col.custom_minimum_size = Vector2(760, 0)
 	col.add_theme_constant_override("separation", 0)
 	hub.add_child(col)
-	# The logo: a red seal with 灰 ("ash"), the name, a line of verse.
+	# The name, cut in stone, over a bramble; a line of verse.
 	var logo := Control.new()
 	logo.name = "Logo"
-	logo.custom_minimum_size = Vector2(720, 230)
+	logo.custom_minimum_size = Vector2(760, 232)
 	logo.draw.connect(func():
-		var bf: Font = Kit.brush_font()
-		logo.draw_rect(Rect2(6, 34, 92, 92), Color(0.62, 0.07, 0.05))
-		logo.draw_rect(Rect2(10, 38, 84, 84), Color(0.9, 0.75, 0.55, 0.9), false, 2.0)
-		logo.draw_string(bf, Vector2(12, 112), "灰", HORIZONTAL_ALIGNMENT_LEFT, -1, 80, Color(0.97, 0.9, 0.8))
-		var tf: Font = Kit.title_font()
-		logo.draw_string(tf, Vector2(124, 116), "ASHEN RONIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 92, Color(0, 0, 0, 0.75))
-		logo.draw_string(tf, Vector2(120, 110), "ASHEN RONIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 92, Kit.GOLD)
-		Kit.ornament(logo, Vector2(124, 148), Vector2(690, 148))
-		logo.draw_string(tf, Vector2(126, 186), "Eleven masters. One blade. No mercy.", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Kit.ASH))
+		Kit.thorn_line(logo, Vector2(390, 138), 720.0)
+		logo.draw_string_outline(Gothic.font(2, true), Vector2(38, 188), "Eleven masters.  One blade.  No mercy.", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, 6, Color(0.02, 0.02, 0.024, 0.8))
+		logo.draw_string(Gothic.font(2, true), Vector2(38, 188), "Eleven masters.  One blade.  No mercy.", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Kit.ASH))
+	logo.add_child(Kit.gold_text("ASHEN RONIN", 92, Vector2(32, 96)))
 	col.add_child(logo)
 	buttons = VBoxContainer.new()
 	buttons.name = "Buttons"
-	buttons.add_theme_constant_override("separation", 2)
+	buttons.add_theme_constant_override("separation", 4)
 	col.add_child(buttons)
 	journey_item = _hub_item("JOURNEY", "Face the eleven, in any order.", func(): go("journey"))
 	journey_item.name = "JourneyButton"
@@ -402,7 +387,7 @@ func _build_hub() -> void:
 	armory_item = _hub_item("ARMORY", "", func(): go("armory"))
 	armory_item.name = "CharacterButton"
 	character_button = armory_item
-	trophies_item = _hub_item("TROPHIES", "Every deed, written down.", func(): go("trophies"))
+	trophies_item = _hub_item("TROPHIES", "Every deed, one candle.", func(): go("trophies"))
 	trophies_item.name = "AchievementButton"
 	achievement_button = trophies_item
 	settings_button = _hub_item("SETTINGS", "Sound, comfort and controls.", func(): go("settings"))
@@ -416,9 +401,9 @@ func _build_hub() -> void:
 	quit_button = _hub_item("QUIT", "Leave the ash behind.", func(): get_tree().quit())
 	quit_button.name = "QuitButton"
 	# Bottom left: where you stand.
-	_status = Kit.label("", 19, Kit.ASH)
+	_status = Kit.label("", 21, Kit.ASH)
 	_status.name = "Status"
-	_status.position = Vector2(134, size.y - 64)
+	_status.position = Vector2(146, size.y - 66)
 	hub.add_child(_status)
 
 
@@ -426,8 +411,8 @@ func _hub_item(title: String, subtitle: String, action: Callable) -> Button:
 	var b = MenuItem.new()
 	b.title = title
 	b.subtitle = subtitle
-	b.font_size = 40
-	b.custom_minimum_size = Vector2(620, 80)
+	b.font_size = 42
+	b.custom_minimum_size = Vector2(700, 88)
 	b.pressed.connect(action)
 	buttons.add_child(b)
 	return b
@@ -451,14 +436,14 @@ func _refresh_hub() -> void:
 # ============================ JOURNEY ============================
 func _build_journey() -> void:
 	var s: Control = _new_screen("journey")
-	var head: Control = Kit.header("THE JOURNEY", "旅", "Eleven foes, weakest to strongest. Face them in any order.")
-	head.position = Vector2(120, 34)
+	var head: Control = Kit.header("THE JOURNEY", "旅", "Eleven foes, weakest to strongest.  A candle burns for each one still alive.")
+	head.position = Vector2(84, 34)
 	head.size = Vector2(900, 118)
 	s.add_child(head)
-	# Normal / Hard tabs.
+	# Normal / Hard.
 	var tabs := HBoxContainer.new()
-	tabs.position = Vector2(120, 172)
-	tabs.add_theme_constant_override("separation", 8)
+	tabs.position = Vector2(694, 56)
+	tabs.add_theme_constant_override("separation", 14)
 	s.add_child(tabs)
 	normal_tab = _tab("NORMAL")
 	normal_tab.name = "NormalTab"
@@ -466,46 +451,43 @@ func _build_journey() -> void:
 	hard_toggle = _tab("HARD")
 	hard_toggle.name = "HardToggle"
 	tabs.add_child(hard_toggle)
+	hard_toggle.draw.connect(func():
+		if hard_toggle.disabled:
+			Kit.padlock(hard_toggle, Vector2(hard_toggle.size.x - 16, hard_toggle.size.y * 0.5 - 1), 9.0, Kit.DIM))
 	normal_tab.pressed.connect(func(): _set_hard(false))
 	hard_toggle.pressed.connect(func(): _set_hard(true))
-	# The list of foes.
-	var list_panel := PanelContainer.new()
-	var ls: StyleBoxFlat = Kit.panel_style(false, 0.72)
-	ls.set_content_margin_all(10)
-	list_panel.add_theme_stylebox_override("panel", ls)
-	list_panel.position = Vector2(120, 226)
-	list_panel.custom_minimum_size = Vector2(700, 0)
-	s.add_child(list_panel)
-	fights = VBoxContainer.new()
+	# Twelve niches in the wall.
+	fights = GridContainer.new()
 	fights.name = "Fights"
-	fights.add_theme_constant_override("separation", 2)
-	list_panel.add_child(fights)
+	fights.columns = 6
+	fights.position = Vector2(84, 186)
+	fights.add_theme_constant_override("h_separation", 13)
+	fights.add_theme_constant_override("v_separation", 22)
+	s.add_child(fights)
 	for i in FIGHTS.size():
 		var fight: Array = FIGHTS[i]
 		var card = BossCardScript.new()
 		card.rank = i + 1
 		card.fight_name = fight[0]
 		card.difficulty = fight[4]
-		card.custom_minimum_size = Vector2(680, 54)
+		card.arena = fight[2]
+		card.gallery = self
+		card.custom_minimum_size = Vector2(152, 366)
 		card.pressed.connect(func(): _on_card_pressed(i))
 		card.focus_entered.connect(func(): _show_dossier(fight))
 		fights.add_child(card)
 		fight_buttons[fight[2]] = card
 	warden_button = fight_buttons[WARDEN_ARENA]
 	archer_button = fight_buttons[ARCHER_ARENA]
-	# The secret foe, set apart under a thin rule.
-	var rule := Control.new()
-	rule.custom_minimum_size = Vector2(0, 14)
-	rule.draw.connect(func(): Kit.ornament(rule, Vector2(40, 7), Vector2(rule.size.x - 40, 7)))
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	list_panel.get_child(0).add_child(rule)
 	secret_card = BossCardScript.new()
 	secret_card.name = "SecretCard"
 	secret_card.secret = true
 	secret_card.rank = 0
 	secret_card.fight_name = SECRET_FIGHT[0]
 	secret_card.difficulty = SECRET_FIGHT[4]
-	secret_card.custom_minimum_size = Vector2(680, 54)
+	secret_card.arena = SECRET_FIGHT[2]
+	secret_card.gallery = self
+	secret_card.custom_minimum_size = Vector2(152, 366)
 	secret_card.pressed.connect(func():
 		var run: Node = get_node("/root/Run")
 		run.mode = "normal"
@@ -513,87 +495,106 @@ func _build_journey() -> void:
 		start(SECRET_FIGHT[2]))
 	secret_card.focus_entered.connect(func(): _show_dossier(SECRET_FIGHT))
 	fights.add_child(secret_card)
-	# The dossier.
-	var d := PanelContainer.new()
+	_build_dossier(s)
+
+
+## The right-hand page: his likeness in a tall arch, and what is known of him.
+func _build_dossier(s: Control) -> void:
+	var d := Control.new()
 	d.name = "Dossier"
-	d.add_theme_stylebox_override("panel", Kit.panel_style(true, 0.8))
-	d.position = Vector2(860, 226)
-	d.custom_minimum_size = Vector2(940, 724)
+	d.position = Vector2(1106, 34)
+	d.size = Vector2(752, 930)
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	s.add_child(d)
-	var dcol := VBoxContainer.new()
-	dcol.add_theme_constant_override("separation", 6)
-	d.add_child(dcol)
-	var top := HBoxContainer.new()
-	dcol.add_child(top)
-	var names := VBoxContainer.new()
-	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	names.add_theme_constant_override("separation", 2)
-	top.add_child(names)
-	_d_name = Kit.label("", 50, Kit.PAPER)
-	_d_name.add_theme_font_override("font", Kit.title_font())
-	names.add_child(_d_name)
+	d.add_child(Gothic.soot(Rect2(-50, -30, 850, 990), 0.62, Vector2(110, 90)))
+	_d_name = Kit.label("", 46, Kit.PAPER)
+	_d_name.add_theme_font_override("font", Gothic.font(2))
+	_d_name.position = Vector2(0, 8)
+	d.add_child(_d_name)
 	_d_place = Kit.label("", 24, Kit.GOLD)
-	names.add_child(_d_place)
+	_d_place.position = Vector2(3, 70)
+	d.add_child(_d_place)
+	var bramble := Control.new()
+	bramble.draw.connect(func(): Kit.thorn_line(bramble, Vector2(376, 122), 740.0))
+	d.add_child(bramble)
+	# his arch
+	var niche := Control.new()
+	niche.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	niche.position = Vector2(0, 158)
+	niche.size = Vector2(318, 634)
+	d.add_child(niche)
+	Kit.frame_hot(Kit.frame(niche, {"shape": 1, "wall": 20.0, "sharp": 1.02, "seed": 0.31, "fill": Color(0.05, 0.05, 0.056, 0.96)}), 0.35)
+	var hold := Control.new()
+	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hold.clip_contents = true
+	hold.position = Vector2(20, 24)
+	hold.size = Vector2(278, 606)
+	niche.add_child(hold)
+	_d_portrait = Portrait.new()
+	_d_portrait.position = Vector2(-86, 16)
+	_d_portrait.size = Vector2(450, 611)
+	hold.add_child(_d_portrait)
+	var sill := Control.new()
+	sill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sill.draw.connect(func(): Kit.draw_prop(sill, "Ledge", Vector2(159, 636), 2.85))
+	niche.add_child(sill)
+	# what is known
+	var page := VBoxContainer.new()
+	page.position = Vector2(352, 156)
+	page.size = Vector2(400, 640)
+	page.custom_minimum_size = Vector2(400, 0)
+	page.add_theme_constant_override("separation", 20)
+	d.add_child(page)
 	_d_danger = Control.new()
 	_d_danger.custom_minimum_size = Vector2(0, 40)
 	_d_danger.draw.connect(_draw_danger)
-	names.add_child(_d_danger)
-	_d_sigil = Control.new()
-	_d_sigil.custom_minimum_size = Vector2(250, 230)
-	_d_sigil.draw.connect(_draw_sigil)
-	top.add_child(_d_sigil)
-	_d_lore = Kit.label("", 22, Kit.ASH, true)
-	_d_lore.custom_minimum_size = Vector2(880, 0)
-	dcol.add_child(_d_lore)
-	var orn := Control.new()
-	orn.custom_minimum_size = Vector2(0, 26)
-	orn.draw.connect(func(): Kit.ornament(orn, Vector2(0, 13), Vector2(orn.size.x, 13)))
-	dcol.add_child(orn)
+	page.add_child(_d_danger)
+	_d_lore = Kit.label("", 27, Color(0.76, 0.735, 0.695), true)
+	_d_lore.add_theme_font_override("font", Gothic.font(0, true))
+	_d_lore.custom_minimum_size = Vector2(400, 0)
+	page.add_child(_d_lore)
 	_d_info = VBoxContainer.new()
-	_d_info.add_theme_constant_override("separation", 8)
-	_d_info.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	dcol.add_child(_d_info)
-	var bottom := HBoxContainer.new()
-	dcol.add_child(bottom)
-	var controls := Kit.label("", 15, Color(Kit.ASH, 0.8), true)
-	controls.name = "Controls"
-	controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var settings: Node = get_node_or_null("/root/Settings")
-	if settings != null and settings.has_method("controls_hint"):
-		controls.text = settings.controls_hint()
-	bottom.add_child(controls)
+	_d_info.add_theme_constant_override("separation", 16)
+	page.add_child(_d_info)
 	fight_button = MenuItem.new()
 	fight_button.name = "FightButton"
 	fight_button.title = "FIGHT"
 	fight_button.prominent = true
-	fight_button.font_size = 44
-	fight_button.custom_minimum_size = Vector2(250, 76)
+	fight_button.font_size = 46
+	fight_button.position = Vector2(126, 818)
+	fight_button.custom_minimum_size = Vector2(500, 86)
 	fight_button.pressed.connect(func():
 		if _shown_fight == SECRET_FIGHT:
 			secret_card.pressed.emit()
 		elif not _shown_fight.is_empty():
 			_on_card_pressed(FIGHTS.find(_shown_fight)))
-	bottom.add_child(fight_button)
-	# The red SLAIN stamp, over the dossier's corner.
+	d.add_child(fight_button)
+	var controls := Kit.label("", 17, Color(0.56, 0.545, 0.52), false)
+	controls.name = "Controls"
+	controls.position = Vector2(84, 972)
+	var settings: Node = get_node_or_null("/root/Settings")
+	if settings != null and settings.has_method("controls_hint"):
+		controls.text = settings.controls_hint()
+	s.add_child(controls)
+	# SLAIN: a stroke of old blood across the arch.
 	_d_stamp = Control.new()
 	_d_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_d_stamp.position = Vector2(1500, 560)
+	_d_stamp.position = Vector2(159, 690)
 	_d_stamp.draw.connect(func():
-		_d_stamp.draw_set_transform(Vector2.ZERO, -0.2)
-		var c := Color(Kit.BLOOD_HOT, 0.85)
-		_d_stamp.draw_rect(Rect2(-110, -40, 220, 80), c, false, 5.0)
-		_d_stamp.draw_rect(Rect2(-102, -32, 204, 64), c, false, 2.0)
-		_d_stamp.draw_string(Kit.title_font(), Vector2(-88, 18), "SLAIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 52, c))
-	s.add_child(_d_stamp)
+		_d_stamp.draw_set_transform(Vector2.ZERO, -0.09)
+		Gothic.stroke(_d_stamp, -176, 182, 0, 66, Color(Gothic.BLOOD, 0.92), 4.0)
+		Gothic.stroke(_d_stamp, -150, 130, 6, 26, Color(Gothic.BLOOD_WET, 0.4), 9.0)
+		Gothic.text(_d_stamp, Vector2(4, 14), "SLAIN", 40, Gothic.BONE, 0.5, 8))
+	d.add_child(_d_stamp)
 
 
 func _tab(word: String) -> Button:
 	var b := Button.new()
 	b.text = word
 	b.toggle_mode = true
-	b.custom_minimum_size = Vector2(160, 42)
-	b.add_theme_font_size_override("font_size", 20)
+	b.custom_minimum_size = Vector2(178, 50)
 	b.focus_mode = Control.FOCUS_NONE
+	Kit.dress(b, 25)
 	return b
 
 
@@ -614,21 +615,22 @@ func _set_hard(on: bool) -> void:
 
 func _show_hard_locked() -> void:
 	_d_info.get_children().map(func(c): c.queue_free())
-	_info_line("HARD MODE is closed.", "Slay a boss first: then he can be fought again, faster and fiercer.", Kit.BLOOD_HOT)
+	_info_line("Hard mode is closed", "Slay a boss first: then he can be fought again, faster and fiercer.", Kit.BLOOD_HOT)
 
 
-## Give every row the right state (next / open / slain / locked).
+## Give every niche the right state (next / open / slain / locked).
 ## HARD view: only the bosses you've beaten are open; slain = beaten on hard.
 func refresh() -> void:
 	_refresh_hub()
 	var any_win: bool = slain_count() > 0
-	normal_tab.set_pressed_no_signal(not hard_mode)
-	hard_toggle.set_pressed_no_signal(hard_mode)
-	hard_toggle.text = "HARD" if any_win else "HARD  🔒"
 	hard_toggle.disabled = not any_win
 	if not any_win:
 		hard_mode = false
-	fights.modulate = Color(1.0, 0.8, 0.76) if hard_mode else Color.WHITE
+	normal_tab.set_pressed_no_signal(not hard_mode)
+	hard_toggle.set_pressed_no_signal(hard_mode)
+	normal_tab.queue_redraw()
+	hard_toggle.queue_redraw()
+	fights.modulate = Color(1.0, 0.86, 0.82) if hard_mode else Color.WHITE
 	var next_marked := false
 	var trials: Array = _progress().totals.get("trials", [])
 	for i in FIGHTS.size():
@@ -660,7 +662,7 @@ func refresh() -> void:
 		_show_dossier(_shown_fight)
 
 
-## The row to start on: the next boss to beat (or the first, if all are slain).
+## The niche to start on: the next boss to beat (or the first, if all are slain).
 func next_card() -> Button:
 	for fight in FIGHTS:
 		if fight_buttons[fight[2]].state == BossCardScript.State.NEXT:
@@ -680,12 +682,14 @@ func _on_card_pressed(index: int) -> void:
 
 ## The right-hand page: who he is, where, how dangerous, your best, his trial.
 func _show_dossier(fight: Array) -> void:
+	if _shown_fight != fight or _d_portrait.key == "":
+		_d_portrait.show_boss(fight[2], self)
 	_shown_fight = fight
 	var secret: bool = fight == SECRET_FIGHT
 	var arena: String = fight[2]
 	var locked: bool = hard_mode and not secret and not _progress().is_defeated(arena)
 	_d_name.text = fight[0]
-	_d_name.add_theme_color_override("font_color", Color(1.0, 0.5, 0.42) if secret else Kit.PAPER)
+	_d_name.add_theme_color_override("font_color", Color(0.86, 0.52, 0.44) if secret else Kit.PAPER)
 	_d_place.text = ("Fought in %s" % fight[1]) + ("   ·   HARD" if hard_mode and not secret else "")
 	_d_lore.text = "\u201C%s\u201D" % LORE.get(arena, ["", ""])[1]
 	for c in _d_info.get_children():
@@ -694,9 +698,8 @@ func _show_dossier(fight: Array) -> void:
 	if locked:
 		_info_line("Closed", "Beat him on normal first: then his hard version opens.", Kit.BLOOD_HOT)
 	else:
-		_info_line("Potions", "%d for this fight" % potions)
 		var best: Dictionary = _progress().record(arena, hard_mode and not secret)
-		_info_line("Best", "—" if best.is_empty() else "%s   ·   rank %s" % [_progress().format_time(float(best.time)), best.rank])
+		_info_line("Your best", "Never beaten" if best.is_empty() else "%s   ·   rank %s" % [_progress().format_time(float(best.time)), best.rank], Kit.ASH if best.is_empty() else Kit.PAPER)
 		if not secret and not hard_mode:
 			var hard_best: Dictionary = _progress().record(arena, true)
 			if not hard_best.is_empty():
@@ -710,73 +713,54 @@ func _show_dossier(fight: Array) -> void:
 				_info_line("Trial", "Beat him with the %s to earn \u201C%s\u201D" % [wname, trial[1]])
 		var knows: Array = (load("res://enemies/boss_mind.gd") as GDScript).describe(_progress().mind_state(arena.get_file().get_basename().trim_suffix("_arena")))
 		if not knows.is_empty():
-			_info_line("He knows", ", ".join(knows), Color(0.78, 0.68, 1.0))
+			_info_line("He knows", ", ".join(knows), Color(0.77, 0.72, 0.8))
+		_info_line("Potions", "%d for this fight" % potions)
 		if hard_mode and not secret:
-			_info_line("Hard", "Faster attacks, a tougher foe, harder hits.", Color(1.0, 0.6, 0.5))
+			_info_line("Hard", "Faster attacks, a tougher foe, harder hits.", Kit.BLOOD_HOT)
 		if secret:
-			_info_line("Secret", "Not on the ladder. He waits all the same.", Color(1.0, 0.5, 0.42))
+			_info_line("Secret", "Not on the ladder. He waits all the same.", Color(0.86, 0.52, 0.44))
 	var slain: bool = (_progress().is_defeated_hard(arena) if hard_mode else _progress().is_defeated(arena)) if not secret else not _progress().record(arena, false).is_empty()
 	_d_stamp.visible = slain
+	_d_portrait.look("darken", 0.0 if locked else (0.62 if slain else 1.12))
+	_d_portrait.look("mute", 0.95 if slain else 0.3)
 	fight_button.locked = locked
 	fight_button.queue_redraw()
-	_d_sigil.queue_redraw()
 	_d_danger.queue_redraw()
-	_d_stamp.queue_redraw()
 
 
 func _info_line(what: String, text: String, color: Color = Kit.PAPER) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	var k := Kit.label(what.to_upper(), 16, Kit.GOLD_DIM)
-	k.custom_minimum_size = Vector2(170, 0)
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override("separation", 0)
+	var k := Kit.label(what.to_upper(), 18, Kit.GOLD_DIM.lightened(0.08))
+	k.add_theme_font_override("font", Gothic.font(3))
 	row.add_child(k)
-	var v := Kit.label(text, 22, color, true)
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := Kit.label(text, 25, color, true)
+	v.custom_minimum_size = Vector2(400, 0)
 	row.add_child(v)
 	_d_info.add_child(row)
-
-
-## The foe's seal: an ink circle and his kanji, big.
-func _draw_sigil() -> void:
-	if _shown_fight.is_empty():
-		return
-	var c: Vector2 = _d_sigil.size * 0.5 + Vector2(10, 0)
-	var secret: bool = _shown_fight == SECRET_FIGHT
-	Kit.enso(_d_sigil, c, 98.0, Color(Kit.BLOOD, 0.9) if not secret else Color(0.9, 0.2, 0.15), 16.0)
-	var kanji: String = LORE.get(_shown_fight[2], ["?", ""])[0]
-	var bf: Font = Kit.brush_font()
-	var sz: int = 120
-	var tw: float = bf.get_string_size(kanji, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
-	_d_sigil.draw_string(bf, c + Vector2(-tw * 0.5 + 4, sz * 0.36 + 4), kanji, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(0, 0, 0, 0.6))
-	_d_sigil.draw_string(bf, c + Vector2(-tw * 0.5, sz * 0.36), kanji, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Kit.PAPER)
 
 
 func _draw_danger() -> void:
 	if _shown_fight.is_empty():
 		return
-	var f: Font = Kit.title_font()
-	_d_danger.draw_string(f, Vector2(0, 28), "DANGER", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Kit.GOLD_DIM)
+	Gothic.text(_d_danger, Vector2(0, 29), "DANGER", 17, Kit.GOLD_DIM.lightened(0.08), 0.0, 3)
 	var d: int = _shown_fight[4] + (1 if hard_mode and _shown_fight != SECRET_FIGHT else 0)
 	for i in 6 if hard_mode else 5:
-		var c := Vector2(104 + i * 28, 22)
-		if i < d:
-			Kit.diamond(_d_danger, c, 10.0, Kit.BLOOD_HOT if i < 5 else Color(1.0, 0.75, 0.3))
-		else:
-			Kit.diamond(_d_danger, c, 10.0, Color(0.45, 0.36, 0.32), false, 1.5)
+		Kit.thorn(_d_danger, Vector2(136 + i * 42, 20), 21.0, i < d, Color(0.66, 0.24, 0.17) if i < 5 else Color(0.85, 0.5, 0.25))
 
 
 # ============================ CHALLENGES ============================
 func _build_challenges() -> void:
 	var s: Control = _new_screen("challenges")
 	var head: Control = Kit.header("CHALLENGES", "試", "For those who have already won once.")
-	head.position = Vector2(120, 34)
+	head.position = Vector2(110, 34)
 	head.size = Vector2(900, 118)
 	s.add_child(head)
 	var row := HBoxContainer.new()
-	row.position = Vector2(120, 250)
-	row.add_theme_constant_override("separation", 34)
+	row.position = Vector2(130, 186)
+	row.add_theme_constant_override("separation", 80)
 	s.add_child(row)
-	hard_tile = _tile("HARD MODE", "難", "Fight the bosses you have slain again: faster, tougher, crueller.", func():
+	hard_tile = _tile("HARD MODE", "SignHard", "Fight the bosses you have slain again: faster, tougher, crueller.", func():
 		_history.append("challenges")
 		Kit.play(self, "ui_select", -10.0)
 		hard_mode = true
@@ -784,33 +768,34 @@ func _build_challenges() -> void:
 		_set_hard(true))
 	hard_tile.name = "HardTile"
 	row.add_child(hard_tile)
-	rush_button = _tile("BOSS RUSH", "連", "All eleven, one after another. Potions carry over. One death ends it.", func():
+	rush_button = _tile("BOSS RUSH", "SignRush", "All eleven, one after another. Potions carry over. One death ends it.", func():
 		get_node("/root/Sfx").play("deflect", -4.0, 0.0, 0.6)
 		get_tree().change_scene_to_file(get_node("/root/Run").start_rush()))
 	rush_button.name = "RushButton"
 	row.add_child(rush_button)
-	modifier_button = _tile("MODIFIERS", "呪", "Curse your next fights. Each twist raises your rank.", func(): go("modifiers"))
+	modifier_button = _tile("MODIFIERS", "SignCurse", "Curse your next fights. Each twist raises your rank.", func(): go("modifiers"))
 	modifier_button.name = "ModifierButton"
 	row.add_child(modifier_button)
-	_challenge_text = Kit.label("", 22, Kit.ASH, true)
-	_challenge_text.position = Vector2(124, 830)
-	_challenge_text.custom_minimum_size = Vector2(1660, 0)
+	_challenge_text = Kit.label("", 24, Kit.ASH, true)
+	_challenge_text.position = Vector2(130, 992)
+	_challenge_text.custom_minimum_size = Vector2(1100, 0)
 	s.add_child(_challenge_text)
 
 
-## A big tile: its seal, its name, what it is, and (when closed) how to open it.
-func _tile(title: String, kanji: String, text: String, action: Callable) -> Button:
+## A tall niche: its relic, its name, what it is, and (when closed) how to open it.
+func _tile(title: String, sign: String, text: String, action: Callable) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(530, 520)
+	b.custom_minimum_size = Vector2(500, 760)
 	b.flat = true
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for st in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
 		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 	b.set_meta("title", title)
-	b.set_meta("kanji", kanji)
+	b.set_meta("sign", sign)
 	b.set_meta("text", text)
 	b.set_meta("lock", "")
 	b.set_meta("extra", "")
+	var frame: Node2D = Kit.frame(b, {"shape": 1, "wall": 26.0, "sharp": 0.95, "seed": fmod(title.length() * 0.27, 1.0), "fill": Color(0.045, 0.045, 0.05, 0.96)})
 	b.pressed.connect(func():
 		if b.get_meta("lock") != "":
 			Kit.play(self, "ui_back", -6.0)
@@ -819,43 +804,59 @@ func _tile(title: String, kanji: String, text: String, action: Callable) -> Butt
 	b.mouse_entered.connect(func():
 		if not b.has_focus():
 			b.grab_focus())
+	var light := func(to: float):
+		b.create_tween().tween_method(func(v: float):
+			b.set_meta("hot", v)
+			Kit.frame_hot(frame, v * (0.3 if b.get_meta("lock") != "" else 1.0))
+			b.queue_redraw(), float(b.get_meta("hot", 0.0)), to, 0.18)
 	b.focus_entered.connect(func():
 		Kit.play(self, "ui_move", -12.0)
-		b.queue_redraw())
-	b.focus_exited.connect(b.queue_redraw)
+		light.call(1.0))
+	b.focus_exited.connect(func(): light.call(0.0))
 	b.draw.connect(func(): _draw_tile(b))
+	var candles := Control.new()
+	candles.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	candles.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	candles.draw.connect(func():
+		var open: bool = b.get_meta("lock") == ""
+		var t: float = Time.get_ticks_msec() / 1000.0
+		Kit.draw_prop(candles, "Ledge", Vector2(b.size.x * 0.5, b.size.y), 4.3)
+		for c in [[24.0, 60.0], [52.0, 36.0], [b.size.x - 26.0, 48.0]]:
+			Kit.candle(candles, Vector2(c[0], b.size.y - 16.0), c[1], open, t, c[1] * 0.1)
+		candles.get_tree().process_frame.connect(candles.queue_redraw, CONNECT_ONE_SHOT))
+	b.add_child(candles)
 	return b
 
 
 func _draw_tile(b: Button) -> void:
 	var w: float = b.size.x
 	var h: float = b.size.y
-	var hot: bool = b.has_focus()
+	var hot: float = b.get_meta("hot", 0.0)
 	var locked: bool = b.get_meta("lock") != ""
-	b.draw_rect(Rect2(Vector2.ZERO, b.size), Color(0.04, 0.03, 0.033, 0.86))
-	if hot:
-		b.draw_rect(Rect2(Vector2.ZERO, b.size), Color(0.3, 0.03, 0.03, 0.35))
-	b.draw_rect(Rect2(Vector2.ZERO, b.size), Kit.GOLD if hot else Color(Kit.GOLD_DIM, 0.5), false, 2.0 if hot else 1.0)
-	var c := Vector2(w * 0.5, 170)
-	Kit.enso(b, c, 112.0, Color(Kit.BLOOD, 0.9 if not locked else 0.3), 15.0)
-	var bf: Font = Kit.brush_font()
-	var k: String = b.get_meta("kanji")
-	var tw: float = bf.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1, 130).x
-	b.draw_string(bf, c + Vector2(-tw * 0.5, 46), k, HORIZONTAL_ALIGNMENT_LEFT, -1, 130, Kit.PAPER if not locked else Kit.DIM)
-	var tf: Font = Kit.title_font()
+	if hot > 0.01 and not locked:
+		Kit.ember_glow(b, Vector2(w * 0.5, 290), Vector2(250, 260), 0.34 * hot)
+	var tint: float = (0.5 if locked else 0.85) + 0.2 * hot
+	Kit.draw_prop(b, b.get_meta("sign"), Vector2(w * 0.5, 446), 3.5 if b.get_meta("sign") != "SignHard" else 3.2, Color(tint, tint, tint))
+	if b.get_meta("sign") == "SignRush" and not locked:   # the wheel's candles burn
+		var t: float = Time.get_ticks_msec() / 1000.0
+		for i in 6:
+			var a: float = PI * (0.06 + 0.176 * i)
+			var top: float = 11.0 + (i * 5 % 4) * 1.6
+			Kit.ember_glow(b, Vector2(w * 0.5, 446) + Vector2(cos(a) * 29.0, -37.5 + sin(a) * 8.6 - top) * 3.5, Vector2(30, 36), 0.55 + 0.1 * sin(t * 6.0 + i * 2.0))
 	var title: String = b.get_meta("title")
-	var t_w: float = tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
-	if hot and not locked:
-		Kit.brush_stroke(b, Rect2(w * 0.5 - t_w * 0.5 - 24, 318, t_w + 60, 40), Color(Kit.BLOOD, 0.85), hash(title))
-	b.draw_string(tf, Vector2(w * 0.5 - t_w * 0.5, 352), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Kit.PAPER if not locked else Kit.DIM)
-	var y: float = 400.0
-	var text: String = b.get_meta("text")
-	b.draw_multiline_string(tf, Vector2(34, y), text, HORIZONTAL_ALIGNMENT_CENTER, w - 68, 19, -1, Kit.ASH if not locked else Kit.DIM)
-	var extra: String = b.get_meta("extra")
+	var tw: float = Gothic.font(5).get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
+	if hot > 0.01 and not locked:
+		Gothic.stroke(b, w * 0.5 - (tw * 0.5 + 46) * hot, w * 0.5 + (tw * 0.5 + 46) * hot, 507, 46, Color(Gothic.BLOOD, 0.85 * hot), tw)
+		for s in [-1.0, 1.0]:
+			Gothic.sword(b, Vector2(w * 0.5 + s * (tw * 0.5 + 14), 508), Vector2(-s, 0), 48, Color(Gothic.BONE, hot))
+	Gothic.text(b, Vector2(w * 0.5, 521), title, 40, Kit.DIM.lightened(0.15) if locked else Kit.PAPER.lerp(Color(1.0, 0.97, 0.92), hot), 0.5, 5)
+	var tf: Font = Kit.title_font()
+	b.draw_multiline_string(tf, Vector2(46, 572), b.get_meta("text"), HORIZONTAL_ALIGNMENT_CENTER, w - 92, 23, -1, Color(0.6, 0.585, 0.56) if locked else Color(0.79, 0.765, 0.72))
+	var extra: String = b.get_meta("lock") if locked else b.get_meta("extra")
 	if locked:
-		extra = "🔒  " + b.get_meta("lock")
+		Kit.padlock(b, Vector2(w * 0.5, 648), 13.0, Kit.GOLD_DIM)
 	if extra != "":
-		b.draw_multiline_string(tf, Vector2(34, h - 46), extra, HORIZONTAL_ALIGNMENT_CENTER, w - 68, 19, -1, Kit.BLOOD_HOT if locked else Kit.GOLD)
+		b.draw_multiline_string(tf, Vector2(70, 692 if locked else 670), extra, HORIZONTAL_ALIGNMENT_CENTER, w - 140, 21, -1, Color(0.82, 0.45, 0.35) if locked else Kit.GOLD)
 
 
 func _refresh_challenges() -> void:
@@ -877,63 +878,93 @@ func _refresh_challenges() -> void:
 	modifier_button.set_meta("extra", "" if n == 0 else ("%s  ·  +%d rank" % [run.ULTIMATE_NAME, run.mod_bonus()] if run.is_ultimate() else "%d active  ·  +%d rank" % [n, run.mod_bonus()]))
 	for b in [hard_tile, rush_button, modifier_button]:
 		b.queue_redraw()
-	_challenge_text.text = "" if slain > 0 else "The challenges wait until you have proven yourself. Win one fight on the Journey."
+	_challenge_text.text = "" if slain > 0 else "Win one fight on the Journey, and these doors begin to open."
 
 
 # ============================ MODIFIERS ============================
 func _build_modifiers() -> void:
 	var s: Control = _new_screen("modifiers")
 	var run: Node = get_node("/root/Run")
-	var head: Control = Kit.header("MODIFIERS", "呪", "Twists for your next fights. Each one raises your rank. They only twist the bosses you have slain.")
-	head.position = Vector2(120, 34)
+	var head: Control = Kit.header("MODIFIERS", "呪", "Curses for your next fights, on the bosses you have slain.  Each one raises your rank.")
+	head.position = Vector2(110, 34)
 	head.size = Vector2(1400, 118)
 	s.add_child(head)
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Kit.panel_style(true))
-	p.position = Vector2(120, 200)
-	p.custom_minimum_size = Vector2(1100, 0)
-	s.add_child(p)
+	s.add_child(Gothic.soot(Rect2(70, 170, 1130, 790), 0.6, Vector2(110, 70)))
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	p.add_child(col)
+	col.position = Vector2(130, 196)
+	col.custom_minimum_size = Vector2(1000, 0)
+	col.add_theme_constant_override("separation", 6)
+	s.add_child(col)
 	for key in run.MODIFIERS:
 		var m: Array = run.MODIFIERS[key]
 		var box := CheckBox.new()
-		box.text = "%s   (+%d)   —   %s" % [m[0], m[2], m[1]]
-		box.add_theme_font_size_override("font_size", 22)
-		box.custom_minimum_size = Vector2(0, 50)
+		box.text = m[0]
+		Kit.dress_check(box, 29, 80)
+		box.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_second_line(box, m[1], "+%d" % m[2])
 		box.toggled.connect(func(on: bool):
 			run.toggle_mod(key, on)
 			Kit.play(self, "ui_select" if on else "ui_move", -10.0)
 			_refresh_mods())
-		box.mouse_entered.connect(box.grab_focus)
 		col.add_child(box)
 		_mod_boxes[key] = box
 	var rule := Control.new()
-	rule.custom_minimum_size = Vector2(0, 20)
-	rule.draw.connect(func(): Kit.ornament(rule, Vector2(0, 10), Vector2(rule.size.x, 10)))
+	rule.custom_minimum_size = Vector2(0, 34)
+	rule.draw.connect(func(): Kit.thorn_line(rule, Vector2(rule.size.x * 0.5, 17), rule.size.x * 0.9))
 	col.add_child(rule)
 	_ultimate_box = CheckBox.new()
-	_ultimate_box.text = "%s   —   all of them at once   (+%d more)" % [run.ULTIMATE_NAME, run.ULTIMATE_BONUS]
-	_ultimate_box.add_theme_font_size_override("font_size", 24)
-	_ultimate_box.add_theme_color_override("font_color", Color(1.0, 0.4, 0.33))
-	_ultimate_box.custom_minimum_size = Vector2(0, 54)
-	_ultimate_box.mouse_entered.connect(_ultimate_box.grab_focus)
+	_ultimate_box.text = run.ULTIMATE_NAME
+	Kit.dress_check(_ultimate_box, 32, 84)
+	_ultimate_box.add_theme_color_override("font_color", Color(0.82, 0.45, 0.35))
+	_ultimate_box.add_theme_color_override("font_pressed_color", Color(0.9, 0.5, 0.38))
+	_second_line(_ultimate_box, "All of them at once.", "+%d more" % run.ULTIMATE_BONUS)
 	_ultimate_box.toggled.connect(func(on: bool):
 		if on != run.is_ultimate():
 			run.set_ultimate(on)
 			get_node("/root/Sfx").play("gong" if on else "swing", -8.0, 0.0, 1.0)
 		_refresh_mods())
 	col.add_child(_ultimate_box)
-	_mod_total = Kit.label("", 22, Kit.GOLD)
-	col.add_child(_mod_total)
 	var back_b = MenuItem.new()
 	back_b.title = "BACK"
 	back_b.quiet = true
-	back_b.font_size = 28
-	back_b.custom_minimum_size = Vector2(240, 50)
+	back_b.font_size = 30
+	back_b.custom_minimum_size = Vector2(240, 54)
 	back_b.pressed.connect(back)
 	col.add_child(back_b)
+	# What it comes to: the crown of thorns in its arch.
+	_mod_arch = Control.new()
+	_mod_arch.position = Vector2(1290, 130)
+	_mod_arch.size = Vector2(480, 800)
+	_mod_arch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s.add_child(_mod_arch)
+	_mod_arch.set_meta("frame", Kit.frame(_mod_arch, {"shape": 1, "wall": 26.0, "sharp": 0.95, "seed": 0.43, "fill": Color(0.045, 0.045, 0.05, 0.96)}))
+	_mod_arch.draw.connect(func():
+		var n: int = run.modifiers.size()
+		var lit: float = 0.4 + 0.65 * n / float(run.MODIFIERS.size())
+		Kit.ember_glow(_mod_arch, Vector2(240, 330), Vector2(230, 240), 0.4 * n / float(run.MODIFIERS.size()))
+		Kit.draw_prop(_mod_arch, "SignCurse", Vector2(240, 470), 3.6, Color(lit, lit, lit))
+		Gothic.text(_mod_arch, Vector2(240, 586), "+%d" % run.mod_bonus(), 76, Kit.PAPER if n > 0 else Kit.DIM, 0.5, 2)
+		Gothic.text(_mod_arch, Vector2(240, 622), "RANK", 22, Kit.GOLD_DIM, 0.5, 8)
+		Kit.draw_prop(_mod_arch, "Ledge", Vector2(240, 800), 4.1))
+	_mod_total = Kit.label("", 22, Kit.GOLD, true)
+	_mod_total.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mod_total.position = Vector2(54, 646)
+	_mod_total.size = Vector2(372, 120)
+	_mod_arch.add_child(_mod_total)
+
+
+## Under a modifier's name: what it does; before its candle: what it is worth.
+func _second_line(box: CheckBox, text: String, worth: String) -> void:
+	for s in ["normal", "hover", "pressed", "disabled", "hover_pressed", "focus"]:
+		(box.get_theme_stylebox(s) as StyleBox).content_margin_bottom = 34.0
+	var l := Kit.label(text, 22, Kit.ASH)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.position = Vector2(0, box.custom_minimum_size.y * 0.5 + 3)
+	box.add_child(l)
+	var v := Kit.label(worth, 27, Kit.GOLD)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.position = Vector2(700, box.custom_minimum_size.y * 0.5 - 20)
+	box.add_child(v)
 
 
 func _refresh_mods() -> void:
@@ -942,7 +973,9 @@ func _refresh_mods() -> void:
 		_mod_boxes[key].set_pressed_no_signal(run.has_mod(key))
 	_ultimate_box.set_pressed_no_signal(run.is_ultimate())
 	var n: int = run.modifiers.size()
-	_mod_total.text = "No modifiers." if n == 0 else "%s   ·   +%d rank" % [run.mod_names(), run.mod_bonus()]
+	_mod_total.text = "No curse upon you." if n == 0 else run.mod_names()
+	Kit.frame_hot(_mod_arch.get_meta("frame"), n / float(run.MODIFIERS.size()))
+	_mod_arch.queue_redraw()
 	if rush_button != null:
 		_refresh_challenges()
 
@@ -950,16 +983,13 @@ func _refresh_mods() -> void:
 # ============================ ARMORY ============================
 func _build_armory() -> void:
 	var s: Control = _new_screen("armory")
-	var head: Control = Kit.header("ARMORY", "武", "Choose your weapon and your charms. Each weapon fights in its own way.")
-	head.position = Vector2(120, 34)
+	var head: Control = Kit.header("ARMORY", "武", "Choose your weapon and your charms.  Each weapon fights in its own way.")
+	head.position = Vector2(110, 34)
 	head.size = Vector2(1400, 118)
 	s.add_child(head)
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Kit.panel_style(true))
-	p.position = Vector2(120, 190)
-	s.add_child(p)
 	character_panel = (load("res://ui/character_panel.gd") as GDScript).new()
-	p.add_child(character_panel)
+	s.add_child(character_panel)
+	character_panel.position = Vector2(110, 176)
 	var old_title: Node = character_panel.get_child(0)
 	if old_title is Label:
 		old_title.visible = false   # the screen's header says it
@@ -972,17 +1002,15 @@ func _build_armory() -> void:
 # ============================ SETTINGS ============================
 func _build_settings() -> void:
 	var s: Control = _new_screen("settings")
-	var head: Control = Kit.header("SETTINGS", "設", "Sound, comfort and controls. Saved for this game file.")
-	head.position = Vector2(120, 34)
+	var head: Control = Kit.header("SETTINGS", "設", "Sound, comfort and controls.  Saved for this game file.")
+	head.position = Vector2(110, 34)
 	head.size = Vector2(1400, 118)
 	s.add_child(head)
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Kit.panel_style(true))
-	p.position = Vector2(120, 190)
-	p.custom_minimum_size = Vector2(760, 0)
-	s.add_child(p)
+	s.add_child(Gothic.soot(Rect2(50, 160, 1740, 840), 0.62, Vector2(120, 80)))
 	settings_panel = load("res://ui/settings_panel.tscn").instantiate()
-	p.add_child(settings_panel)
+	settings_panel.big = 1.9
+	s.add_child(settings_panel)
+	settings_panel.position = Vector2(130, 200)
 	var old_title: Node = settings_panel.get_node_or_null("Title")
 	if old_title != null:
 		old_title.visible = false
@@ -999,32 +1027,40 @@ func _build_settings() -> void:
 # ============================ TROPHIES ============================
 func _build_trophies() -> void:
 	var s: Control = _new_screen("trophies")
-	var head: Control = Kit.header("TROPHIES", "誉", "")
-	head.position = Vector2(120, 34)
+	var head: Control = Kit.header("TROPHIES", "誉", "One candle for every deed.")
+	head.position = Vector2(110, 34)
 	head.size = Vector2(1400, 118)
 	s.add_child(head)
-	_trophy_title = Kit.label("", 22, Kit.GOLD)
-	_trophy_title.position = Vector2(124, 150)
+	_trophy_title = Kit.label("", 30, Kit.GOLD)
+	_trophy_title.add_theme_font_override("font", Gothic.font(2))
+	_trophy_title.position = Vector2(1330, 74)
+	_trophy_title.size = Vector2(470, 44)
+	_trophy_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	s.add_child(_trophy_title)
+	s.add_child(Gothic.soot(Rect2(60, 160, 1800, 810), 0.6, Vector2(100, 60)))
 	var scroll := ScrollContainer.new()
 	scroll.name = "TrophyScroll"
-	scroll.position = Vector2(120, 200)
-	scroll.size = Vector2(1690, 720)
+	scroll.position = Vector2(110, 186)
+	scroll.size = Vector2(1710, 756)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	s.add_child(scroll)
 	_achievement_list = GridContainer.new()
 	_achievement_list.columns = 3
-	_achievement_list.add_theme_constant_override("h_separation", 14)
-	_achievement_list.add_theme_constant_override("v_separation", 12)
+	_achievement_list.add_theme_constant_override("h_separation", 24)
+	_achievement_list.add_theme_constant_override("v_separation", 10)
 	scroll.add_child(_achievement_list)
 	var back_b = MenuItem.new()
 	back_b.name = "TrophyBack"
 	back_b.title = "BACK"
 	back_b.quiet = true
-	back_b.font_size = 28
-	back_b.custom_minimum_size = Vector2(240, 50)
-	back_b.position = Vector2(110, 950)
+	back_b.font_size = 30
+	back_b.custom_minimum_size = Vector2(240, 54)
+	back_b.position = Vector2(120, 964)
 	back_b.pressed.connect(back)
+	back_b.gui_input.connect(func(e: InputEvent):   # the keys move the wall
+		if e.is_action_pressed("ui_down", true) or e.is_action_pressed("ui_up", true):
+			scroll.scroll_vertical += 112 if e.is_action_pressed("ui_down", true) else -112
+			back_b.accept_event())
 	s.add_child(back_b)
 
 
@@ -1046,20 +1082,17 @@ func _fill_achievements() -> void:
 	for a in ordered:
 		var got: bool = p.has_achievement(a[0])
 		var tile := Control.new()
-		tile.custom_minimum_size = Vector2(550, 96)
+		tile.custom_minimum_size = Vector2(546, 102)
 		tile.draw.connect(func():
 			var w: float = tile.size.x
 			var h: float = tile.size.y
-			tile.draw_rect(Rect2(0, 0, w, h), Color(0.05, 0.035, 0.035, 0.85) if got else Color(0.03, 0.03, 0.03, 0.7))
-			tile.draw_rect(Rect2(0, 0, w, h), Color(Kit.GOLD, 0.6) if got else Color(0.3, 0.28, 0.27, 0.5), false, 1.0)
-			var c := Vector2(48, h * 0.5)
+			Gothic.hairline(tile, Vector2(20, h - 4), Vector2(w, h - 4), Color(Kit.GOLD_DIM, 0.75 if got else 0.3), 1.3, false)
 			if got:
-				Kit.diamond(tile, c, 26.0, Color(0.5, 0.07, 0.05))
-				Kit.diamond(tile, c, 26.0, Kit.GOLD, false, 2.0)
-				Kit.diamond(tile, c, 10.0, Kit.GOLD)
-			else:
-				Kit.diamond(tile, c, 26.0, Color(0.35, 0.33, 0.32), false, 1.5)
+				Kit.candle(tile, Vector2(42, h - 6), 44.0, true, Time.get_ticks_msec() / 1000.0, float(hash(a[0]) % 97) * 0.1)
+				tile.get_tree().process_frame.connect(tile.queue_redraw, CONNECT_ONE_SHOT)
+			else:   # never lit
+				Kit.candle(tile, Vector2(42, h - 6), 44.0, false, 0.0, 0.0, 0.0)
 			var tf: Font = Kit.title_font()
-			tile.draw_string(tf, Vector2(92, 38), a[1], HORIZONTAL_ALIGNMENT_LEFT, w - 104, 22, Kit.GOLD if got else Color(0.62, 0.58, 0.55))
-			tile.draw_multiline_string(tf, Vector2(92, 64), a[2], HORIZONTAL_ALIGNMENT_LEFT, w - 104, 16, 2, Kit.ASH if got else Kit.DIM))
+			Gothic.text(tile, Vector2(86, 38), a[1], 26, Kit.PAPER if got else Color(0.62, 0.6, 0.57))
+			tile.draw_multiline_string(tf, Vector2(86, 66), a[2], HORIZONTAL_ALIGNMENT_LEFT, w - 96, 20, 2, Color(0.77, 0.74, 0.69) if got else Color(0.54, 0.525, 0.5)))
 		_achievement_list.add_child(tile)

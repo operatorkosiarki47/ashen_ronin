@@ -25,7 +25,7 @@ func _ready() -> void:
 	hitbox.damage = damage
 	hitbox.unblockable = true
 	hitbox.attacker = self   # knocked away from the bell
-	material = GameFeel.unshaded()
+	material = preload("res://effects/paint_noise.gd").material("res://enemies/dust_ring.gdshader")
 
 
 func _physics_process(delta: float) -> void:
@@ -53,11 +53,30 @@ func time_to_reach(point: Vector2) -> float:
 	return maxf(r - radius - thickness, 0.0) / speed
 
 
+const PIECES: int = 72
+
+## A band of dust, ash and one red line (enemies/dust_ring.gdshader). It is as
+## wide as it hurts: `thickness` to each side of the line, plus a soft skirt.
 func _draw() -> void:
 	var fade: float = 1.0 - radius / max_radius
 	var pts := PackedVector2Array()
-	for i in 49:
-		var a: float = TAU * i / 48.0
-		pts.append(Vector2(cos(a) * radius, sin(a) * radius * squash))
-	draw_polyline(pts, Color(1.0, 0.3, 0.2, 0.9 * fade), thickness * 0.8)
-	draw_polyline(pts, Color(1.0, 0.85, 0.6, 0.9 * fade), 3.0)
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var inner: float = maxf(radius - thickness * 2.3, 0.0)
+	var outer: float = radius + thickness * 0.9      # (the shader's line sits at 0.72 of the way)
+	for i in PIECES + 1:
+		var a: float = TAU * i / PIECES
+		var way := Vector2(cos(a), sin(a) * squash)
+		pts.append(way * inner)
+		pts.append(way * outer)
+		uvs.append(Vector2(float(i) / PIECES * 4.0, 0.0))   # (whole turns: no seam)
+		uvs.append(Vector2(float(i) / PIECES * 4.0, 1.0))
+		colors.append(Color.WHITE)
+		colors.append(Color.WHITE)
+		if i < PIECES:
+			var k: int = i * 2
+			indices.append_array(PackedInt32Array([k, k + 1, k + 2, k + 1, k + 3, k + 2]))
+	(material as ShaderMaterial).set_shader_parameter("strength", clampf(fade * 1.5, 0.0, 1.0))
+	(material as ShaderMaterial).set_shader_parameter("roll", radius * 0.0016)
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), indices, pts, colors, uvs)

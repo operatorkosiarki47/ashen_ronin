@@ -28,8 +28,9 @@ const RING_SCENE: PackedScene = preload("res://enemies/shock_ring.tscn")
 @export var toll_damage: float = 20.0
 @export var ring_speed: float = 430.0
 
-const COLOR_WINDUP := Color(1.0, 0.7, 0.3)
-const COLOR_PERIL := Color(1.0, 0.1, 0.08)
+const COLOR_WINDUP := Color(1.7, 1.25, 0.9)   # (tints multiply the dark painting)
+const COLOR_DREAD := Color(0.86, 0.16, 0.12)   # (words)
+const COLOR_PERIL := Color(2.6, 0.4, 0.3)
 const PULL: float = 1.8
 const END: float = 1.3
 
@@ -52,15 +53,15 @@ func _init() -> void:
 	strike_kind = "blunt"
 	heavy_blows = true
 	roar_pitch = 0.76
-	signature_color = Color(1.0, 0.85, 0.5)
+	signature_color = Color(0.8, 0.62, 0.46)
 	display_name = "THE BELL TOLLER"
 	short_name = "TOLLER"
 	player_potions = 3
 	death_hint = "You can't outrun the toll. Dodge THROUGH the ring."
 	color_normal = Color(0.3, 0.26, 0.22)
-	color_enraged = Color(0.42, 0.22, 0.12)
-	enrage_text_color = Color(1.0, 0.7, 0.3)
-	aura_color = Color(1.0, 0.75, 0.4)
+	color_enraged = Color(1.05, 0.78, 0.7)   # (these tint the painting)
+	enrage_text_color = COLOR_DREAD
+	aura_color = Color(0.9, 0.7, 0.54)
 	head_height = 118.0
 	body_center = 48.0
 	spark_size = 60.0
@@ -79,8 +80,8 @@ func _init() -> void:
 	]
 	counter_combo = [[Move.TOLL, 0.35]]
 	second_phase_name = "THE BELL TOLLER, CRACKED BELL"
-	second_phase_color = Color(0.45, 0.16, 0.1)
-	second_phase_aura = Color(1.0, 0.45, 0.2)
+	second_phase_color = Color(0.98, 0.7, 0.62)
+	second_phase_aura = Color(0.95, 0.42, 0.22)
 	second_phase_combos = [
 		[[Move.TOLL, 0.45], [Move.TOLL, 0.35], [Move.TOLL, 0.35], [Move.SLAM, 0.45]],   # "Funeral peal"
 		[[Move.SWING, 0.45], [Move.UPPER, 0.25], [Move.SWING, 0.3], [Move.UPPER, 0.25], [Move.TOLL, 0.35]],
@@ -228,7 +229,7 @@ func _on_windup_start() -> void:
 	if current_move == Move.SLAM:
 		pass   # (the PERIL warning comes from BossBase)
 	elif current_move == Move.TOLL:
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 10), "DONG", COLOR_WINDUP, 24)
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 10), "DONG", Color(0.84, 0.72, 0.58), 24)
 
 
 func _on_state_changed(new_state: State) -> void:

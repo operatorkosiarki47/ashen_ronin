@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://player/player.gd" id="1_script"]
 
@@ -7,6 +7,18 @@
 [ext_resource type="Script" path="res://combat/hurtbox.gd" id="3_hurtbox"]
 
 [ext_resource type="Script" path="res://ui/bar.gd" id="4_bar"]
+
+[sub_resource type="Gradient" id="Gradient_eye"]
+offsets = PackedFloat32Array(0, 0.22, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.38, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="Texture_eye"]
+gradient = SubResource("Gradient_eye")
+width = 64
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_feet"]
 size = Vector2(32, 14)
@@ -369,20 +381,22 @@ color = Color(0.02, 0.02, 0.03, 1)
 polygon = PackedVector2Array(5.05, -58.40, 7.55, -58.80, 8.95, -58.40, 9.25, -57.20, 8.05, -56.20, 5.35, -55.40, 3.95, -55.80, 3.85, -57.40)
 
 [node name="Eye" type="ColorRect" parent="Visual"]
-offset_left = 4.0
-offset_top = -58.4
-offset_right = 9.0
-offset_bottom = -55.4
+offset_left = 6.6
+offset_top = -76.6
+offset_right = 10.6
+offset_bottom = -73.6
 mouse_filter = 2
 color = Color(1, 1, 1, 0)
 
 [node name="EyeHalo" type="Polygon2D" parent="Visual/Eye"]
-color = Color(0.2, 1, 0.82, 0.3)
-polygon = PackedVector2Array(5.60, 1.40, 5.39, 1.97, 4.78, 2.46, 3.87, 2.79, 2.80, 2.90, 1.73, 2.79, 0.82, 2.46, 0.21, 1.97, 0.00, 1.40, 0.21, 0.83, 0.82, 0.34, 1.73, 0.01, 2.80, -0.10, 3.87, 0.01, 4.78, 0.34, 5.39, 0.83)
+color = Color(0.91, 0.5, 0.22, 0.5)
+polygon = PackedVector2Array(-7, -7, 7, -7, 7, 7, -7, 7)
+uv = PackedVector2Array(0, 0, 64, 0, 64, 64, 0, 64)
+texture = SubResource("Texture_eye")
 
 [node name="EyeGlow" type="Polygon2D" parent="Visual/Eye"]
-color = Color(0.45, 1, 0.9, 1)
-polygon = PackedVector2Array(1.40, 1.28, 3.40, 0.62, 4.65, 0.50, 5.15, 0.90, 4.28, 1.45, 2.03, 2.15, 0.78, 2.27, 0.53, 1.83)
+color = Color(1, 0.78, 0.5, 1)
+polygon = PackedVector2Array(-1.5, 0.35, -0.2, -0.5, 1.5, -0.35, 0.6, 0.3, -0.6, 0.65)
 
 [node name="Hat" type="Node2D" parent="Visual"]
 position = Vector2(0.5, -62.2)
@@ -491,15 +505,15 @@ position = Vector2(0, -30)
 rotation = 1.5708
 
 [node name="ArmOutline" type="Line2D" parent="AimPivot"]
-width = 5.6
-default_color = Color(0.2, 0.1, 0.07, 1)
+width = 7.4
+default_color = Color(0.03, 0.03, 0.035, 1)
 joint_mode = 2
 begin_cap_mode = 2
 end_cap_mode = 2
 
 [node name="Arm" type="Line2D" parent="AimPivot"]
-width = 4.2
-default_color = Color(0.25, 0.26, 0.32, 1)
+width = 5.6
+default_color = Color(0.16, 0.16, 0.18, 1)
 joint_mode = 2
 begin_cap_mode = 2
 end_cap_mode = 2
@@ -511,8 +525,10 @@ scale = Vector2(1.35, 1.2)
 
 [node name="DeflectGlow" type="Polygon2D" parent="AimPivot/SwordPivot/Sword"]
 visible = false
-color = Color(1, 0.08, 0.05, 0.55)
-polygon = PackedVector2Array(10, -12, 70, -11, 88, 0, 70, 11, 10, 12)
+color = Color(1, 0.84, 0.72, 0.55)
+polygon = PackedVector2Array(4, -17, 98, -17, 98, 12, 4, 12)
+uv = PackedVector2Array(0, 0, 64, 0, 64, 64, 0, 64)
+texture = SubResource("Texture_eye")
 
 [node name="Grip" type="Polygon2D" parent="AimPivot/SwordPivot/Sword"]
 color = Color(0.06, 0.05, 0.07, 1)
@@ -567,7 +583,7 @@ default_color = Color(0.2, 0.1, 0.07, 1)
 
 [node name="Bracelet" type="Line2D" parent="AimPivot"]
 width = 1.4
-default_color = Color(0.66, 0.08, 0.11, 1)
+default_color = Color(0.5, 0.47, 0.42, 1)
 
 [node name="SwordHitbox" type="Area2D" parent="AimPivot"]
 collision_layer = 0
@@ -597,9 +613,9 @@ shape = SubResource("RectangleShape2D_feet")
 
 [node name="HealthBar" type="ColorRect" parent="."]
 offset_left = -22.0
-offset_top = -88.0
+offset_top = -114.0
 offset_right = 22.0
-offset_bottom = -83.0
+offset_bottom = -110.0
 color = Color(0.1, 0.1, 0.1, 0.8)
 z_index = 40
 script = ExtResource("4_bar")

@@ -84,6 +84,8 @@ func run() -> void:
 			body = body.merge(poly_rect(fighter.get_node("Visual/Head"), fighter))   # her head is its own shape
 		var hurt: Rect2 = hurt_rect(fighter)
 		var overlap: float = iou(body, hurt)
+		if nm == "Player":   # the hero is drawn taller than can be hit (hat and all): the hurtbox must lie INSIDE the drawing
+			overlap = body.intersection(hurt).get_area() / hurt.get_area()
 		check("%s: body drawing covers its hurtbox (overlap %d%%, body %s, hurtbox %s)" % [nm, int(overlap * 100), str(body), str(hurt)], overlap >= 0.75)
 		# Swings: the arc ends at the weapon's tip.
 		for pair in c[1]:

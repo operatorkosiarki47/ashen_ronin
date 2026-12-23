@@ -1,16 +1,18 @@
 class_name WeaponLook
 ## Makes weapons and projectiles READABLE in the dark arenas:
 ##   - they ignore the darkness (drawn "unshaded": always full brightness)
-##   - every part gets a pale outline, so its shape pops against the floor
+##   - every part gets a thin pale outline, so its shape stands off the floor
 ## Bosses also use outline_cue() to flash the outline at the exact moment
 ## to deflect (see BossBase._update_weapon_cue).
 
-const OUTLINE_COLOR := Color(1.0, 0.94, 0.82, 0.9)
+## Calm: a quiet grey thread around the shape. (The cue makes it wide and bright.)
+const OUTLINE_COLOR := Color(0.74, 0.73, 0.71, 0.35)
+const OUTLINE_WIDTH: float = 1.2
 
 
 ## Outline and un-darken every drawn part under `root` (hit areas excluded).
 ## Returns the outlines, so their color can be changed later.
-static func make_vivid(root: CanvasItem, width: float = 2.0, color: Color = OUTLINE_COLOR) -> Array[Line2D]:
+static func make_vivid(root: CanvasItem, width: float = OUTLINE_WIDTH, color: Color = OUTLINE_COLOR) -> Array[Line2D]:
 	root.material = GameFeel.unshaded()
 	var outlines: Array[Line2D] = []
 	if width <= 0.0:

@@ -23,6 +23,7 @@ extends CanvasLayer
 signal done
 
 ## How each boss comes apart, and his epitaph.
+const GothicUi = preload("res://ui/gothic.gd")
 const ENDS := {
 	"warden": ["shatter", "THE IRON WARDEN IS UNMADE"],
 	"jailer": ["split", "THE CHAINS FALL SILENT"],
@@ -154,8 +155,7 @@ func _big_text(text: String, size: int, color: Color, y: float, slam: bool = tru
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
+	GothicUi.letter(label, size, color, maxi(size / 12, 1))   # the same carved letters as the rest of the game
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", maxi(size / 7, 6))
 	label.size = Vector2(screen.x, size * 1.6)
@@ -249,7 +249,7 @@ func play_phase_break() -> void:
 	tw.tween_property(self, "_ink", 1.0, 0.22).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(0.7)
 	tw.tween_property(self, "_ink", 2.0, 0.45)
-	var title := _big_text("%s FALLS" % boss.short_name, 58, Color(0.95, 0.88, 0.75), get_viewport().get_visible_rect().size.y * 0.32)
+	var title := _big_text("%s FALLS" % boss.short_name, 58, Color(0.95, 0.88, 0.75), get_viewport().get_visible_rect().size.y * 0.74)   # (below the fighters, never over them)
 	await get_tree().create_timer(0.2, true, false, true).timeout
 	_sfx("gong", -6.0, 0.0, 1.25)
 	GameFeel.blood(arena, boss.global_position + Vector2(0, -boss.body_center), boss.global_position, Vector2.from_angle(-0.5), 3.0)
@@ -278,9 +278,9 @@ var _prompt: Array = []
 
 ## FINISH HIM: shown while he kneels (the arena waits for the click).
 func show_finish_him() -> void:
-	var y: float = get_viewport().get_visible_rect().size.y * 0.26
-	var title := _big_text("FINISH HIM", 84, Color(0.92, 0.08, 0.06), y)
-	var hint := _big_text("[%s]  near him" % get_node("/root/Settings").key_short("attack"), 22, Color(0.9, 0.85, 0.75), y + 70.0, false)
+	var y: float = get_viewport().get_visible_rect().size.y * 0.13
+	var title := _big_text("FINISH HIM", 64, Color(0.92, 0.08, 0.06), y)
+	var hint := _big_text("[%s]  near him" % get_node("/root/Settings").key_short("attack"), 22, Color(0.9, 0.85, 0.75), y + 50.0, false)
 	_prompt = [title, hint]
 	_sfx("slam", 2.0, 0.0, 0.6)
 	_sfx("gong", -4.0, 0.0, 0.8)

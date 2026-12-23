@@ -31,9 +31,9 @@ enum Move { REAP, ECHO, SOULS, HARVEST, GLIDE }
 @export var glide_time: float = 0.35
 @export var glide_speed: float = 700.0
 
-const COLOR_WINDUP := Color(0.55, 1.0, 0.8)
-const COLOR_PERIL := Color(1.0, 0.1, 0.08)
-const COLOR_GHOST := Color(0.5, 1.0, 0.8, 0.6)
+const COLOR_WINDUP := Color(1.7, 1.95, 1.85)   # (tints on the painted shroud)
+const COLOR_PERIL := Color(2.7, 0.45, 0.4)
+const COLOR_GHOST := Color(0.7, 0.88, 0.8, 0.6)
 const PULL: float = 1.9
 const END: float = 1.5
 
@@ -66,9 +66,9 @@ func _init() -> void:
 	player_potions = 3
 	death_hint = "Each reap swings twice: once for real, once as a ghost."
 	color_normal = Color(0.1, 0.11, 0.12)
-	color_enraged = Color(0.08, 0.16, 0.14)
+	color_enraged = Color(0.88, 1.06, 0.98)
 	enrage_text_color = Color(0.5, 1.0, 0.8)
-	aura_color = Color(0.45, 1.0, 0.8)
+	aura_color = Color(0.7, 0.78, 0.74)
 	head_height = 130.0
 	step_sound = "none"   # (he floats)
 	body_center = 50.0
@@ -88,8 +88,8 @@ func _init() -> void:
 	]
 	counter_combo = [[Move.HARVEST, 0.4]]
 	second_phase_name = "THE GRAVE REAPER, UNBURIED"
-	second_phase_color = Color(0.06, 0.2, 0.17)
-	second_phase_aura = Color(0.3, 1.0, 0.7)
+	second_phase_color = Color(0.8, 1.14, 1.0)
+	second_phase_aura = Color(0.55, 0.8, 0.7)
 	second_phase_combos = [
 		[[Move.REAP, 0.45], [Move.ECHO, 0.35], [Move.ECHO, 0.3], [Move.REAP, 0.35], [Move.ECHO, 0.3]],   # "Choir of ghosts"
 		[[Move.SOULS, 0.45], [Move.GLIDE, 0.2], [Move.HARVEST, 0.4], [Move.SOULS, 0.4]],
@@ -106,6 +106,7 @@ func _setup() -> void:
 	for hb in hitboxes:
 		hb.hit_landed.connect(_on_hit_landed)
 	echo_ghost.visible = false
+	preload("res://enemies/calm_outline.gd").calm(weapon_outlines, 5.0)
 	echo_hitbox.attacker = echo_pivot   # deflect toward the GHOST, not him
 
 

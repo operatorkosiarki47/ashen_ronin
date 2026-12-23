@@ -1,5 +1,5 @@
 extends "res://enemies/arrow.gd"
-## A STORM ORB: the shaman's magic ball. It's built on top of the arrow
+## A STORM ORB: the shaman's magic: a lost soul burning with cold ghost fire. It's built on top of the arrow
 ## (same flying, same wall checks, same deflect rules), with one twist:
 ##
 ##   DEFLECT it and it doesn't just bounce off: it flies BACK at the shaman,
@@ -35,6 +35,10 @@ func _ready() -> void:
 	base_posture = hitbox.posture_damage
 	remove_from_group("arrow")
 	add_to_group("orb")
+	# The picture: ghost fire (in a light of its own, tinted by visual.modulate).
+	var core: Polygon2D = $Visual/Core
+	core.use_parent_material = false
+	core.material = preload("res://effects/paint_noise.gd").material("res://enemies/ghost_fire.gdshader", {"seed": randf()})
 
 
 func _physics_process(delta: float) -> void:
@@ -63,7 +67,7 @@ func _on_hit_landed(target: Node, result: String) -> void:
 		"deflected":
 			_reflect(target)
 		"hit":
-			GameFeel.spark(get_parent(), global_position, Color(0.6, 0.8, 1.0), 30.0)
+			GameFeel.spark(get_parent(), global_position, Color(0.72, 0.8, 0.86), 30.0)
 			if reflected:
 				Sfx.play("thunder", -8.0)
 				GameFeel.floating_text(get_parent(), global_position + Vector2(0, -40), "REFLECTED!", Color(1.0, 0.9, 0.4), 20)
@@ -85,7 +89,7 @@ func _reflect(by: Node) -> void:
 	if is_instance_valid(shooter):
 		back = (shooter.aim_pivot.global_position - global_position).normalized()
 	velocity = back * velocity.length() * reflect_speed_factor
-	visual.modulate = Color(2.2, 1.8, 0.6)  # glowing gold: it's YOURS now
+	visual.modulate = Color(1.45, 1.05, 0.55)  # glowing gold: it's YOURS now
 	if is_instance_valid(shooter) and shooter.has_method("on_orb_reflected"):
 		shooter.on_orb_reflected(self)
 
@@ -108,4 +112,4 @@ func bat_back(target: Node2D) -> void:
 	hitbox.start()
 	var chest: Vector2 = target.global_position + Vector2(0, -30)
 	velocity = (chest - global_position).normalized() * velocity.length() * 1.1
-	visual.modulate = Color(2.4, 0.9, 2.2)   # angry violet: it's HIS again
+	visual.modulate = Color(1.25, 0.6, 1.05)   # angry violet: it's HIS again

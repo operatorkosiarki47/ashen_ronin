@@ -9,6 +9,7 @@ const MAIN_MENU: String = "res://ui/main_menu.tscn"
 const Kit = preload("res://ui/menu_kit.gd")
 const MenuItem = preload("res://ui/menu_item.gd")
 const Backdrop = preload("res://ui/menu_backdrop.gd")
+const Gothic = preload("res://ui/gothic.gd")
 
 var _rows: Array = []          # [play button, erase button] per file
 var _erase_armed: int = 0      # file whose Erase was pressed once (press again to erase)
@@ -36,15 +37,17 @@ func _ready() -> void:
 	# The logo, big.
 	_logo = Control.new()
 	_logo.name = "Logo"
-	_logo.position = Vector2(140, 250)
-	_logo.size = Vector2(900, 300)
+	_logo.position = Vector2(120, 190)
+	_logo.size = Vector2(900, 420)
 	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_logo.draw.connect(_draw_logo)
+	_logo.add_child(Kit.gold_text("ASHEN", 168, Vector2(0, 150)))
+	_logo.add_child(Kit.gold_text("RONIN", 168, Vector2(0, 306)))
 	add_child(_logo)
-	_prompt = Kit.label("PRESS ANY KEY", 26, Kit.PAPER)
+	_prompt = Kit.label("PRESS ANY KEY", 30, Kit.PAPER)
 	_prompt.name = "Prompt"
-	_prompt.add_theme_font_override("font", Kit.title_font())
-	_prompt.position = Vector2(286, 640)
+	_prompt.add_theme_font_override("font", Gothic.font(6))
+	_prompt.position = Vector2(128, 640)
 	add_child(_prompt)
 	# The files (shown after a key).
 	_files = Control.new()
@@ -54,11 +57,11 @@ func _ready() -> void:
 	_files.visible = false
 	add_child(_files)
 	var head: Control = Kit.header("GAME FILES", "記", "Every boss remembers how you fought him, file by file.")
-	head.position = Vector2(120, 34)
+	head.position = Vector2(110, 34)
 	head.size = Vector2(1000, 118)
 	_files.add_child(head)
 	var col := VBoxContainer.new()
-	col.position = Vector2(120, 220)
+	col.position = Vector2(110, 196)
 	col.add_theme_constant_override("separation", 16)
 	_files.add_child(col)
 	var progress: Node = get_node("/root/Progress")
@@ -66,20 +69,31 @@ func _ready() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 14)
 		col.add_child(row)
-		var frame := PanelContainer.new()
-		frame.add_theme_stylebox_override("panel", Kit.panel_style(false, 0.75))
-		row.add_child(frame)
+		var slab := Control.new()
+		slab.name = "Slab%d" % n
+		slab.custom_minimum_size = Vector2(980, 196)
+		slab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(slab)
+		Kit.frame(slab, {"shape": 0, "seed": n * 0.31, "fill": Color(0.034, 0.034, 0.039, 0.82)})
 		var play = MenuItem.new()
 		play.name = "File%d" % n
-		play.font_size = 38
-		play.custom_minimum_size = Vector2(900, 112)
+		play.font_size = 44
+		play.position = Vector2(26, 12)
+		play.custom_minimum_size = Vector2(920, 104)
 		play.pressed.connect(func(): _open(n))
-		frame.add_child(play)
+		slab.add_child(play)
+		var wall := Control.new()      # eleven candles: one goes out for each boss slain
+		wall.name = "Candles"
+		wall.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wall.position = Vector2(66, 174)
+		wall.draw.connect(func(): _draw_candles(wall, n))
+		slab.add_child(wall)
 		var erase = MenuItem.new()
 		erase.name = "Erase%d" % n
 		erase.quiet = true
-		erase.font_size = 22
-		erase.custom_minimum_size = Vector2(230, 112)
+		erase.font_size = 24
+		erase.custom_minimum_size = Vector2(290, 60)
+		erase.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		erase.pressed.connect(func(): _erase(n))
 		row.add_child(erase)
 		_rows.append([play, erase])
@@ -87,7 +101,7 @@ func _ready() -> void:
 	quit.name = "Quit"
 	quit.title = "QUIT"
 	quit.quiet = true
-	quit.font_size = 28
+	quit.font_size = 32
 	quit.custom_minimum_size = Vector2(300, 60)
 	quit.pressed.connect(func(): get_tree().quit())
 	col.add_child(quit)
@@ -115,34 +129,20 @@ func _fit() -> void:
 
 
 func _add_screen_fx() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 4
-	var fx := ColorRect.new()
-	fx.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://effects/post_fx.gdshader")
-	mat.set_shader_parameter("vignette", 0.4)
-	mat.set_shader_parameter("saturation", 0.9)
-	mat.set_shader_parameter("tint", Color(1, 0.96, 0.92))
-	fx.material = mat
-	layer.add_child(fx)
-	add_child(layer)
-	GameFeel.add_glow(self)
+	GameFeel.add_glow(self)   # (the painting has its own dark edges; the words stay clear)
 
 
 func _draw_logo() -> void:
-	var bf: Font = Kit.brush_font()
-	var tf: Font = Kit.title_font()
-	# The red seal.
-	_logo.draw_rect(Rect2(0, 20, 120, 120), Color(0.62, 0.07, 0.05))
-	_logo.draw_rect(Rect2(6, 26, 108, 108), Color(0.9, 0.75, 0.55, 0.9), false, 2.0)
-	_logo.draw_string(bf, Vector2(4, 124), "灰", HORIZONTAL_ALIGNMENT_LEFT, -1, 108, Color(0.97, 0.9, 0.8))
-	_logo.draw_string(tf, Vector2(156, 124), "ASHEN", HORIZONTAL_ALIGNMENT_LEFT, -1, 120, Color(0, 0, 0, 0.75))
-	_logo.draw_string(tf, Vector2(150, 118), "ASHEN", HORIZONTAL_ALIGNMENT_LEFT, -1, 120, Kit.GOLD)
-	_logo.draw_string(tf, Vector2(156, 244), "RONIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 120, Color(0, 0, 0, 0.75))
-	_logo.draw_string(tf, Vector2(150, 238), "RONIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 120, Kit.GOLD)
-	Kit.ornament(_logo, Vector2(150, 278), Vector2(760, 278))
+	Kit.thorn_line(_logo, Vector2(330, 366), 660.0)
+
+
+func _draw_candles(wall: Control, n: int) -> void:
+	var dead: int = int(get_node("/root/Progress").slot_info(n).get("slain", 0))
+	var t: float = Time.get_ticks_msec() / 1000.0
+	Gothic.hairline(wall, Vector2(-30, 2), Vector2(560, 2), Kit.GOLD_DIM, 1.4)
+	for i in 11:
+		Kit.candle(wall, Vector2(i * 48.0, 0), 27.0 + 9.0 * absf(sin(i * 2.3)), i >= dead, t, i * 0.37 + n, 0.9)
+	wall.get_tree().process_frame.connect(wall.queue_redraw, CONNECT_ONE_SHOT)
 
 
 func _process(delta: float) -> void:
@@ -214,7 +214,7 @@ func _refresh() -> void:
 			var line: String = "%d / 11 slain" % info.slain
 			if info.hard > 0:
 				line += "  ·  %d on hard" % info.hard
-			line += "  ·  %d trophies" % info.achievements
+			line += "  ·  %d %s" % [info.achievements, "trophy" if info.achievements == 1 else "trophies"]
 			if info.learned > 0:
 				line += "  ·  %d %s you" % [info.learned, "boss knows" if info.learned == 1 else "bosses know"]
 			play.subtitle = line

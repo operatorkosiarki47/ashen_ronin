@@ -1,11 +1,13 @@
 extends CanvasLayer
 ## THE CROSSHAIR: replaces the mouse cursor during a fight. Your sword,
 ## deflects and knives all go toward it.
-##   - a ring with four ticks and a dot in the middle
+##   - four bone thorns around a speck of blood
 ##   - under it, one small mark per throwing knife you have left
 ##   - it tightens for a moment when you throw
 ## While the game is paused (menus, the end screen, the intro) the normal
 ## mouse cursor comes back.
+
+const Gothic = preload("res://ui/gothic.gd")
 
 var player: Node
 var _kick: float = 0.0
@@ -44,18 +46,19 @@ func _exit_tree() -> void:
 
 func _draw_crosshair() -> void:
 	var at: Vector2 = _draw_node.get_local_mouse_position()
-	var c := Color(1.0, 0.9, 0.7, 0.9)
-	var shadow := Color(0, 0, 0, 0.6)
-	var r: float = 12.0 - 4.0 * _kick
-	# Ring (a dark outline under it, so it shows on bright and dark floors).
-	_draw_node.draw_arc(at, r, 0.0, TAU, 24, shadow, 4.0)
-	_draw_node.draw_arc(at, r, 0.0, TAU, 24, c, 1.6)
+	var c := Color(Gothic.PALE, 0.95)
+	var shadow := Color(Gothic.SOOT, 0.75)
+	var r: float = 11.0 - 4.0 * _kick
 	for k in 4:
-		var d: Vector2 = Vector2.from_angle(k * PI * 0.5)
-		_draw_node.draw_line(at + d * (r + 3.0), at + d * (r + 9.0), shadow, 4.0)
-		_draw_node.draw_line(at + d * (r + 3.0), at + d * (r + 9.0), c, 1.6)
-	_draw_node.draw_circle(at, 2.6, shadow)
-	_draw_node.draw_circle(at, 1.6, Color(1.0, 0.35, 0.25))
+		var d: Vector2 = Vector2.from_angle(k * PI * 0.5 + _kick * 0.5)
+		var s: Vector2 = d.orthogonal()
+		# a thorn pointing inward, and a broken piece of ring beside it
+		_draw_node.draw_colored_polygon(PackedVector2Array([at + d * (r - 6.0), at + d * (r + 5.0) + s * 3.4, at + d * (r + 11.0), at + d * (r + 5.0) - s * 3.4]), shadow)
+		_draw_node.draw_colored_polygon(PackedVector2Array([at + d * (r - 4.0), at + d * (r + 4.5) + s * 1.9, at + d * (r + 9.0), at + d * (r + 4.5) - s * 1.9]), c)
+		_draw_node.draw_arc(at, r + 1.0, d.angle() + 0.5, d.angle() + 1.1, 6, shadow, 3.6)
+		_draw_node.draw_arc(at, r + 1.0, d.angle() + 0.5, d.angle() + 1.1, 6, Color(c, 0.75), 1.3, true)
+	_draw_node.draw_circle(at, 2.7, shadow)
+	_draw_node.draw_circle(at, 1.7, Gothic.BLOOD_WET.lightened(0.15))
 	# Knives left: small slanted marks under the ring.
 	if player == null or not is_instance_valid(player):
 		return
@@ -63,6 +66,6 @@ func _draw_crosshair() -> void:
 	var x0: float = at.x - (n - 1) * 4.5
 	for i in n:
 		var p := Vector2(x0 + i * 9.0, at.y + r + 16.0)
-		var col: Color = Color(0.85, 0.9, 1.0) if i < player.knives else Color(0.35, 0.35, 0.38, 0.7)
+		var col: Color = Gothic.BONE if i < player.knives else Color(Gothic.DIM, 0.5)
 		_draw_node.draw_line(p + Vector2(-2, 4), p + Vector2(2, -4), shadow, 4.0)
 		_draw_node.draw_line(p + Vector2(-2, 4), p + Vector2(2, -4), col, 2.0)

@@ -35,7 +35,9 @@ const ARROW_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
 @export var deflect_posture: float = 16.0
 @export var armor_damage_factor: float = 0.2
 
-const COLOR_WINDUP := Color(0.6, 0.85, 1.0)
+const COLOR_WINDUP := Color(0.72, 0.84, 0.92)
+const TINT_PERIL := Color(2.2, 0.4, 0.35)     # (tints on the painted gown)
+const TINT_WINDUP := Color(1.7, 1.85, 1.95)
 const COLOR_PERIL := Color(1.0, 0.1, 0.08)
 const ARMOR_TINT := Color(1.3, 1.6, 2.0)
 
@@ -67,9 +69,9 @@ func _init() -> void:
 	player_potions = 3
 	death_hint = "Her ice armor shatters when you deflect. Then strike."
 	color_normal = Color(0.62, 0.7, 0.8)
-	color_enraged = Color(0.45, 0.6, 0.85)
+	color_enraged = Color(0.82, 0.92, 1.05)
 	enrage_text_color = Color(0.6, 0.85, 1.0)
-	aura_color = Color(0.6, 0.85, 1.0)
+	aura_color = Color(0.7, 0.77, 0.83)
 	head_height = 112.0
 	body_center = 44.0
 	spark_size = 48.0
@@ -88,8 +90,8 @@ func _init() -> void:
 	]
 	counter_combo = [[Move.NOVA, 0.45]]
 	second_phase_name = "THE FROST WIDOW, WINTER'S HEART"
-	second_phase_color = Color(0.4, 0.55, 0.9)
-	second_phase_aura = Color(0.4, 0.7, 1.0)
+	second_phase_color = Color(0.72, 0.86, 1.08)
+	second_phase_aura = Color(0.55, 0.7, 0.84)
 	second_phase_combos = [
 		[[Move.SHARDS, 0.4], [Move.SHARDS, 0.35], [Move.RING, 0.35], [Move.THRUST, 0.35]],   # "Blizzard"
 		[[Move.THRUST, 0.4], [Move.THRUST, 0.2], [Move.THRUST, 0.2], [Move.SWEEP, 0.3], [Move.NOVA, 0.4]],
@@ -105,6 +107,7 @@ func _setup() -> void:
 	for hb in hitboxes:
 		hb.hit_landed.connect(_on_hit_landed)
 	ice_shell.visible = false
+	preload("res://enemies/calm_outline.gd").calm(weapon_outlines, 6.0)
 
 
 func _tick(delta: float) -> void:
@@ -157,9 +160,9 @@ func _process_windup(delta: float) -> void:
 		Move.NOVA:
 			_ease_spear(1.5, 0.0, delta, 10.0)    # spear driven into the ice
 	if current_move == Move.NOVA:
-		body.color = base_color.lerp(COLOR_PERIL, p)
+		body.color = base_color.lerp(TINT_PERIL, p)
 	else:
-		body.color = base_color.lerp(COLOR_WINDUP, p * 0.6)
+		body.color = base_color.lerp(TINT_WINDUP, p * 0.6)
 	if state_time >= current_windup:
 		_change_state(State.ATTACK)
 		hit_started = false
@@ -238,9 +241,10 @@ func _throw_shards() -> void:
 	for i in n:
 		var spread: float = (i - (n - 1) * 0.5) * 0.22
 		var shard = ARROW_SCENE.instantiate()
+		shard.skin = "ice_shard"
 		get_parent().add_child(shard)
 		shard.launch(aim_pivot.global_position + dir * 24.0, dir.rotated(spread), shard_speed, shard_damage, self)
-		shard.visual.modulate = Color(0.75, 1.3, 2.2)   # pale, icy blue
+		shard.visual.modulate = Color(1.15, 1.25, 1.35)   # pale, dead ice
 		shards_thrown += 1
 
 
@@ -275,7 +279,7 @@ func _put_on_armor() -> void:
 	armored = true
 	ice_shell.visible = true
 	Sfx.play("ice_form", 2.0, 0.05, 0.8)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 20), "ICE ARMOR", COLOR_WINDUP, 22)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 20), "ICE ARMOR", COLOR_WINDUP, 22)
 
 
 func _shatter_armor() -> void:
@@ -287,7 +291,7 @@ func _shatter_armor() -> void:
 	ice_shell.visible = false
 	Sfx.play("ice_break", 2.0, 0.03)
 	GameFeel.spark(get_parent(), global_position + Vector2(0, -body_center), COLOR_WINDUP, 70.0)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 20), "SHATTERED!", Color(0.8, 0.95, 1.0), 24)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 20), "SHATTERED!", Color(0.8, 0.95, 1.0), 24)
 
 
 # ================= GETTING HIT =================

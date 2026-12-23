@@ -62,7 +62,7 @@ func run() -> void:
 	use_combo([[CHARGE, 0.8]])
 	await reset_fight(home, Vector2(0, 300))
 	await wait_until(func(): return dummy.state == 1 and dummy.state_time > 0.6)
-	check("CHARGE windup: glowing red (perilous)", dummy.body.color.r > 0.8 and dummy.body.color.g < 0.25)
+	check("CHARGE windup: glowing red (perilous)", dummy.body.color.r > 1.5 and dummy.body.color.r > dummy.body.color.g * 2.5)
 	await wait_until(func(): return dummy.time_until_impact() <= 0.07)
 	await tap("deflect")
 	await wait_until(func(): return dummy.state != 1 and dummy.state != 2, 300)

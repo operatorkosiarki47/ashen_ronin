@@ -15,15 +15,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Dim" type="ColorRect" parent="Root"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0, 0, 0, 0.65)
-
 [node name="Center" type="CenterContainer" parent="Root"]
 layout_mode = 1
 anchors_preset = 15
@@ -35,7 +26,7 @@ grow_vertical = 2
 [node name="Box" type="VBoxContainer" parent="Root/Center"]
 custom_minimum_size = Vector2(260, 0)
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 6
 
 [node name="Title" type="Label" parent="Root/Center/Box"]
 layout_mode = 2
@@ -47,6 +38,7 @@ horizontal_alignment = 1
 
 [node name="Rank" type="Label" parent="Root/Center/Box"]
 visible = false
+custom_minimum_size = Vector2(260, 118)
 layout_mode = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 10
@@ -54,28 +46,48 @@ theme_override_font_sizes/font_size = 54
 text = "RANK  S"
 horizontal_alignment = 1
 
+[node name="Line" type="Control" parent="Root/Center/Box"]
+custom_minimum_size = Vector2(260, 44)
+layout_mode = 2
+mouse_filter = 2
+
 [node name="Subtitle" type="Label" parent="Root/Center/Box"]
+visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
 horizontal_alignment = 1
 
-[node name="NextButton" type="Button" parent="Root/Center/Box"]
+[node name="Report" type="VBoxContainer" parent="Root/Center/Box"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Buttons" type="HBoxContainer" parent="Root/Center/Box"]
+custom_minimum_size = Vector2(0, 74)
+layout_mode = 2
+theme_override_constants/separation = 74
+alignment = 1
+
+[node name="NextButton" type="Button" parent="Root/Center/Box/Buttons"]
 visible = false
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
+size_flags_vertical = 8
 text = "Next fight"
 
-[node name="RestartButton" type="Button" parent="Root/Center/Box"]
+[node name="RestartButton" type="Button" parent="Root/Center/Box/Buttons"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
+size_flags_vertical = 8
 text = "Fight again"
 
-[node name="MenuButton" type="Button" parent="Root/Center/Box"]
+[node name="MenuButton" type="Button" parent="Root/Center/Box/Buttons"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
+size_flags_vertical = 8
 text = "Main menu"
 
-[node name="QuitButton" type="Button" parent="Root/Center/Box"]
+[node name="QuitButton" type="Button" parent="Root/Center/Box/Buttons"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
+size_flags_vertical = 8
 text = "Quit"

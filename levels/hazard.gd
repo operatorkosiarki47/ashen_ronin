@@ -15,17 +15,17 @@ const BarrelScript = preload("res://levels/barrel.gd")
 
 ## Looks: [main color, hot color, what falls / erupts]
 const STYLES := {
-	"lava": [Color(1.0, 0.35, 0.08), Color(1.0, 0.85, 0.4)],
-	"steam": [Color(0.75, 0.8, 0.85), Color(1.0, 1.0, 1.0)],
-	"flame": [Color(1.0, 0.25, 0.15), Color(1.0, 0.75, 0.4)],
-	"miasma": [Color(0.45, 0.85, 0.3), Color(0.8, 1.0, 0.55)],
-	"rock": [Color(0.55, 0.48, 0.4), Color(0.85, 0.78, 0.65)],
-	"masonry": [Color(0.55, 0.55, 0.58), Color(0.85, 0.85, 0.9)],
-	"glass": [Color(0.55, 0.7, 1.0), Color(0.9, 0.95, 1.0)],
-	"icicle": [Color(0.7, 0.88, 1.0), Color(0.95, 1.0, 1.0)],
-	"lightning": [Color(0.6, 0.75, 1.0), Color(1.0, 1.0, 1.0)],
-	"branch": [Color(0.35, 0.27, 0.2), Color(0.6, 0.5, 0.4)],
-	"debris": [Color(0.5, 0.42, 0.32), Color(0.85, 0.7, 0.45)],
+	"lava": [Color(0.95, 0.38, 0.1), Color(1.0, 0.82, 0.45)],
+	"steam": [Color(0.6, 0.61, 0.62), Color(0.92, 0.93, 0.94)],
+	"flame": [Color(0.92, 0.36, 0.14), Color(1.0, 0.78, 0.45)],
+	"miasma": [Color(0.5, 0.56, 0.42), Color(0.82, 0.86, 0.68)],
+	"rock": [Color(0.4, 0.385, 0.37), Color(0.72, 0.7, 0.66)],
+	"masonry": [Color(0.42, 0.42, 0.425), Color(0.75, 0.75, 0.76)],
+	"glass": [Color(0.42, 0.45, 0.5), Color(0.9, 0.93, 0.97)],
+	"icicle": [Color(0.55, 0.59, 0.63), Color(0.93, 0.95, 0.97)],
+	"lightning": [Color(0.7, 0.76, 0.86), Color(1.0, 1.0, 1.0)],
+	"branch": [Color(0.27, 0.25, 0.235), Color(0.5, 0.47, 0.43)],
+	"debris": [Color(0.38, 0.36, 0.335), Color(0.7, 0.66, 0.58)],
 }
 
 const VENT_RADII := Vector2(70, 42)
@@ -172,71 +172,112 @@ func _draw_sky() -> void:
 
 func _draw_vent(c: Array) -> void:
 	var r: Vector2 = VENT_RADII
-	# The crack in the floor: always faintly glowing, so you know it's there.
-	draw_colored_polygon(_ellipse(Vector2.ZERO, r * 0.55, 16), Color(0.05, 0.03, 0.03, 0.8))
-	var idle: float = 0.25 + 0.08 * sin(_t * 2.0)
-	for k in 5:
-		var a: float = TAU * k / 5.0 + 0.4
-		draw_line(Vector2.ZERO, Vector2(cos(a) * r.x * 0.75, sin(a) * r.y * 0.75), Color(c[0], idle), 2.0)
+	# A split in the floor: always faintly alight, so you know it's there.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(position.x * 7.0 + position.y)
+	var p: float = 1.0 - _timer / VENT_WARN if _phase == "warn" else (1.0 if _phase == "burst" else 0.0)
+	var soft: Texture2D = FlickerLight.soft_texture()
+	draw_texture_rect(soft, Rect2(-r, r * 2.0), false, Color(0, 0, 0, 0.75))
+	draw_texture_rect(soft, Rect2(-r * 0.8, r * 1.6), false, Color(c[0], 0.12 + 0.04 * sin(_t * 1.7) + 0.5 * p))
+	for k in 7:
+		var a: float = TAU * k / 7.0 + rng.randf_range(-0.3, 0.3)
+		var line := PackedVector2Array([Vector2.ZERO])
+		var reach: float = rng.randf_range(0.5, 0.9)
+		for i in 5:
+			a += rng.randf_range(-0.35, 0.35)
+			line.append(Vector2(cos(a) * r.x, sin(a) * r.y) * reach * (i + 1) / 5.0)
+		for i in 5:
+			var wide: float = 1.0 - i / 5.5
+			draw_line(line[i], line[i + 1], Color(0.015, 0.013, 0.013), 9.0 * wide, true)
+			draw_line(line[i], line[i + 1], Color((c[0] as Color).lerp(c[1], p), 0.35 + 0.1 * sin(_t * 2.0 + k) + 0.6 * p), (1.6 + 3.0 * p) * wide, true)
 	match _phase:
-		"warn":
-			# Glowing brighter and brighter, the danger zone marked on the floor.
-			var p: float = 1.0 - _timer / VENT_WARN
-			var ring := _ellipse(Vector2.ZERO, r, 28)
-			draw_colored_polygon(ring, Color(c[0], 0.12 + 0.2 * p))
-			ring.append(ring[0])
-			draw_polyline(ring, Color(c[0], 0.5 + 0.5 * p * (0.6 + 0.4 * sin(_t * 30.0))), 2.5)
-			draw_colored_polygon(_ellipse(Vector2.ZERO, r * (0.3 + 0.25 * p), 16), Color(c[1], 0.5 + 0.4 * p))
-			for k in 4:   # bubbles
-				var bx: float = sin(_t * 5.0 + k * 1.9) * r.x * 0.35
-				var by: float = -fmod(_t * 60.0 + k * 13.0, 40.0)
-				draw_circle(Vector2(bx, by), 3.0 + p * 3.0, Color(c[1], 0.6 * p))
+		"warn":   # brighter and brighter, the danger zone marked on the floor
+			var ring := _ellipse(Vector2.ZERO, r, 32)
+			draw_colored_polygon(ring, Color(c[0], 0.08 + 0.16 * p))
+			for k in 32:   # a broken ring
+				if k % 4 != 3:
+					draw_line(ring[k], ring[(k + 1) % 32], Color(c[0], 0.55 + 0.45 * p * (0.6 + 0.4 * sin(_t * 30.0))), 3.0, true)
+			for k in 9:   # what comes up first
+				var up: float = fmod(_t * (0.9 + 0.13 * k) + k * 0.37, 1.0)
+				var at := Vector2(sin(k * 2.4 + _t) * r.x * 0.45, -up * 62.0)
+				var s: float = (4.0 + 9.0 * p) * (1.0 - up)
+				draw_texture_rect(soft, Rect2(at - Vector2(s, s), Vector2(s, s) * 2.0), false, Color(c[1], p * 0.9))
 		"burst":
-			draw_colored_polygon(_ellipse(Vector2.ZERO, r, 28), Color(c[1], 0.35 * _timer / VENT_BURST))
+			draw_texture_rect(soft, Rect2(-r * 1.3, r * 2.6), false, Color(c[1], 0.8 * _timer / VENT_BURST))
 
 
-## A column shooting up out of the floor.
+## A column bursting up out of the floor: a heap of soft, tumbling clouds.
 func _draw_column(c: Array) -> void:
-	var r: Vector2 = VENT_RADII
 	var p: float = _timer / VENT_BURST   # 1 -> 0
-	var h: float = 170.0 * (0.6 + 0.4 * p)
-	var wdt: float = r.x * 0.7
-	for k in 3:
-		var s: float = 1.0 - k * 0.3
-		var sway: float = sin(_t * 25.0 + k) * 6.0
-		_sky.draw_colored_polygon(PackedVector2Array([Vector2(-wdt * s, 0), Vector2(-wdt * 0.3 * s + sway, -h * s), Vector2(sway, -h * s - 20), Vector2(wdt * 0.3 * s + sway, -h * s), Vector2(wdt * s, 0)]), Color(c[0] if k < 2 else c[1], (0.55 + 0.3 * k * 0.5) * p))
+	var soft: Texture2D = FlickerLight.soft_texture()
+	for k in 30:
+		var up: float = float(k) / 29.0
+		var w: float = lerpf(VENT_RADII.x * 0.62, 24.0, sqrt(up)) * (1.0 + 0.6 * (1.0 - p))
+		var at := Vector2(sin(k * 2.4 + _t * 9.0) * w * 0.55, -up * 205.0 * (1.15 - 0.4 * p) - 4.0)
+		var s: float = w * (0.75 + 0.25 * sin(k * 5.1 + _t * 21.0))
+		var hot: float = clampf(1.0 - up * 1.3, 0.0, 1.0) * p
+		_sky.draw_texture_rect(soft, Rect2(at - Vector2(s, s * 1.3), Vector2(s, s * 1.3) * 2.0), false, Color((c[0] as Color).darkened(up * 0.55).lerp(c[1], hot), 0.62 * p))
+	for k in 12:   # splinters
+		var a: float = -PI * 0.5 + (k - 5.5) * 0.17
+		var far: float = (1.0 - p) * (150.0 + 60.0 * sin(k * 3.7)) + 20.0
+		_sky.draw_line(Vector2.from_angle(a) * far, Vector2.from_angle(a) * (far + 14.0 * p), Color(c[1], p), 2.4, true)
 
 
 func _draw_shadow(at: Vector2, p: float) -> void:
 	# The shadow on the floor grows and darkens; a red edge warns you.
-	var ring := _ellipse(at, FALL_RADII * (0.35 + 0.65 * p), 24)
-	draw_colored_polygon(ring, Color(0, 0, 0, 0.25 + 0.35 * p))
-	ring.append(ring[0])
-	draw_polyline(ring, Color(1.0, 0.3, 0.2, 0.3 + 0.6 * p), 2.0)
+	var r: Vector2 = FALL_RADII * (0.35 + 0.65 * p)
+	draw_texture_rect(FlickerLight.soft_texture(), Rect2(at - r * 1.25, r * 2.5), false, Color(0, 0, 0, 0.45 + 0.5 * p))
+	var ring := _ellipse(at, r, 32)
+	for k in 32:
+		if k % 4 != 3:
+			draw_line(ring[k], ring[(k + 1) % 32], Color(1.0, 0.26, 0.17, 0.35 + 0.6 * p), 2.6, true)
 
 
 func _draw_falling(at: Vector2, p: float, c: Array) -> void:
 	# The thing itself, dropping in from high above in the last moment.
-	if p > 0.6:
-		var drop: float = (1.0 - p) / 0.4   # 1 -> 0
-		var top: Vector2 = at + Vector2(0, -700.0 * drop * drop - 20.0)
-		match style:
-			"lightning":
+	if p <= 0.6:
+		return
+	var drop: float = (1.0 - p) / 0.4   # 1 -> 0
+	var top: Vector2 = at + Vector2(0, -700.0 * drop * drop - 20.0)
+	if style != "lightning":   # air torn behind it
+		for k in 3:
+			_sky.draw_line(top + Vector2((k - 1) * 11, -50), top + Vector2((k - 1) * 9, -150 - 60 * drop), Color(0.7, 0.7, 0.7, 0.16), 4.0, true)
+	match style:
+		"lightning":
+			if p > 0.9:
 				var pts := PackedVector2Array([at + Vector2(0, -900)])
-				for k in 6:
-					pts.append(at + Vector2(_rng.randf_range(-25, 25), -900.0 + 150.0 * (k + 1)))
+				for k in 11:
+					pts.append(at + Vector2(_rng.randf_range(-30, 30), -900.0 + 75.0 * (k + 1)))
 				pts.append(at)
-				if p > 0.9:
-					_sky.draw_polyline(pts, Color(c[1], 0.9), 4.0)
-			"icicle", "glass":
-				_sky.draw_colored_polygon(PackedVector2Array([top + Vector2(-10, -50), top + Vector2(10, -50), top + Vector2(0, 10)]), Color(c[1], 0.9))
-				_sky.draw_line(top + Vector2(-3, -45), top + Vector2(0, 0), Color(1, 1, 1, 0.8), 1.5)
-			"branch":
-				_sky.draw_line(top + Vector2(-30, -10), top + Vector2(30, 6), c[0], 7.0)
-				_sky.draw_line(top + Vector2(5, -2), top + Vector2(18, -20), c[0], 4.0)
-			_:
-				_sky.draw_colored_polygon(_ellipse(top + Vector2(0, -16), Vector2(22, 18), 9), c[0])
-				_sky.draw_colored_polygon(_ellipse(top + Vector2(-6, -22), Vector2(8, 6), 7), c[1])
+				_sky.draw_polyline(pts, Color(c[0], 0.35), 16.0, true)
+				_sky.draw_polyline(pts, Color(c[1], 0.95), 4.5, true)
+		"icicle", "glass":
+			for s in [[-9.0, 0.75], [8.0, 0.65], [0.0, 1.0]]:
+				var o: Vector2 = top + Vector2(s[0], (1.0 - s[1]) * -26.0)
+				_shape([o + Vector2(-9, -56) * s[1], o + Vector2(2, -64) * s[1], o + Vector2(10, -50) * s[1], o + Vector2(1, 12) * s[1]], c)
+		"branch":
+			_shape([top + Vector2(-40, -20), top + Vector2(-8, -10), top + Vector2(36, 4), top + Vector2(40, 9), top + Vector2(-6, 2), top + Vector2(-42, -9)], c)
+			_shape([top + Vector2(2, -8), top + Vector2(18, -34), top + Vector2(21, -32), top + Vector2(11, -4)], c)
+			_shape([top + Vector2(-20, -14), top + Vector2(-30, -38), top + Vector2(-26, -38), top + Vector2(-12, -12)], c)
+		_:
+			_shape([top + Vector2(-23, -12), top + Vector2(-17, -34), top + Vector2(4, -42), top + Vector2(22, -29), top + Vector2(25, -8), top + Vector2(9, 3), top + Vector2(-12, 1)], c)
+
+
+## One falling lump: inked, lit from the upper left.
+func _shape(points: Array, c: Array) -> void:
+	var pts := PackedVector2Array(points)
+	var middle := Vector2.ZERO
+	for q in pts:
+		middle += q / pts.size()
+	var peak: Vector2 = middle + Vector2(-5, -7)
+	_sky.draw_colored_polygon(pts, (c[0] as Color).darkened(0.35))
+	for k in pts.size():   # facets
+		var a: Vector2 = pts[k]
+		var b: Vector2 = pts[(k + 1) % pts.size()]
+		var lit: float = ((a + b) * 0.5 - middle).normalized().dot(Vector2(-0.6, -0.8))
+		_sky.draw_colored_polygon(PackedVector2Array([a, b, peak]), (c[0] as Color).darkened(0.35).lerp(c[1], maxf(lit, 0.0) * 0.4).darkened(maxf(-lit, 0.0) * 0.5))
+	pts.append(pts[0])
+	_sky.draw_polyline(pts, Color(0.02, 0.018, 0.02), 2.4, true)
 
 
 static func _ellipse(center: Vector2, radii: Vector2, n: int) -> PackedVector2Array:

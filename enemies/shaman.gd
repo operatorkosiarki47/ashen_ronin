@@ -47,8 +47,8 @@ const ORB_SCENE: PackedScene = preload("res://enemies/orb.tscn")
 @export var staff_deflect_posture: float = 14.0
 @export var orb_deflect_posture: float = 6.0  # a little posture just for deflecting (the real damage is the reflection)
 
-const COLOR_CAST := Color(0.5, 0.7, 1.0)
-const COLOR_STORM := Color(1.0, 0.4, 0.35)
+const COLOR_CAST := Color(1.6, 1.85, 2.05)      # (tints on the painted roots)
+const COLOR_STORM := Color(2.5, 0.65, 0.5)
 const HOVER_HEIGHT: float = 14.0
 
 @onready var staff: Node2D = $AimPivot/Staff
@@ -81,8 +81,8 @@ func _init() -> void:
 	short_name = "SHAMAN"
 	death_hint = "Deflect his orbs back at him. Step out of the red circles."
 	color_normal = Color(0.2, 0.18, 0.32)
-	aura_color = Color(0.55, 0.85, 1.0)
-	color_enraged = Color(0.14, 0.2, 0.45)
+	aura_color = Color(0.7, 0.76, 0.8)
+	color_enraged = Color(0.86, 0.95, 1.12)
 	enrage_text_color = Color(0.6, 0.8, 1.0)
 	head_height = 120.0
 	body_center = 50.0
@@ -109,8 +109,8 @@ func _init() -> void:
 	counter_combo = [[Move.BLINK, 0.2], [Move.ORB, 0.4]]   # breaking free: blinks away and fires
 	# ---- SECOND PHASE: "Eye of the storm" ----
 	second_phase_name = "THE STORM SHAMAN, EYE OF THE STORM"
-	second_phase_color = Color(0.1, 0.16, 0.42)
-	second_phase_aura = Color(0.5, 0.7, 1.0)
+	second_phase_color = Color(0.78, 0.92, 1.2)
+	second_phase_aura = Color(0.6, 0.72, 0.84)
 	second_phase_combos = [
 		[[Move.FAN, 0.5], [Move.STORM, 0.5], [Move.FAN, 0.45]],              # "Tempest"
 		[[Move.NOVA, 0.3], [Move.BLINK, 0.2], [Move.SEEKER, 0.4], [Move.SEEKER, 0.35]],  # "Hunted"
@@ -121,6 +121,7 @@ func _setup() -> void:
 	staff_hitbox.damage = staff_damage
 	staff_hitbox.hit_landed.connect(_on_staff_landed)
 	hitboxes = [staff_hitbox]
+	preload("res://enemies/calm_outline.gd").calm(weapon_outlines, 3.5)
 
 
 func _tick(delta: float) -> void:
@@ -129,7 +130,7 @@ func _tick(delta: float) -> void:
 	if state != State.BROKEN and state != State.EXECUTED and state != State.DEAD:
 		hover_time += delta
 		visual.position.y = -HOVER_HEIGHT - sin(hover_time * 2.5) * 5.0
-	staff_gem.modulate = Color.WHITE.lerp(Color(1.6, 1.8, 2.5), 0.5 + 0.5 * sin(hover_time * 5.0))
+	staff_gem.modulate = Color.WHITE.lerp(Color(1.35, 1.42, 1.5), 0.5 + 0.5 * sin(hover_time * 5.0))
 	# SECOND PHASE: the storm rages on its own: a bolt at you every few seconds.
 	if second_phase and _player_alive() and not state in [State.REBORN, State.DEAD, State.BROKEN, State.EXECUTED]:
 		storm_timer -= delta
@@ -216,7 +217,7 @@ func _cast() -> void:
 			var orb = _shoot_orb(aim, seeker_speed)
 			orb.homing_target = player
 			orb.life = 6.0
-			orb.visual.modulate = Color(2.2, 0.9, 2.2)   # purple: it follows you
+			orb.visual.modulate = Color(1.12, 0.72, 1.08)   # a sick violet: it follows you
 		Move.BLINK:
 			_blink()
 
@@ -317,11 +318,11 @@ func _blink() -> void:
 		if space.intersect_ray(query).is_empty():
 			target = spot
 			break
-	GameFeel.spark(get_parent(), from + Vector2(0, -body_center), Color(0.8, 0.7, 1.0), 60.0)
+	GameFeel.spark(get_parent(), from + Vector2(0, -body_center), Color(0.78, 0.84, 0.9), 60.0)
 	global_position = _safe_spot(target)
 	velocity = Vector2.ZERO
 	visual.modulate.a = 1.0
-	GameFeel.spark(get_parent(), target + Vector2(0, -body_center), Color(0.8, 0.7, 1.0), 60.0)
+	GameFeel.spark(get_parent(), target + Vector2(0, -body_center), Color(0.78, 0.84, 0.9), 60.0)
 	Sfx.play("vanish", -2.0)
 	blinks += 1
 	_face_player()
@@ -346,8 +347,8 @@ func try_bat_orb(orb: Node) -> bool:
 	staff.rotation = -2.2
 	create_tween().tween_property(staff, "rotation", 1.0, 0.12)
 	Sfx.play("deflect", 2.0)
-	GameFeel.spark(get_parent(), orb.global_position, Color(0.85, 0.6, 1.0), 44.0)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 20), "RETURNED!", Color(0.85, 0.6, 1.0), 22)
+	GameFeel.spark(get_parent(), orb.global_position, Color(0.8, 0.66, 0.86), 44.0)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 20), "RETURNED!", Color(0.8, 0.66, 0.86), 22)
 	return true
 
 

@@ -6,6 +6,8 @@ extends Node2D
 ##   burn   - fire damage every half second for a while (the Ember Talisman).
 ## It draws a small red bleed bar and little flames while burning.
 
+const WeaponArt = preload("res://player/weapon_art.gd")
+
 const BLEED_MAX: float = 100.0
 const BLEED_DRAIN: float = 9.0      # per second, after a pause
 const BLEED_PAUSE: float = 2.5
@@ -93,16 +95,54 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if bleed > 0.0 or _flash > 0.0:
-		var w: float = 70.0
-		draw_rect(Rect2(-w * 0.5, 0, w, 6), Color(0.1, 0.02, 0.02, 0.8))
-		draw_rect(Rect2(-w * 0.5, 0, w * bleed / BLEED_MAX, 6), Color(0.85, 0.08, 0.08, 0.95))
-		draw_rect(Rect2(-w * 0.5, 0, w, 6), Color(1, 0.3, 0.3, 0.5 + _flash * 0.5), false, 1.0)
+		# A cut that fills with blood: a long thin wound, torn at the edges.
+		var w: float = 74.0
+		var full: float = bleed / BLEED_MAX
+		_wound(w + 6.0, 1.0, 4.6, Color(0.03, 0.025, 0.03, 0.85))
+		_wound(w, full, 2.9, Color(0.5, 0.06, 0.05).lerp(Color(0.85, 0.16, 0.12), full * full))
+		for k in 3:   # it drips when it is nearly full
+			var fall: float = fposmod(_t * 0.8 + k * 0.37, 1.0)
+			if full > 0.45 + k * 0.15:
+				var x: float = -w * 0.5 + w * full * (0.25 + 0.3 * k)
+				draw_line(Vector2(x, 4.0 + fall * 13.0), Vector2(x, 7.0 + fall * 16.0), Color(0.42, 0.05, 0.04, 1.0 - fall), 1.6)
 		if _flash > 0.0:
-			draw_circle(Vector2(0, 3), 20.0 + 30.0 * (1.0 - _flash), Color(1.0, 0.1, 0.1, 0.4 * _flash))
+			_wound(w * (1.2 + 1.4 * (1.0 - _flash)), 1.0, 9.0 * _flash, Color(0.8, 0.12, 0.09, 0.8 * _flash))
 	if burn_time > 0.0:
+		# Small sick flames eating at him, and the smoke of it.
 		for k in 5:
-			var x: float = (k - 2) * 14.0
-			var h: float = 14.0 + 7.0 * sin(_t * 11.0 + k * 1.9)
-			var base := Vector2(x, 30.0 + 14.0 * absf(k - 2))
-			draw_colored_polygon(PackedVector2Array([base + Vector2(-5, 0), base + Vector2(0, -h), base + Vector2(5, 0)]), Color(1.0, 0.5, 0.15, 0.75))
-			draw_colored_polygon(PackedVector2Array([base + Vector2(-2.5, 0), base + Vector2(0, -h * 0.55), base + Vector2(2.5, 0)]), Color(1.0, 0.9, 0.5, 0.9))
+			var life: float = fposmod(_t * 0.9 + k * 0.31, 1.0)
+			var x: float = (k - 2) * 15.0 + sin(_t * 1.7 + k * 2.4) * 4.0
+			var foot := Vector2(x, 34.0 + 13.0 * absf(k - 2))
+			var s: float = 9.0 + 12.0 * life
+			draw_set_transform(foot - Vector2(sin(_t * 2.0 + k) * 5.0, 16.0 + life * 34.0), life * 2.0 + k)
+			draw_texture_rect(GameFeel.puff_texture(k), Rect2(-s, -s, s * 2.0, s * 2.0), false, Color(0.15, 0.14, 0.14, 0.55 * (1.0 - life)))
+			draw_set_transform(Vector2.ZERO)
+			WeaponArt.glow(self, foot - Vector2(0, 5), 16.0, Color(0.7, 0.26, 0.08, 0.4))
+			_lick(foot, 11.0 + 7.0 * sin(_t * 11.0 + k * 1.9), 5.0, Color(0.72, 0.27, 0.08, 0.85))
+			_lick(foot, 6.0 + 4.0 * sin(_t * 13.0 + k * 1.3), 2.6, Color(1.0, 0.68, 0.34, 0.9))
+
+
+## A tapering slit `share` of the way across.
+func _wound(w: float, share: float, thick: float, color: Color) -> void:
+	if share <= 0.02:
+		return
+	var up := PackedVector2Array()
+	var low := PackedVector2Array()
+	for i in 13:
+		var s: float = i / 12.0
+		var x: float = -w * 0.5 + w * share * s
+		var across: float = (x + w * 0.5) / w
+		var h: float = thick * pow(sin(clampf(across, 0.0, 1.0) * PI), 0.5) * (0.75 + 0.25 * sin(i * 5.3))
+		up.append(Vector2(x, 3.0 - h - 0.05))
+		low.append(Vector2(x, 3.0 + h * 0.8 + 0.05))
+	low.reverse()
+	draw_colored_polygon(up + low, color)
+
+
+## One bent tongue of fire.
+func _lick(foot: Vector2, high: float, wide: float, color: Color) -> void:
+	var bend: float = sin(_t * 6.0 + foot.x) * 0.22
+	for k in 3:   # soft drops of light, smaller and smaller toward the tip
+		draw_set_transform(foot + Vector2(bend * high * k * 0.5, -high * (0.25 + 0.42 * k)), bend, Vector2(0.5 - 0.1 * k, 1.0))
+		WeaponArt.glow(self, Vector2.ZERO, (wide * 2.4 + high * 0.35) * (1.0 - 0.22 * k), color)
+	draw_set_transform(Vector2.ZERO)

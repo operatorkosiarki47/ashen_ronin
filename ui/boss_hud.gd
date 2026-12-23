@@ -1,6 +1,11 @@
 extends CanvasLayer
-## The boss's name, health and posture, drawn big at the bottom of the screen
-## (like in Souls games). Reads the boss's numbers every frame.
+## The boss at the bottom of the screen (like in Souls games): his name carved
+## in bone, his health (old blood between two spears) and under it his stance,
+## smouldering from the middle outward: when it reaches both ends, he breaks.
+## Left over the bar: a black sun for each life he still has. Right: the damage
+## you just did.
+
+const Gothic = preload("res://ui/gothic.gd")
 
 @export var boss_path: NodePath
 
@@ -12,7 +17,12 @@ extends CanvasLayer
 
 
 var pointer: BossPointer   # the arrow at the screen edge when he's off screen
-var mind_label: Label      # what the boss has learned about you (violet, above its name)
+var mind_label: Label      # what the boss has learned about you (above its name)
+var _marks: Control        # lives and damage
+var _seen: float = -1.0    # his health a moment ago
+var _damage: float = 0.0   # what you did to him just now, added up
+var _damage_t: float = 99.0
+var _in: float = 0.0       # sliding in at the start
 
 
 func _ready() -> void:
@@ -21,24 +31,38 @@ func _ready() -> void:
 	pointer.name = "Pointer"
 	pointer.boss = boss
 	add_child(pointer)
+	var back := Gothic.soot(Rect2(-420, -112, 840, 150), 0.66, Vector2(150, 42))
+	back.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	back.offset_left = -420.0
+	back.offset_right = 420.0
+	back.offset_top = -108.0
+	back.offset_bottom = 34.0
+	$Root.add_child(back)
+	$Root.move_child(back, 0)
+	Gothic.letter(name_label, 21, Gothic.BONE, 4)
+	Gothic.letter(phase_label, 12, Gothic.EMBER_HOT, 3)
+	health_bar.dress("boss", Gothic.BLOOD_DEEP, Color(0.52, 0.11, 0.105), -1.0)
+	posture_bar.dress("stance", Color(0.36, 0.15, 0.07), Gothic.EMBER_HOT, 0.7)
 	mind_label = Label.new()
 	mind_label.name = "Mind"
-	mind_label.anchor_left = 0.5
-	mind_label.anchor_right = 0.5
-	mind_label.anchor_top = 1.0
-	mind_label.anchor_bottom = 1.0
+	mind_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	mind_label.offset_left = -300.0
 	mind_label.offset_right = 300.0
-	mind_label.offset_top = -108.0
-	mind_label.offset_bottom = -88.0
+	mind_label.offset_top = -119.0
+	mind_label.offset_bottom = -101.0
 	mind_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mind_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	mind_label.add_theme_font_size_override("font_size", 13)
-	mind_label.add_theme_color_override("font_color", Color(0.72, 0.6, 0.95))
+	Gothic.letter(mind_label, 12, Color(0.6, 0.65, 0.7), 1)
 	$Root.add_child(mind_label)
+	_marks = Control.new()
+	_marks.name = "Marks"
+	_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_marks.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_marks.draw.connect(_draw_marks)
+	$Root.add_child(_marks)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	health_bar.set_ratio(boss.health / boss.max_health)
 	posture_bar.set_ratio(boss.posture / boss.max_posture)
 	name_label.text = boss.display_name   # (it changes when the boss rises again)
@@ -49,3 +73,35 @@ func _process(_delta: float) -> void:
 	phase_label.text = "SECOND PHASE" if risen else "ENRAGED"
 	# Hidden once it's dead for good (not while it lies there, about to rise).
 	visible = boss.health > 0.0 or boss.state == 10   # 10 = REBORN
+	# The damage you just did.
+	_damage_t += delta
+	if _seen >= 0.0 and boss.health < _seen - 0.01:
+		_damage = (_damage if _damage_t < 1.6 else 0.0) + _seen - boss.health
+		_damage_t = 0.0
+	_seen = boss.health
+	# He rises into view.
+	if _in < 1.0:
+		_in = minf(_in + delta / 0.9, 1.0)
+		$Root.modulate.a = _in
+	_marks.queue_redraw()
+
+
+func _draw_marks() -> void:
+	# Lives: one black sun each; a spent one is only a scratch.
+	var risen: bool = "second_phase" in boss and boss.second_phase
+	var lives: int = 2 if boss.get("rises_again") == true or risen else 1
+	for i in lives:
+		var at := Vector2(-288 + i * 20.0, -56)
+		if risen and i == lives - 1:
+			_marks.draw_line(at + Vector2(-4, 4), at + Vector2(4, -4), Color(Gothic.DIM, 0.8), 1.4, true)
+			_marks.draw_line(at + Vector2(-4, -4), at + Vector2(4, 4), Color(Gothic.DIM, 0.8), 1.4, true)
+			continue
+		for k in 8:
+			var d := Vector2.from_angle(k * TAU / 8.0 + 0.2)
+			_marks.draw_line(at + d * 5.0, at + d * (9.0 if k % 2 == 0 else 7.0), Gothic.TARNISH, 1.2, true)
+		_marks.draw_circle(at, 5.6, Gothic.TARNISH)
+		_marks.draw_circle(at + Vector2(0.5, 0.6), 4.7, Gothic.SOOT)
+	if _damage_t < 1.6 and _damage >= 0.5:
+		var a: float = clampf((1.6 - _damage_t) / 0.4, 0.0, 1.0)
+		var pop: int = int(4.0 * clampf(1.0 - _damage_t / 0.12, 0.0, 1.0))
+		Gothic.text(_marks, Vector2(296, -51), "%d" % roundi(_damage), 18 + pop, Color(Gothic.PALE, a), 1.0)

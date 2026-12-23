@@ -387,22 +387,6 @@ end_cap_mode = 2
 color = Color(0.02, 0.02, 0.03, 1)
 polygon = PackedVector2Array(5.05, -58.40, 7.55, -58.80, 8.95, -58.40, 9.25, -57.20, 8.05, -56.20, 5.35, -55.40, 3.95, -55.80, 3.85, -57.40)
 
-[node name="Eye" type="ColorRect" parent="Visual"]
-offset_left = 4.0
-offset_top = -58.4
-offset_right = 9.0
-offset_bottom = -55.4
-mouse_filter = 2
-color = Color(1, 1, 1, 0)
-
-[node name="EyeHalo" type="Polygon2D" parent="Visual/Eye"]
-color = Color(0.2, 1, 0.82, 0.3)
-polygon = PackedVector2Array(5.60, 1.40, 5.39, 1.97, 4.78, 2.46, 3.87, 2.79, 2.80, 2.90, 1.73, 2.79, 0.82, 2.46, 0.21, 1.97, 0.00, 1.40, 0.21, 0.83, 0.82, 0.34, 1.73, 0.01, 2.80, -0.10, 3.87, 0.01, 4.78, 0.34, 5.39, 0.83)
-
-[node name="EyeGlow" type="Polygon2D" parent="Visual/Eye"]
-color = Color(0.45, 1, 0.9, 1)
-polygon = PackedVector2Array(1.40, 1.28, 3.40, 0.62, 4.65, 0.50, 5.15, 0.90, 4.28, 1.45, 2.03, 2.15, 0.78, 2.27, 0.53, 1.83)
-
 [node name="Hat" type="Node2D" parent="Visual"]
 position = Vector2(0.5, -62.2)
 rotation = -0.08

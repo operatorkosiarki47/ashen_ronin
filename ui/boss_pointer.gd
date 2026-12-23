@@ -4,14 +4,15 @@ extends Control
 ## edge pointing at him, so you always know where the danger is.
 ##   - The arrow slides along the edge as he moves.
 ##   - It's smaller the farther away he is (big = close).
-##   - It flashes RED while he winds up an attack (something is coming!).
+##   - It glows like an EMBER while he winds up an attack (something is coming!).
 ## The boss HUD creates it (see boss_hud.gd).
 
 const MARGIN: float = 46.0          # how far from the screen's edge it sits
 const BOTTOM_MARGIN: float = 130.0  # stays above the boss's health bar
 const ON_SCREEN_SLACK: float = 20.0 # he counts as visible a little past the edge
-const COLOR_CALM := Color(0.95, 0.85, 0.6)
-const COLOR_DANGER := Color(1.0, 0.2, 0.12)
+const COLOR_CALM := Color(0.8, 0.77, 0.71)
+const COLOR_DANGER := Color(0.95, 0.5, 0.2)   # (not red: red is kept for blows you cannot block)
+const Gothic = preload("res://ui/gothic.gd")
 
 var boss: Node2D
 var shown: bool = false        # is the arrow showing? (tests read this)
@@ -70,12 +71,18 @@ func _draw() -> void:
 	var pulse: float = 1.0 + 0.08 * sin(_time * 6.0)
 	var s: float = 1.5 * _size * pulse * (1.15 if danger else 1.0)
 	draw_set_transform(tip, angle, Vector2(s, s))
-	# A dark disc with the boss's own color, then the arrow head pointing out.
-	draw_circle(Vector2(-14, 0), 15.0, Color(0, 0, 0, 0.65))
-	draw_circle(Vector2(-14, 0), 9.0, boss.base_color.lightened(0.25))
-	draw_arc(Vector2(-14, 0), 15.0, 0.0, TAU, 24, color, 2.5)
-	var head := PackedVector2Array([Vector2(16, 0), Vector2(2, -11), Vector2(5, 0), Vector2(2, 11)])
-	draw_colored_polygon(head, color)
+	# A black sun with his ember in it, and a barbed iron point toward him.
+	var sun := Vector2(-14, 0)
+	draw_circle(sun, 15.0, Color(Gothic.SOOT, 0.35))
+	for k in 12:
+		var d := Vector2.from_angle(k * TAU / 12.0 + 0.13)
+		if absf(wrapf(d.angle(), -PI, PI)) > 0.6:
+			draw_line(sun + d * 10.0, sun + d * (17.0 if k % 3 == 0 else 13.5), color.darkened(0.3), 1.2, true)
+	draw_circle(sun, 10.6, color.darkened(0.15))
+	draw_circle(sun, 9.4, Gothic.SOOT)
+	draw_circle(sun, 3.6 + 0.5 * sin(_time * 3.0), boss.base_color.lerp(Gothic.EMBER, 0.5) if not danger else color)
+	for grow in [1.6, 0.0]:
+		var head := PackedVector2Array([Vector2(22 + grow * 2.0, 0), Vector2(6, -6 - grow), Vector2(-1 - grow, -13 - grow), Vector2(1, -5), Vector2(-1.5, 0), Vector2(1, 5), Vector2(-1 - grow, 13 + grow), Vector2(6, 6 + grow)])
+		draw_colored_polygon(head, Color(Gothic.SOOT, 0.9) if grow > 0.0 else color)
+	draw_line(Vector2(1, 0), Vector2(18, 0), color.darkened(0.45), 1.0, true)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if danger:
-		draw_string(ThemeDB.fallback_font, tip + Vector2(-8, -22 * s), "!", HORIZONTAL_ALIGNMENT_CENTER, -1, 30, COLOR_DANGER)

@@ -164,7 +164,7 @@ func run_combo_tests() -> void:
 	await deflect_hit(0)
 	await frames(4)
 	check("after deflecting hit 1, the combo continues (not staggered)", dummy.state == 1 or dummy.state == 2)
-	check("PARRY INDICATOR: sword flashes bright red after a deflect", player.sword.modulate.r > 1.0 and player.sword.modulate.g < 0.6 and player.sword_glow.visible)
+	check("PARRY INDICATOR: sword flashes bright red after a deflect", player.sword.modulate.r > 1.0 and player.sword.modulate.r > player.sword.modulate.g * 2.0 and player.sword_glow.visible)
 	await deflect_hit(1)
 	await deflect_hit(2)
 	await wait_for_swing_to_end()

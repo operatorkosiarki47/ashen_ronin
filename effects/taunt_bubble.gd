@@ -3,16 +3,18 @@ extends Node2D
 ## every few letters, effects/sfx.gd "voice_<boss>"), follows him, fades.
 
 const TauntScript = preload("res://effects/taunts.gd")
+const Gothic = preload("res://ui/gothic.gd")
 
 var target: Node2D
 var text: String = ""
 var voice: String = ""      # the boss key ("warden"...); "" = silent
 var head: float = 110.0
 var life: float = 3.2
-var color: Color = Color(1.0, 0.86, 0.75)
+var color: Color = Gothic.BONE
 
 var _t: float = 0.0
 var _label: Label
+var _soot: ColorRect     # the dark breath his words hang in
 var _char_time: float = 0.025
 var _per_syllable: int = 3
 var _pitch_var: float = 0.08
@@ -41,11 +43,11 @@ func _ready() -> void:
 	_label.size = Vector2(380, 0)
 	_label.position = Vector2(-190, -40)
 	_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_label.add_theme_font_size_override("font_size", 19)
-	_label.add_theme_color_override("font_color", color)
-	_label.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.02))
-	_label.add_theme_constant_override("outline_size", 7)
+	Gothic.letter(_label, 21, Color(color.r * 1.7, color.g * 1.7, color.b * 1.7), 0, true)
+	_label.add_theme_constant_override("outline_size", 6)
 	_label.material = GameFeel.unshaded()
+	_soot = Gothic.soot(Rect2(0, 0, 10, 10), 0.62, Vector2(70, 22))
+	add_child(_soot)
 	add_child(_label)
 	life = maxf(life, 1.4 + text.length() * (_char_time + 0.025))
 	_follow()
@@ -64,6 +66,11 @@ func _process(delta: float) -> void:
 		elif c in ".!?,":
 			_letters = 0   # a pause: the next word starts fresh
 	_label.visible_characters = _shown
+	# The soot spreads with the words.
+	var f: Font = _label.get_theme_font("font")
+	var w: float = minf(f.get_string_size(text.left(maxi(_shown, 1)), HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x, 380.0) + 120.0
+	_soot.size = Vector2(w, _label.size.y + 34.0)
+	_soot.position = Vector2(-w * 0.5, _label.position.y - 17.0)
 	_follow()
 	if _t > life - 0.5:
 		modulate.a = maxf(0.0, (life - _t) / 0.5)

@@ -78,13 +78,6 @@ polygon = PackedVector2Array(-10, -57, 12, -57, 24, -64, 12, -72, 8, -86, 2, -75
 color = Color(0.05, 0.05, 0.07, 1)
 polygon = PackedVector2Array(-11, -67, 16, -67, 24, -63, 14, -50, 4, -54, -6, -50, -11, -58)
 
-[node name="Eye" type="ColorRect" parent="Visual"]
-offset_left = 7.0
-offset_top = -71.0
-offset_right = 12.0
-offset_bottom = -68.0
-color = Color(1, 0.75, 0.25, 1)
-
 [node name="AimPivot" type="Node2D" parent="."]
 position = Vector2(0, -38)
 

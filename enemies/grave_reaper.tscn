@@ -58,11 +58,6 @@ points = PackedVector2Array(-8, -78, -7, -50, -10, -20)
 width = 1.5
 default_color = Color(0.04, 0.05, 0.05, 1)
 
-[node name="Rope" type="Line2D" parent="Visual"]
-points = PackedVector2Array(-16, -62, -2, -60, 17, -63)
-width = 2.0
-default_color = Color(0.36, 0.32, 0.24, 1)
-
 [node name="Lantern" type="Polygon2D" parent="Visual"]
 color = Color(0.2, 0.18, 0.14, 1)
 polygon = PackedVector2Array(-15, -58, -9, -58, -8, -46, -16, -46)

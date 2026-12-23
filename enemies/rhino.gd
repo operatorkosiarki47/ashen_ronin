@@ -47,8 +47,9 @@ enum Move { CHARGE, GORE, STOMP, THROW, QUAKE }
 @export var quake_lines: int = 3
 @export var quake_length: int = 5           # rubble circles per line
 
-const COLOR_WINDUP := Color(1.0, 0.5, 0.2)
-const COLOR_PERIL := Color(1.0, 0.1, 0.08)
+const COLOR_WINDUP := Color(1.7, 1.25, 0.9)   # (tints multiply the dark painting)
+const COLOR_DREAD := Color(0.86, 0.16, 0.12)   # (words)
+const COLOR_PERIL := Color(2.6, 0.4, 0.3)
 const GORE_REACH: float = 18.0   # the horn thrusts this far forward as it tosses
 const WORLD_MASK: int = 33   # walls, pillars and pits
 const ROCK_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
@@ -83,16 +84,16 @@ func _init() -> void:
 	strike_kind = "blunt"
 	heavy_blows = true
 	roar_pitch = 0.68
-	signature_color = Color(0.9, 0.7, 0.45)
+	signature_color = Color(0.8, 0.62, 0.46)
 	display_name = "THE STONE RHINO"
 	player_potions = 3
 	short_name = "RHINO"
 	death_hint = "Dodge its charge in front of a pillar: let it crash."
 	color_normal = Color(0.42, 0.4, 0.38)
-	aura_color = Color(1.0, 0.6, 0.3)
-	color_enraged = Color(0.6, 0.35, 0.28)
-	color_broken = Color(0.32, 0.3, 0.3)
-	enrage_text_color = Color(1.0, 0.3, 0.2)
+	aura_color = Color(0.9, 0.7, 0.54)
+	color_enraged = Color(1.05, 0.78, 0.7)   # (these tint the painting)
+	color_broken = Color(0.5, 0.48, 0.5)
+	enrage_text_color = COLOR_DREAD
 	head_height = 140.0
 	body_center = 50.0
 	spark_size = 70.0
@@ -116,8 +117,8 @@ func _init() -> void:
 	counter_combo = [[Move.GORE, 0.3]]   # breaking free: a quick horn toss
 	# ---- SECOND PHASE: "Molten core" ----
 	second_phase_name = "THE STONE RHINO, MOLTEN CORE"
-	second_phase_color = Color(0.55, 0.22, 0.12)
-	second_phase_aura = Color(1.0, 0.45, 0.15)
+	second_phase_color = Color(0.98, 0.7, 0.62)
+	second_phase_aura = Color(0.95, 0.42, 0.22)
 	second_phase_combos = [
 		[[Move.CHARGE, 0.55], [Move.QUAKE, 0.4], [Move.CHARGE, 0.45], [Move.CHARGE, 0.45]],  # "Avalanche"
 		[[Move.THROW, 0.4], [Move.THROW, 0.35], [Move.THROW, 0.35], [Move.CHARGE, 0.5]],    # "Rockfall"
@@ -144,7 +145,7 @@ func _animate(delta: float) -> void:
 		State.STAGGER:
 			# Dazed after a crash: little stars spin over its head.
 			if stagger_length > stagger_time and fmod(state_time, 0.5) < delta:
-				GameFeel.floating_text(get_parent(), global_position + Vector2(randf_range(-30, 30), -120), "*", Color(1.0, 0.95, 0.4), 26)
+				GameFeel.floating_text(get_parent(), global_position + Vector2(randf_range(-30, 30), -120), "*", Color(0.75, 0.71, 0.64), 26)
 			visual.rotation = sin(state_time * 6.0) * 0.05 if stagger_length > stagger_time else 0.0
 
 
@@ -272,7 +273,7 @@ func _crash() -> void:
 	velocity = -charge_direction * 120.0
 	Sfx.play("slam", 4.0, 0.0)
 	GameFeel.shockwave(get_parent(), global_position + charge_direction * 50.0, Color(0.9, 0.8, 0.6, 0.9), 140.0)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 20), "CRASH!", Color(1.0, 0.85, 0.3), 30)
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 20), "CRASH!", Color(0.84, 0.72, 0.58), 30)
 	# A pillar it hit cracks... the second crash shatters it.
 	var hit = get_last_slide_collision().get_collider() if get_slide_collision_count() > 0 else null
 	if hit != null and hit.has_method("crack"):
@@ -292,7 +293,7 @@ func _crash() -> void:
 	if state != State.BROKEN:
 		_change_state(State.STAGGER)
 		stagger_length = daze_time   # DAZED: a long stagger
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 50), "DAZED", Color(1.0, 0.95, 0.5), 22)
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 50), "DAZED", Color(0.84, 0.81, 0.75), 22)
 	if not enraged and health <= max_health * 0.5:
 		enrage_pending = true
 
@@ -387,17 +388,9 @@ func _on_hit_landed(_target: Node, result: String) -> void:
 func _throw_rock() -> void:
 	var aim: Vector2 = Vector2.from_angle(aim_pivot.rotation)
 	var rock = ROCK_SCENE.instantiate()
+	rock.skin = "tomb_chunk"   # flies, deflects and hits like an arrow, but it is a piece of a grave
 	get_parent().add_child(rock)
 	rock.launch(aim_pivot.global_position + aim * 40.0, aim, rock_speed, rock_damage, self)
-	# Same flying, deflecting and hitting as an arrow... but it LOOKS like a rock.
-	for child in rock.visual.get_children():
-		child.visible = false
-	var stone := Polygon2D.new()
-	stone.polygon = PackedVector2Array([Vector2(-14, -6), Vector2(-6, -14), Vector2(8, -12), Vector2(15, -2), Vector2(9, 11), Vector2(-8, 12), Vector2(-15, 4)])
-	stone.color = Color(0.72, 0.66, 0.58)
-	stone.use_parent_material = true   # bright in the dark, like every projectile
-	rock.visual.add_child(stone)
-	WeaponLook.outline(stone, 2.0, WeaponLook.OUTLINE_COLOR)
 	live_rocks.append(rock)
 	rocks_thrown += 1
 	Sfx.play("heavy_swing")
@@ -447,3 +440,16 @@ func _on_second_phase() -> void:
 	charge_turn_rate *= 1.4
 	daze_time = 1.2
 	rubble_count = 5
+
+
+## The horn always grows out of his NOSE, wherever he aims: only the picture
+## is moved (the hit areas stay on the aim).
+const NOSE := Vector2(58, 0)   # from the aim pivot, looking right
+
+func _process(_delta: float) -> void:
+	var side: float = -1.0 if visual.scale.x < 0.0 else 1.0
+	var off: Vector2 = Vector2(NOSE.x * side, 0).rotated(-aim_pivot.rotation) - NOSE
+	off = off.rotated(-horn.rotation)
+	for c in horn.get_children():
+		if c is Node2D:
+			c.position = off

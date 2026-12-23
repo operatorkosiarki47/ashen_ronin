@@ -183,7 +183,8 @@ var combo_count: int = 0                # which hit of the combo we're on (1, 2,
 var combo_cooldown_timer: float = 0.0   # time left before we may attack again after a full combo
 
 const SWORD_COOLDOWN_TINT := Color(0.5, 0.5, 0.55)  # sword looks dull while on cooldown
-const SWORD_DEFLECT_FLASH := Color(3.0, 0.3, 0.25)  # bright red (values above 1 = extra bright)
+const HURT_TINT := Color(0.74, 0.32, 0.28)   # a dark, short flash when he is hit
+const SWORD_DEFLECT_FLASH := Color(2.4, 0.56, 0.3)  # white-hot ember (values above 1 = extra bright)
 var deflect_flash_timer: float = 0.0    # time left on the red "you deflected!" glow
 var deflect_spam: int = 0               # deflects in a row that caught nothing
 var deflect_spam_timer: float = 0.0     # >0: the last miss still counts
@@ -218,6 +219,7 @@ var _camera_boss: Node2D = null
 
 
 func _ready() -> void:
+	preload("res://effects/figure_skin.gd").wear(self, "hero")   # the painted body
 	var progress: Node = get_node_or_null("/root/Progress")
 	if progress != null and "charms" in progress:
 		charms = progress.charms.duplicate()
@@ -232,7 +234,7 @@ func _ready() -> void:
 	cue.player = self
 	add_child(cue)
 	# A pale soul-light around the wanderer: you can always see yourself in the dark.
-	var soul := FlickerLight.make(Color(0.65, 0.85, 0.9), 330.0, 0.85, false)
+	var soul := FlickerLight.make(Color(0.8, 0.84, 0.86), 330.0, 0.62, false)
 	soul.name = "SoulLight"
 	soul.position = Vector2(0, -30)
 	add_child(soul)
@@ -314,7 +316,7 @@ func _physics_process(delta: float) -> void:
 	elif counter_timer > 0.0:
 		# COUNTER READY: the blade burns ice-blue (and blinks as the window closes).
 		var blink: bool = counter_timer > 0.3 or fmod(counter_timer * 14.0, 1.0) < 0.5
-		sword.modulate = Color(0.9, 2.2, 2.6) if blink else Color.WHITE
+		sword.modulate = Color(1.2, 1.9, 2.3) if blink else Color.WHITE
 		sword_glow.visible = blink
 		sword_glow.modulate = Color(0.4, 0.9, 1.0, 0.9)
 	else:
@@ -718,7 +720,7 @@ func pull_toward(point: Vector2, stop_distance: float, duration: float) -> void:
 	pull_velocity = offset.normalized() * travel / duration
 	pull_timer = duration
 	_change_state(State.HURT)
-	visual.modulate = Color(1.0, 0.35, 0.35)
+	visual.modulate = HURT_TINT
 
 
 # ================= DEFLECT state: the heart of the game =================
@@ -734,7 +736,7 @@ func _start_deflect() -> void:
 	deflect_spam_timer = deflect_spam_memory
 	_change_state(State.DEFLECT)
 	# The sword glows while the window is open: dimmer when it was shrunk by mashing.
-	sword.modulate = Color(1.6, 1.6, 1.0) if deflect_spam == 0 else Color(1.1, 0.85, 0.8)
+	sword.modulate = Color(1.55, 1.4, 1.15) if deflect_spam == 0 else Color(1.1, 0.85, 0.8)
 
 
 func _state_deflect(delta: float) -> void:
@@ -756,6 +758,9 @@ func is_in_deflect_window() -> bool:
 	return state == State.DEFLECT and state_time < current_deflect_window
 
 
+## Pressed this close to the blow (seconds), a deflect is called PERFECT.
+const PERFECT_TIME: float = 0.09
+
 func _on_deflect_success(attacker_direction: Vector2) -> void:
 	eye_flare = 1.0   # the eye under the hat flares
 	var spark_pos: Vector2 = global_position + Vector2(0.0, -aim_height) + attacker_direction * 40.0
@@ -766,7 +771,11 @@ func _on_deflect_success(attacker_direction: Vector2) -> void:
 	var chain: float = minf(deflect_chain - 1, 5.0)
 	GameFeel.spark(get_parent(), spark_pos, Color(1.0, 0.95, 0.6), 30.0 + chain * 4.0)
 	GameFeel.impact(get_parent(), spark_pos, Vector2.ZERO, Color(1.0, 0.8, 0.35), 1.1 + chain * 0.12)
-	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), "DEFLECT!" if deflect_chain < 3 else "DEFLECT x%d!" % deflect_chain, Color(1.0, 0.9, 0.3), 22 + int(chain) * 2)
+	# Pressed at the very last instant? A PERFECT one: whiter, louder.
+	var perfect: bool = state == State.DEFLECT and state_time <= PERFECT_TIME
+	var word: String = "PERFECT" if perfect else "DEFLECT"
+	GameFeel.floating_text(get_parent(), global_position + Vector2(0, -90), word + ("!" if deflect_chain < 3 else " x%d!" % deflect_chain), Color(0.85, 1.0, 1.0) if perfect else Color(1.0, 0.88, 0.4), 22 + int(chain) * 2 + (4 if perfect else 0))
+	GameFeel.clash(get_parent(), spark_pos, attacker_direction, Color(0.7, 0.95, 1.0) if perfect else Color(1.0, 0.78, 0.35), 1.0 + chain * 0.1 + (0.35 if perfect else 0.0))
 	GameFeel.hitstop(self, 0.09)
 	GameFeel.screen_pulse(self, 0.45 + chain * 0.08)
 	kick(-attacker_direction, 9.0)
@@ -1042,7 +1051,7 @@ func _heal_through_hit(amount: float, knockback_direction: Vector2) -> void:
 	GameFeel.hitstop(self, 0.06)
 	_change_state(State.HURT)
 	velocity = knockback_direction * hurt_knockback
-	visual.modulate = Color(1.0, 0.35, 0.35)
+	visual.modulate = HURT_TINT
 
 
 func _take_damage(amount: float, knockback_direction: Vector2) -> void:
@@ -1081,7 +1090,7 @@ func _take_damage(amount: float, knockback_direction: Vector2) -> void:
 
 	_change_state(State.HURT)
 	velocity = knockback_direction * hurt_knockback
-	visual.modulate = Color(1.0, 0.35, 0.35)
+	visual.modulate = HURT_TINT
 
 
 func _die(knockback_direction: Vector2) -> void:
@@ -1106,7 +1115,7 @@ func _state_hurt(delta: float) -> void:
 			velocity = Vector2.ZERO  # arrived: stop dead (don't slide on into him)
 	else:
 		velocity = velocity.move_toward(Vector2.ZERO, acceleration * 0.6 * delta)
-	visual.modulate = Color(1.0, 0.35, 0.35).lerp(Color.WHITE, state_time / hurt_duration)
+	visual.modulate = HURT_TINT.lerp(Color.WHITE, clampf(state_time / (hurt_duration * 0.6), 0.0, 1.0))
 	if state_time >= hurt_duration:
 		_change_state(State.MOVE)
 
@@ -1141,17 +1150,19 @@ func _get_aim_point() -> Vector2:
 	return get_global_mouse_position()
 
 
-# Placeholder "animation": move the eye so you can see where we're looking.
+## Under the brim, a little toward where he looks.
+const EYE_X: float = 6.6
+
 func _update_facing_look() -> void:
 	if absf(facing.x) >= absf(facing.y):
 		# Mostly sideways: flip the whole body left or right.
 		visual.scale.x = signf(facing.x)
 		eye.visible = true
-		eye.position.x = 4.0
+		eye.position.x = EYE_X
 	elif facing.y > 0.0:
-		# Facing down (toward the camera): eye in the middle.
+		# Facing down (toward the camera).
 		eye.visible = true
-		eye.position.x = -4.0
+		eye.position.x = EYE_X - 2.0
 	else:
 		# Facing up (away from camera): we see the back, so no eye.
 		eye.visible = false
@@ -1199,47 +1210,69 @@ func _animate_style(delta: float) -> void:
 		cord.rotation = lerpf(cord.rotation, 0.4 * run + sin(style_time * 3.0 + 1.0) * 0.12, t)
 	# Breathing: a slow, slight rise and fall while standing.
 	visual.skew = lerpf(visual.skew, sin(style_time * 1.6) * 0.02 * (1.0 - minf(run, 1.0)), t)
-	# The eye glows softly, and FLARES after a perfect deflect.
+	# A pale ember smoulders in the dark under the brim, and FLARES after a perfect deflect.
 	eye_flare = maxf(eye_flare - delta * 2.5, 0.0)
 	var halo: Node2D = eye.get_node_or_null("EyeHalo")
 	if halo != null:
 		var pulse: float = 0.85 + 0.15 * sin(style_time * 2.4)
-		halo.scale = Vector2.ONE * (pulse + 0.7 * eye_flare)
-		halo.modulate.a = 0.8 + 0.9 * eye_flare
+		halo.scale = Vector2.ONE * (pulse + 1.6 * eye_flare)
+		halo.modulate.a = 0.75 + 1.2 * eye_flare
+		eye.modulate = Color.WHITE.lerp(Color(1.5, 1.5, 1.4), eye_flare)
 	_update_arm()
 
 
 ## The sword arm: shoulder -> bent elbow -> hand on the grip, every frame,
 ## so the ronin really holds the sword through every swing.
-const SHOULDER := Vector2(5.5, -46.0)   # in the Visual's drawing
-const ARM_SEGMENT := 12.5               # upper arm = forearm length
+const SHOULDER := Vector2(1.5, -65.0)   # in the Visual's drawing
+const ARM_SEGMENT := 21.0               # upper arm = forearm length
 
 func _update_arm() -> void:
-	var arm: Line2D = aim_pivot.get_node_or_null("Arm")
-	if arm == null:
-		return
 	var shoulder: Vector2 = visual.to_global(SHOULDER)
 	var hand: Vector2 = sword.to_global(Vector2(9.0, 0.0))
+	var bare: bool = weapon_id == "fists" and weapon_art != null
+	if bare:   # his own fist is the weapon
+		hand = weapon_art.to_global(weapon_art.wrist())
 	var reach: Vector2 = hand - shoulder
 	var elbow: Vector2 = shoulder + reach * 0.5
 	var half: float = reach.length() * 0.5
 	if half < ARM_SEGMENT and half > 0.01:
 		var bend: Vector2 = reach.orthogonal().normalized()
-		if bend.y < 0.0:
-			bend = -bend   # elbows bend downward
+		# The elbow points down, and behind him when the arm hangs straight.
+		if bend.dot(Vector2(-0.45 * visual.scale.x, 1.0)) < 0.0:
+			bend = -bend
 		elbow += bend * sqrt(ARM_SEGMENT * ARM_SEGMENT - half * half)
-	var pts := PackedVector2Array([aim_pivot.to_local(shoulder), aim_pivot.to_local(elbow), aim_pivot.to_local(hand)])
-	arm.points = pts
-	var outline: Line2D = aim_pivot.get_node("ArmOutline")
-	outline.points = pts
-	var hand_node: Node2D = aim_pivot.get_node("Hand")
-	hand_node.position = pts[2]
-	var wrist: Vector2 = pts[2].lerp(pts[1], 0.28)
-	var across: Vector2 = (pts[2] - pts[1]).orthogonal().normalized() * 1.6
-	(aim_pivot.get_node("Bracelet") as Line2D).points = PackedVector2Array([wrist - across, wrist + across])
-	# Hurt flashes and dodge fading apply to the arm too.
-	for n in [arm, outline, hand_node, aim_pivot.get_node("Bracelet")]:
-		n.modulate = visual.modulate
+	var a: Vector2 = aim_pivot.to_local(shoulder)
+	var b: Vector2 = aim_pivot.to_local(elbow)
+	var c: Vector2 = aim_pivot.to_local(hand)
+	var upper: Node2D = aim_pivot.get_node_or_null("ArmUpper")
+	var fore: Node2D = aim_pivot.get_node_or_null("ArmFore")
+	var hand_node: Node2D = aim_pivot.get_node_or_null("Hand")
+	if upper != null and fore != null:   # the painted sleeve and forearm
+		_lay_bone(upper, a, b)
+		_lay_bone(fore, b, c)
+	else:                                # (no paintings: plain lines)
+		var pts := PackedVector2Array([a, b, c])
+		for n in ["ArmOutline", "Arm"]:
+			var line: Line2D = aim_pivot.get_node_or_null(n)
+			if line != null:
+				line.points = pts
+				line.modulate = visual.modulate
+	if hand_node != null:
+		hand_node.visible = not bare
+		hand_node.position = c
+		hand_node.rotation = sword_pivot.rotation + sword.rotation
+		hand_node.scale.y = visual.scale.x
+		hand_node.modulate = visual.modulate
+
+
+## One painted piece of the arm, stretched from joint to joint (they are drawn
+## 20 long, along +x). Hurt flashes and dodge fading apply to it too.
+func _lay_bone(piece: Node2D, from: Vector2, to: Vector2) -> void:
+	var way: Vector2 = to - from
+	piece.position = from
+	piece.rotation = way.angle()
+	piece.scale = Vector2(maxf(way.length(), 1.0) / 20.0, visual.scale.x)   # (mirrored with him: light stays on top)
+	piece.modulate = visual.modulate
 
 
 # ================= THROWING KNIVES (Ctrl) =================
@@ -1403,20 +1436,20 @@ func _show_counter_aura() -> void:
 			var t: float = Time.get_ticks_msec() / 1000.0
 			var squash := Vector2(1.0, 0.5)
 			var r: float = 46.0 + 4.0 * sin(t * 14.0)
-			var col := Color(0.5, 0.95, 1.0, 0.35 + 0.5 * left)
+			var col := Color(0.66, 0.78, 0.86, 0.3 + 0.45 * left)
 			# A ring circling your feet that shrinks away as the window closes...
 			var pts := PackedVector2Array()
 			for i in 41:
 				pts.append(Vector2.from_angle(i * TAU / 40.0) * r * squash)
-			_counter_aura.draw_polyline(pts, col, 3.0)
+			_counter_aura.draw_polyline(pts, col, 1.6)
 			var arc := PackedVector2Array()
 			for i in 25:
 				arc.append(Vector2.from_angle(-PI * 0.5 + i * TAU * left / 24.0) * (r + 9.0) * squash)
-			_counter_aura.draw_polyline(arc, Color(1, 1, 1, 0.9), 4.0)
-			# ...and three ice-blue sparks spinning around it.
+			_counter_aura.draw_polyline(arc, Color(0.92, 0.95, 1.0, 0.9), 2.6)
+			# ...and three cold sparks spinning around it.
 			for k in 3:
 				var a: float = t * 5.0 + k * TAU / 3.0
-				_counter_aura.draw_circle(Vector2.from_angle(a) * r * squash, 4.0, col))
+				_counter_aura.draw_circle(Vector2.from_angle(a) * r * squash, 2.6, col))
 	set_process(true)
 	var tw := create_tween()
 	tw.tween_method(func(_v): if is_instance_valid(_counter_aura): _counter_aura.queue_redraw(), 0.0, 1.0, counter_window + 0.05)

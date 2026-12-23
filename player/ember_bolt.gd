@@ -4,6 +4,8 @@ extends Node2D
 ## bigger, slower, and sets the boss BURNING (player/afflictions.gd).
 ## Walls stop it (a ray along the floor point below it, like the knives).
 
+const WeaponArt = preload("res://player/weapon_art.gd")
+
 const FLOOR_OFFSET: float = 30.0
 const LIFE: float = 1.0
 
@@ -49,6 +51,7 @@ func launch(from: Vector2, direction: Vector2, speed: float, damage: float, post
 func _ready() -> void:
 	add_to_group("ember_bolt")
 	material = GameFeel.unshaded()
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	z_index = 3
 	hitbox.hit_landed.connect(_on_hit_landed)
 
@@ -100,19 +103,28 @@ func _burst(on_target: bool) -> void:
 
 
 func _draw() -> void:
+	var dir: Vector2 = velocity.normalized()
+	var angle: float = dir.angle()
 	if arrow:
-		var d: Vector2 = velocity.normalized()
-		var n: Vector2 = d.orthogonal()
-		draw_line(-d * 34.0, d * 4.0, Color(0.55, 0.4, 0.25), 2.0)
-		draw_colored_polygon(PackedVector2Array([d * 12.0, d * 2.0 + n * 3.5, d * 2.0 - n * 3.5]), Color(0.85, 0.88, 0.92))
-		draw_line(-d * 34.0, -d * 26.0 + n * 5.0, Color(0.9, 0.9, 0.85), 2.0)
-		draw_line(-d * 34.0, -d * 26.0 - n * 5.0, Color(0.9, 0.9, 0.85), 2.0)
+		var n: Vector2 = dir.orthogonal()
+		draw_colored_polygon(PackedVector2Array([-dir * 96.0, -dir * 30.0 + n * 1.3, dir * 4.0, -dir * 30.0 - n * 1.3]), Color(0.72, 0.74, 0.76, 0.3))
+		if not WeaponArt.paint(self, "Arrow", dir * 12.0, angle, Vector2(0.85, 1.0)):
+			draw_line(-dir * 38.0, dir * 12.0, Color(0.5, 0.46, 0.4), 2.0)
 		return
 	var r: float = 16.0 if big else 7.0
-	var dir: Vector2 = velocity.normalized()
-	# A tail of embers, then the burning core.
-	for k in 6:
-		var back: Vector2 = -dir * (k * (9.0 if big else 6.0)) + Vector2(sin(_t * 30.0 + k) * 2.0, cos(_t * 27.0 + k) * 2.0)
-		draw_circle(back, r * (1.0 - k * 0.14), Color(1.0, 0.45 - k * 0.05, 0.1, 0.55 - k * 0.08))
-	draw_circle(Vector2.ZERO, r, Color(1.0, 0.6, 0.2, 0.95))
-	draw_circle(Vector2.ZERO, r * 0.55, Color(1.0, 0.95, 0.7, 1.0))
+	# Smoke and dying fire dragged behind, then the burning clinker.
+	for k in range(6, 0, -1):
+		var back: Vector2 = -dir * (k * r * 1.05) + Vector2(sin(_t * 30.0 + k), cos(_t * 27.0 + k)) * r * 0.22
+		var s: float = r * (1.7 - k * 0.1)
+		draw_set_transform(back, k * 1.7 + _t * 6.0)
+		draw_texture_rect(GameFeel.puff_texture(k), Rect2(-s, -s, s * 2.0, s * 2.0), false, Color(0.2, 0.18, 0.17, 0.7 - k * 0.09))
+	draw_set_transform(Vector2.ZERO)
+	var flick: float = 1.0 + 0.1 * sin(_t * 41.0)
+	WeaponArt.glow(self, -dir * r * 0.9, r * 3.4 * flick, Color(0.66, 0.24, 0.07, 0.5))
+	draw_set_transform(-dir * r * 1.9, angle, Vector2(3.4 * flick, 0.62))
+	WeaponArt.glow(self, Vector2.ZERO, r * 1.2, Color(0.9, 0.4, 0.13, 0.75))
+	draw_set_transform(Vector2.ZERO)
+	WeaponArt.glow(self, Vector2.ZERO, r * 1.8, Color(1.0, 0.6, 0.25, 0.7))
+	if not WeaponArt.paint(self, "Coal", Vector2.ZERO, angle + _t * 5.0, Vector2.ONE * r / 10.0, Color(1.3, 1.2, 1.1)):
+		draw_circle(Vector2.ZERO, r, Color(0.91, 0.5, 0.2))
+	WeaponArt.glow(self, Vector2.ZERO, r * 1.25, Color(1.0, 0.66, 0.3, 0.5))

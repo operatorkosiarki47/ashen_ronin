@@ -37,9 +37,9 @@ enum Move { CUT, LUNGE, FEINT, RIPOSTE, PIERCE, STEP }
 @export var cut_deflect_posture: float = 14.0
 @export var lunge_deflect_posture: float = 18.0
 
-const COLOR_GUARD := Color(0.55, 0.75, 1.0)
-const COLOR_WINDUP := Color(1.0, 0.5, 0.2)
-const COLOR_PERIL := Color(1.0, 0.1, 0.08)
+const COLOR_GUARD := Color(0.68, 0.78, 0.9)
+const COLOR_WINDUP := Color(1.7, 1.25, 0.9)
+const COLOR_PERIL := Color(2.6, 0.4, 0.3)   # (tints multiply the dark painting)
 const PULL_ANGLE: float = 1.6
 const END_ANGLE: float = 1.3
 const HIT_ARC: float = 0.5
@@ -75,15 +75,17 @@ func _init() -> void:
 	strike_kind = "blade"
 	heavy_blows = false
 	roar_pitch = 1.28
-	signature_color = Color(0.6, 0.8, 1.0)
+	signature_color = Color(0.62, 0.7, 0.8)
 	display_name = "THE MIRROR DUELIST"
 	player_potions = 3
 	short_name = "DUELIST"
 	death_hint = "Don't swing into his guard. Strike right after his combos."
 	color_normal = Color(0.17, 0.16, 0.21)
-	aura_color = Color(0.75, 0.8, 1.0)
-	color_enraged = Color(0.34, 0.12, 0.2)
-	enrage_text_color = Color(0.8, 0.5, 1.0)
+	color_stagger = Color(0.72, 0.76, 0.86)
+	color_broken = Color(0.5, 0.52, 0.6)
+	aura_color = Color(0.7, 0.75, 0.84)
+	color_enraged = Color(0.95, 0.68, 0.66)   # (these tint the painting)
+	enrage_text_color = Color(0.75, 0.8, 0.88)
 	head_height = 110.0
 	body_center = 40.0
 	spark_size = 50.0
@@ -105,8 +107,8 @@ func _init() -> void:
 	counter_combo = [[Move.RIPOSTE, 0.35]]   # hit too often while recovering: instant riposte
 	# ---- SECOND PHASE: "Shattered" ----
 	second_phase_name = "THE MIRROR DUELIST, SHATTERED"
-	second_phase_color = Color(0.3, 0.1, 0.34)
-	second_phase_aura = Color(0.85, 0.55, 1.0)
+	second_phase_color = Color(0.7, 0.72, 0.86)
+	second_phase_aura = Color(0.62, 0.7, 0.86)
 	second_phase_combos = [
 		[[Move.STEP, 0.1], [Move.CUT, 0.25], [Move.STEP, 0.1], [Move.CUT, 0.22], [Move.STEP, 0.1], [Move.PIERCE, 0.4]],  # "Broken mirror"
 		[[Move.FEINT, 0.3], [Move.FEINT, 0.25], [Move.CUT, 0.2], [Move.FEINT, 0.2], [Move.LUNGE, 0.3], [Move.PIERCE, 0.45]],  # "Hall of mirrors"
@@ -131,7 +133,7 @@ func _animate(delta: float) -> void:
 	match state:
 		State.IDLE:
 			_ease_weapon(-0.35, 0.0, delta)   # blade raised, pointing at you
-			blade.modulate = Color.WHITE.lerp(Color(1.4, 1.8, 2.6), 0.5 + 0.5 * sin(state_time * 6.0))
+			blade.modulate = Color.WHITE.lerp(Color(1.35, 1.55, 1.85), 0.5 + 0.5 * sin(state_time * 6.0))
 		State.RECOVER:
 			_ease_weapon(1.4, -6.0, delta, 6.0)  # blade lowered: guard DOWN
 		State.STAGGER, State.BROKEN:

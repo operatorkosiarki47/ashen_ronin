@@ -41,8 +41,9 @@ enum Move { HOOK, LASH, SWEEP, SLAM, CHAIN_SLAM }
 @export var chain_slam_damage: float = 24.0
 @export var rehook_windup: float = 0.35       # phase 2: the second hook comes this fast
 
-const COLOR_WINDUP := Color(1.0, 0.5, 0.2)
-const COLOR_PERIL := Color(1.0, 0.1, 0.08)
+const COLOR_WINDUP := Color(1.7, 1.25, 0.9)   # (tints multiply the dark painting)
+const COLOR_DREAD := Color(0.86, 0.16, 0.12)   # (words)
+const COLOR_PERIL := Color(2.6, 0.4, 0.3)
 const CHAIN_BASE: float = 24.0   # where the chain leaves his hand
 
 @onready var chain: Line2D = $AimPivot/Chain
@@ -76,15 +77,15 @@ func _init() -> void:
 	strike_kind = "pierce"
 	heavy_blows = true
 	roar_pitch = 0.95
-	signature_color = Color(0.8, 0.8, 0.85)
+	signature_color = Color(0.8, 0.62, 0.46)
 	display_name = "THE HOOK JAILER"
 	player_potions = 3
 	short_name = "JAILER"
 	death_hint = "Dodge the hook, then punish him while he reels it in."
 	color_normal = Color(0.3, 0.24, 0.2)
-	aura_color = Color(1.0, 0.65, 0.35)
-	color_enraged = Color(0.5, 0.2, 0.16)
-	enrage_text_color = Color(1.0, 0.3, 0.2)
+	aura_color = Color(0.9, 0.7, 0.54)
+	color_enraged = Color(1.05, 0.78, 0.7)   # (these tint the painting)
+	enrage_text_color = COLOR_DREAD
 	head_height = 150.0
 	body_center = 64.0
 	spark_size = 64.0
@@ -103,8 +104,8 @@ func _init() -> void:
 	counter_combo = [[Move.SLAM, 0.3]]   # breaking free: a quick slam
 	# ---- SECOND PHASE: "Warden of the pit" ----
 	second_phase_name = "THE HOOK JAILER, WARDEN OF THE PIT"
-	second_phase_color = Color(0.4, 0.1, 0.08)
-	second_phase_aura = Color(1.0, 0.3, 0.2)
+	second_phase_color = Color(0.98, 0.7, 0.62)
+	second_phase_aura = Color(0.95, 0.42, 0.22)
 	second_phase_combos = [
 		[[Move.HOOK, 0.5], [Move.SWEEP, 0.3], [Move.CHAIN_SLAM, 0.4]],          # "Into the pit"
 		[[Move.CHAIN_SLAM, 0.45], [Move.CHAIN_SLAM, 0.35], [Move.HOOK, 0.4], [Move.SLAM, 0.25]],  # "Breaking chains"
@@ -123,7 +124,42 @@ func _setup() -> void:
 	for hb in [lash_hitbox, sweep_hitbox, slam_hitbox]:
 		hb.hit_landed.connect(_on_hit_landed)
 	spin.visible = false
+	for line in [chain, spin.get_node("ChainArm")]:   # real links, not a stripe
+		line.texture = _links()
+		line.texture_mode = Line2D.LINE_TEXTURE_TILE
+		line.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		line.default_color = Color.WHITE
+		line.width = 9.0 if line == chain else 6.0
 	_set_tip(CHAIN_BASE)
+
+
+static var _link_picture: Texture2D = null
+
+## Two links of rusted chain (one seen from the front, one from the side).
+static func _links() -> Texture2D:
+	if _link_picture != null:
+		return _link_picture
+	var img := Image.create(64, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for x in 64:
+		for y in 32:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var best: float = 99.0
+			var flat: Vector2 = p - Vector2(clampf(p.x, 14.0, 28.0), 16.0)
+			best = absf(flat.length() - 9.0) - 3.6                                  # the ring
+			var thin: float = INF
+			for shift in [0.0, -64.0]:                                             # the one between two rings (over the seam too)
+				thin = minf(thin, (p - Vector2(clampf(p.x, 38.0 + shift, 68.0 + shift), 16.0)).length() - 4.6)
+			var d: float = minf(best, thin)
+			if d > 0.8:
+				continue
+			var grain: float = fposmod(sin(floorf(x * 0.5) * 12.9 + floorf(y * 0.5) * 78.2) * 437.5, 1.0)
+			var light: float = clampf(0.5 - (p.y - 16.0) * 0.022 + (grain - 0.5) * 0.22, 0.0, 1.0) * (1.0 if d < -1.4 else 0.35)
+			var c: Color = Color("2a211d").lerp(Color("a3978a"), light).lerp(Color("5a3826"), 0.3 * grain)
+			img.set_pixel(x, y, Color(c, clampf(0.8 - d, 0.0, 1.0)))
+	img.generate_mipmaps()
+	_link_picture = ImageTexture.create_from_image(img)
+	return _link_picture
 
 
 func _animate(delta: float) -> void:
@@ -231,11 +267,11 @@ func _process_attack(delta: float) -> void:
 						rehooked = true
 						combo = combo.duplicate()   # (a copy: don't change the combo list itself)
 						combo.insert(combo_index + 1, [Move.HOOK, rehook_windup])
-						GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 10), "AGAIN!", COLOR_PERIL, 20)
+						GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 10), "AGAIN!", COLOR_DREAD, 20)
 						_next_hit()
 						return
 					# MISSED: the rest of the combo is off. He's open!
-					GameFeel.floating_text(get_parent(), global_position + Vector2(0, -head_height - 10), "missed!", Color(0.8, 0.9, 1.0), 18)
+					GameFeel.floating_text(get_parent(), global_position + Vector2(0, -text_height() - 10), "missed!", Color(0.6, 0.65, 0.7), 18)
 					combo_index = combo.size() - 1
 					_next_hit()
 		Move.LASH:
@@ -317,7 +353,7 @@ func _on_hook_landed(target: Node, result: String) -> void:
 	state_time = 0.0   # the pull starts now
 	target.pull_toward(global_position, pull_stop_distance, pull_time)
 	Sfx.play("chain", 3.0, 0.0)
-	GameFeel.floating_text(get_parent(), target.global_position + Vector2(0, -110), "CAUGHT!", COLOR_PERIL, 22)
+	GameFeel.floating_text(get_parent(), target.global_position + Vector2(0, -110), "CAUGHT!", COLOR_DREAD, 22)
 
 
 func _on_state_changed(_new_state: State) -> void:

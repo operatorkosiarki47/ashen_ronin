@@ -1,37 +1,38 @@
 class_name BossCard
 extends Button
-## One boss in the JOURNEY list (main menu): a row on the ladder.
-##
-##   ◇ IV   THE WIND ARCHER                   ◆◆◇◇◇   SLAIN
+## One foe on the JOURNEY: a votive niche. A pointed arch of worn stone, his
+## likeness in the dark of it, one candle on the sill, his name cut below.
 ##
 ## STATES:
-##   LOCKED   - dim, a padlock (hard mode: beat him on normal first).
-##   NEXT     - the first boss you haven't beaten: a gold mark breathes.
-##   OPEN     - fight him any time.
-##   SLAIN    - beaten: his name struck through with red ink.
-## Chosen (keys or mouse): a red brush stroke sweeps in behind the name.
+##   NEXT / OPEN - he lives: his candle burns (NEXT also has a mark under his name).
+##   SLAIN       - his candle is snuffed, only smoke; the niche has gone grey.
+##   LOCKED      - (hard mode: beat him on normal first) a black shape, a padlock.
+## Chosen: an ember wakes in the niche and he steps out of the dark.
 
 enum State { LOCKED, NEXT, OPEN, SLAIN }
 
 const Kit = preload("res://ui/menu_kit.gd")
-const GOLD := Color(0.93, 0.78, 0.5)
-const PALE := Color(0.86, 0.82, 0.76)
-const BLOOD := Color(0.74, 0.09, 0.07)
-const DIM := Color(0.4, 0.37, 0.36)
+const Portrait = preload("res://ui/boss_portrait.gd")
+const NAME_ROOM: float = 66.0     # under the arch, for his name
 
 var rank: int = 1                 # 1 = the first (easiest) boss; 0 = no numeral (the secret one)
 var fight_name: String = ""
 var description: String = ""      # (kept for the dossier: where he's fought, best result)
-var difficulty: int = 1           # 1..5 diamonds
+var difficulty: int = 1           # 1..5
 var state: State = State.OPEN
 var locked_hint: String = ""
 var reveal: bool = false
-var secret: bool = false          # the hidden fight: red, a star instead of a numeral
-var trial_done: bool = false      # ⚔ after the name
+var secret: bool = false          # the hidden fight: a dagger mark instead of a numeral
+var trial_done: bool = false      # crossed swords by his numeral
+var arena: String = ""            # whose likeness
+var gallery: Node = null          # keeps the painted figures (ui/boss_portrait.gd)
 
 var _shake: float = 0.0
 var _time: float = 0.0
 var _hot: float = 0.0
+var _frame: Node2D
+var _figure: TextureRect
+var _front: Control               # candle, padlock, numeral: in front of him
 
 
 func _ready() -> void:
@@ -42,121 +43,124 @@ func _ready() -> void:
 	for s in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
 		add_theme_stylebox_override(s, StyleBoxEmpty.new())
 	if custom_minimum_size.y <= 0.0:
-		custom_minimum_size = Vector2(0, 54)
+		custom_minimum_size = Vector2(152, 330)
 	mouse_entered.connect(func():
 		if not has_focus():
 			grab_focus())
 	focus_entered.connect(func(): Kit.play(self, "ui_move", -12.0))
+	var niche := _full(Control.new(), self)
+	niche.offset_bottom = -NAME_ROOM
+	_frame = Kit.frame(niche, {"shape": 1, "wall": 13.0, "sharp": 1.02, "seed": fmod(rank * 0.173, 1.0), "fill": Color(0.045, 0.045, 0.05, 0.95)})
+	var hold := _full(Control.new(), niche)
+	hold.clip_contents = true
+	hold.offset_left = 13
+	hold.offset_right = -13
+	hold.offset_top = 14
+	hold.offset_bottom = -3
+	_figure = Portrait.new()
+	_full(_figure, hold)
+	_figure.offset_left = -26
+	_figure.offset_right = 26
+	if arena != "" and gallery != null:
+		_figure.show_boss(arena, gallery)
+	_front = _full(Control.new(), self)
+	_front.draw.connect(_draw_front)
+	_light()
+
+
+func _full(c: Control, into: Control) -> Control:
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	into.add_child(c)
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return c
 
 
 func set_state(new_state: State) -> void:
 	state = new_state
 	tooltip_text = ""
 	queue_redraw()
+	_light()
 
 
 func is_locked() -> bool:
 	return state == State.LOCKED
 
 
-## Pressing a locked row: it shakes "no".
+## Pressing a locked niche: it shakes "no".
 func refuse() -> void:
 	_shake = 1.0
 
 
 func _process(delta: float) -> void:
 	_time += delta
+	if not is_visible_in_tree():
+		return
 	if _shake > 0.0:
 		_shake = maxf(_shake - delta * 3.0, 0.0)
 	var target: float = 1.0 if has_focus() else 0.0
-	var moving: bool = not is_equal_approx(_hot, target)
-	_hot = move_toward(_hot, target, delta * 6.0)
-	if moving or state == State.NEXT or _shake > 0.0 or target > 0.0:
+	if not is_equal_approx(_hot, target):
+		_hot = move_toward(_hot, target, delta * 4.5)
+		_light()
+	_front.queue_redraw()   # (the candle)
+	if state == State.NEXT or _hot > 0.0 or _shake > 0.0 or target > 0.0:
 		queue_redraw()
 
 
+## How much of him can be seen.
+func _light() -> void:
+	if _figure == null:
+		return
+	var e: float = ease(_hot, -2.0)
+	var alive: bool = state != State.SLAIN
+	Kit.frame_hot(_frame, e * (1.0 if state != State.LOCKED else 0.35))
+	_figure.look("darken", 0.0 if state == State.LOCKED else lerpf(0.8 if alive else 0.42, 1.2, e))
+	_figure.look("mute", lerpf(0.55 if alive else 1.0, 0.25, e))
+	_figure.look("rim", lerpf(0.95 if alive else 0.5, 1.4, e) * (0.5 if state == State.LOCKED else 1.0))
+	_figure.look("rim_color", Color(0.7, 0.67, 0.61).lerp(Color(0.95, 0.66, 0.42), e * 0.6))
+
+
+## His name under the arch.
 func _draw() -> void:
 	var f: Font = Kit.title_font()
-	var w: float = size.x
-	var h: float = size.y
 	var e: float = ease(_hot, -2.0)
 	if _shake > 0.0:
 		draw_set_transform(Vector2(sin(_time * 60.0) * 6.0 * _shake, 0))
-	var mid_y: float = h * 0.5
-	var x: float = 64.0 + 10.0 * e
 	var shown: String = fight_name if (state != State.LOCKED or reveal) else "? ? ?"
-	var name_size: int = 26
-	while name_size > 16 and f.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x > w - x - 190:
-		name_size -= 1
-	var tw: float = f.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x
-	# Chosen: the brush stroke and a thin gold underline.
+	var words: PackedStringArray = shown.trim_prefix("THE ").split(" ")
+	var color: Color = Color(0.84, 0.81, 0.755)
+	match state:
+		State.SLAIN: color = Color(0.58, 0.565, 0.54)
+		State.LOCKED: color = Kit.DIM
+	if secret and state == State.OPEN:
+		color = Color(0.82, 0.5, 0.42)
+	color = color.lerp(Color(1.0, 0.95, 0.88), e)
+	var y: float = size.y - NAME_ROOM + 27.0
 	if e > 0.01:
-		draw_rect(Rect2(0, 2, w, h - 4), Color(0.25, 0.03, 0.03, 0.35 * e))
-		Kit.brush_stroke(self, Rect2(x - 16, mid_y - name_size * 0.62, tw + 60, name_size * 1.15), Color(BLOOD, 0.8 * e), hash(fight_name), e)
-		draw_line(Vector2(0, h - 2), Vector2(w * e, h - 2), Color(GOLD, 0.5), 1.0)
-		draw_rect(Rect2(0, 2, 3, h - 4), GOLD)
-	# The medallion: a diamond with the numeral (a star for the secret fight).
-	var mc := Vector2(30, mid_y)
-	var edge: Color = DIM if state == State.LOCKED else (Kit.BLOOD_HOT if secret else GOLD.lerp(Color.WHITE, e * 0.3))
-	var fill := Color(0.08, 0.03, 0.03) if state != State.SLAIN else Color(0.36, 0.05, 0.04)
-	Kit.diamond(self, mc, 20.0, fill)
-	Kit.diamond(self, mc, 20.0, edge, false, 1.5)
+		Kit.ember_glow(self, Vector2(size.x * 0.5, y + 6), Vector2(size.x * 0.75, 40), 0.36 * e)
+	for i in words.size():
+		Kit.text_centered(self, f, words[i], Vector2(size.x * 0.5, y + i * 23.0), 21, color)
+	if state == State.NEXT:   # the one to face next
+		var a: float = 0.6 + 0.4 * sin(_time * 2.2)
+		var c := Vector2(size.x * 0.5, size.y - 4.0)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -4), c + Vector2(15, 0), c + Vector2(0, 4), c + Vector2(-15, 0)]), Color(Kit.GOLD, a))
+
+
+## What stands before him: the sill, a candle, the numeral, the padlock.
+func _draw_front() -> void:
+	var sill: float = size.y - NAME_ROOM
+	var f: Font = Kit.title_font()
+	var ledge := PackedVector2Array([Vector2(-5, sill - 5), Vector2(size.x * 0.3, sill - 7), Vector2(size.x * 0.7, sill - 6), Vector2(size.x + 5, sill - 5), Vector2(size.x + 3, sill + 4), Vector2(size.x * 0.6, sill + 6), Vector2(size.x * 0.35, sill + 4), Vector2(-3, sill + 5)])
+	if not Kit.draw_prop(_front, "Sill", Vector2(size.x * 0.5, sill), (size.x + 12.0) / 40.0):
+		_front.draw_polygon(ledge, PackedColorArray([Color(0.33, 0.32, 0.305), Color(0.39, 0.38, 0.36), Color(0.31, 0.3, 0.288), Color(0.22, 0.213, 0.206), Color(0.075, 0.073, 0.075), Color(0.1, 0.098, 0.1), Color(0.12, 0.118, 0.12), Color(0.13, 0.127, 0.128)]))
 	if state == State.LOCKED:
-		_draw_padlock(mc, DIM)
+		Kit.padlock(_front, Vector2(size.x * 0.5, sill * 0.62), 15.0, Color(0.56, 0.53, 0.48))
 	else:
-		var numeral: String = "✦" if secret else roman(rank)
-		var ns: int = 15 if numeral.length() <= 2 else 12
-		var nw: float = f.get_string_size(numeral, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x
-		draw_string(f, mc + Vector2(-nw * 0.5, ns * 0.36), numeral, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, edge)
-	# The name.
-	var color: Color = PALE
-	match state:
-		State.NEXT:
-			color = Color(1.0, 0.88, 0.62)
-		State.SLAIN:
-			color = Color(0.66, 0.56, 0.48)
-		State.LOCKED:
-			color = DIM
-	if secret and state != State.LOCKED:
-		color = Color(1.0, 0.45, 0.38)
-	color = color.lerp(Color.WHITE, e * 0.35) if state != State.LOCKED else color
-	var base: float = mid_y + name_size * 0.36
-	draw_string(f, Vector2(x + 2, base + 2), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, Color(0, 0, 0, 0.6))
-	draw_string(f, Vector2(x, base), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, color)
+		Kit.candle(_front, Vector2(size.x - 28.0, sill - 5.0), 30.0, state != State.SLAIN, _time, fmod(rank * 0.37, 1.0), 1.0 + _hot * 0.4)
+	var numeral: String = "\u2020" if secret else roman(rank)
+	_front.draw_string_outline(f, Vector2(18, sill - 14), numeral, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 7, Color(0.02, 0.02, 0.024, 0.9))
+	_front.draw_string(f, Vector2(18, sill - 14), numeral, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Kit.GOLD_DIM.lerp(Kit.GOLD, _hot) if state != State.LOCKED else Kit.DIM)
 	if trial_done:
-		draw_string(f, Vector2(x + tw + 12, base), "⚔", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GOLD)
-	if state == State.SLAIN:   # struck through with red ink
-		var y: float = mid_y + 1
-		draw_line(Vector2(x - 6, y + 3), Vector2(x + tw + 8, y - 3), Color(BLOOD, 0.85), 3.0, true)
-	# Difficulty: five diamonds on the right.
-	for i in 5:
-		var c := Vector2(w - 168 + i * 15, mid_y)
-		if i < difficulty:
-			Kit.diamond(self, c, 5.0, DIM if state == State.LOCKED else Kit.BLOOD_HOT)
-		else:
-			Kit.diamond(self, c, 5.0, Color(0.4, 0.33, 0.3), false, 1.0)
-	# The tag at the far right.
-	match state:
-		State.NEXT:
-			var glow: float = 0.6 + 0.4 * sin(_time * 3.0)
-			_draw_tag("NEXT", Vector2(w - 8, mid_y), Color(GOLD, glow))
-		State.SLAIN:
-			_draw_tag("SLAIN", Vector2(w - 8, mid_y), Kit.BLOOD_HOT)
-
-
-func _draw_padlock(c: Vector2, color: Color) -> void:
-	draw_rect(Rect2(c + Vector2(-7, -2), Vector2(14, 11)), color)
-	draw_arc(c + Vector2(0, -3), 5.0, PI, TAU, 10, color, 2.0)
-	draw_rect(Rect2(c + Vector2(-1, 2), Vector2(2, 4)), Color(0.07, 0.065, 0.065))
-
-
-func _draw_tag(word: String, right_mid: Vector2, color: Color) -> void:
-	var font: Font = Kit.title_font()
-	var tw: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-	var box := Rect2(right_mid + Vector2(-tw - 14, -11), Vector2(tw + 14, 22))
-	draw_rect(box, Color(0, 0, 0, 0.5))
-	draw_rect(box, color, false, 1.0)
-	draw_string(font, box.position + Vector2(7, 16), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)
+		_front.draw_string(f, Vector2(18, sill - 38), "\u2694", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Kit.GOLD)
 
 
 ## 1 -> I, 4 -> IV, 11 -> XI ...

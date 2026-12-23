@@ -30,6 +30,13 @@ extends Node2D
 @export_enum("keep", "ruins", "cathedral", "henge", "quarry", "forest", "oubliette", "yard", "shrine", "crypt", "glacier", "belfry") var theme: String = "keep"
 
 const Layouts = preload("res://levels/arena_layouts.gd")   # the shape of each arena
+const FloorArt = preload("res://levels/floor_art.gd")
+const WallArt = preload("res://levels/wall_art.gd")
+const OutsideArt = preload("res://levels/outside_art.gd")
+const PitArt = preload("res://levels/pit_art.gd")
+const Pieces = preload("res://levels/pieces.gd")
+const Flame = preload("res://levels/flame.gd")
+const PaintNoise = preload("res://effects/paint_noise.gd")
 
 const WALL_THICK: float = 30.0
 const WALL_HEIGHT: float = 190.0
@@ -46,8 +53,8 @@ const BAKE_SCALE: float = 1.75
 const THEMES := {
 	"keep": {
 		"half_width": 800.0, "top": -450.0, "bottom": 480.0,
-		"ambient": Color(0.62, 0.52, 0.48), "tint": Color(1.0, 0.86, 0.74),
-		"floor": Color(0.2, 0.17, 0.16), "stone": Color(0.3, 0.27, 0.26), "accent": Color(1.0, 0.45, 0.12),
+		"ambient": Color(0.64, 0.62, 0.63), "tint": Color(1.02, 0.98, 0.95),
+		"floor": Color(0.25, 0.24, 0.235), "stone": Color(0.33, 0.325, 0.325), "accent": Color(0.95, 0.62, 0.36),
 		"particles": "embers",
 		"props": [
 			["Brazier", "brazier", Vector2(-430, -230), Vector2(48, 24), 70.0, true],
@@ -60,8 +67,8 @@ const THEMES := {
 	},
 	"ruins": {
 		"half_width": 950.0, "top": -450.0, "bottom": 480.0,
-		"ambient": Color(0.56, 0.6, 0.72), "tint": Color(0.86, 0.92, 1.0),
-		"floor": Color(0.22, 0.23, 0.24), "stone": Color(0.42, 0.42, 0.44), "accent": Color(0.6, 0.75, 1.0),
+		"ambient": Color(0.66, 0.68, 0.72), "tint": Color(0.98, 1.0, 1.02),
+		"floor": Color(0.265, 0.265, 0.265), "stone": Color(0.33, 0.325, 0.325), "accent": Color(0.95, 0.62, 0.36),
 		"particles": "ash_wind",
 		"props": [
 			["Pillar", "broken_column", Vector2(-300, -80), Vector2(56, 22), 90.0, false],
@@ -75,8 +82,8 @@ const THEMES := {
 	},
 	"cathedral": {
 		"half_width": 760.0, "top": -450.0, "bottom": 480.0,
-		"ambient": Color(0.5, 0.48, 0.62), "tint": Color(0.92, 0.88, 1.0),
-		"floor": Color(0.12, 0.11, 0.13), "stone": Color(0.36, 0.34, 0.38), "accent": Color(1.0, 0.75, 0.4),
+		"ambient": Color(0.58, 0.59, 0.65), "tint": Color(0.97, 0.98, 1.04),
+		"floor": Color(0.225, 0.225, 0.235), "stone": Color(0.33, 0.325, 0.325), "accent": Color(0.95, 0.62, 0.36),
 		"particles": "dust",
 		"props": [
 			["Candle", "candelabra", Vector2(-695, -130), Vector2(30, 14), 90.0, true],
@@ -89,16 +96,16 @@ const THEMES := {
 	},
 	"henge": {
 		"half_width": 820.0, "top": -450.0, "bottom": 480.0,
-		"ambient": Color(0.5, 0.55, 0.68), "tint": Color(0.84, 0.92, 1.0),
-		"floor": Color(0.13, 0.16, 0.15), "stone": Color(0.36, 0.38, 0.4), "accent": Color(0.4, 0.85, 1.0),
+		"ambient": Color(0.64, 0.67, 0.71), "tint": Color(0.96, 1.0, 1.03),
+		"floor": Color(0.25, 0.25, 0.242), "stone": Color(0.33, 0.325, 0.325), "accent": Color(0.74, 0.79, 0.85),
 		"particles": "rain",
 		"props": [],   # the stone ring is placed in code (see _ready)
 	},
 	# The secret fight: the Ashen Peak, a burnt mountaintop under a blood-red sky.
 	"peak": {
 		"half_width": 760.0, "top": -450.0, "bottom": 480.0,
-		"ambient": Color(0.7, 0.56, 0.54), "tint": Color(1.0, 0.86, 0.82),
-		"floor": Color(0.22, 0.18, 0.18), "stone": Color(0.3, 0.27, 0.27), "accent": Color(1.0, 0.35, 0.2),
+		"ambient": Color(0.68, 0.66, 0.67), "tint": Color(1.03, 0.98, 0.97),
+		"floor": Color(0.25, 0.24, 0.24), "stone": Color(0.33, 0.325, 0.325), "accent": Color(0.95, 0.62, 0.36),
 		"particles": "ash_wind",
 		"props": [
 			["Grave", "statue", Vector2(-430, -335), Vector2(60, 26), 150.0, false],
@@ -111,8 +118,8 @@ const THEMES := {
 	},
 	"quarry": {
 		"half_width": 850.0, "top": -450.0, "bottom": 480.0,
-		"ambient": Color(0.64, 0.57, 0.52), "tint": Color(1.0, 0.92, 0.82),
-		"floor": Color(0.27, 0.23, 0.2), "stone": Color(0.44, 0.4, 0.36), "accent": Color(1.0, 0.65, 0.3),
+		"ambient": Color(0.68, 0.67, 0.66), "tint": Color(1.03, 1.0, 0.95),
+		"floor": Color(0.27, 0.262, 0.252), "stone": Color(0.33, 0.325, 0.325), "accent": Color(0.95, 0.62, 0.36),
 		"particles": "dust",
 		"props": [
 			["Pillar", "boulder", Vector2(-300, -80), Vector2(120, 40), 70.0, false],
@@ -127,8 +134,8 @@ const THEMES := {
 	},
 	"forest": {
 		"half_width": 820.0, "top": -450.0, "bottom": 480.0,
-		"ambient": Color(0.46, 0.56, 0.52), "tint": Color(0.86, 1.0, 0.92),
-		"floor": Color(0.17, 0.18, 0.14), "stone": Color(0.2, 0.17, 0.15), "accent": Color(0.55, 1.0, 0.7),
+		"ambient": Color(0.62, 0.65, 0.65), "tint": Color(0.97, 1.01, 0.99),
+		"floor": Color(0.25, 0.248, 0.236), "stone": Color(0.33, 0.325, 0.325), "accent": Color(0.95, 0.62, 0.36),
 		"particles": "wisps",
 		"props": [
 			["Tree", "tree", Vector2(-320, -120), Vector2(34, 18), 230.0, true],
@@ -143,8 +150,8 @@ const THEMES := {
 	},
 	"oubliette": {
 		"half_width": 760.0, "top": -450.0, "bottom": 480.0,
-		"ambient": Color(0.5, 0.57, 0.5), "tint": Color(0.88, 1.0, 0.86),
-		"floor": Color(0.15, 0.16, 0.15), "stone": Color(0.3, 0.31, 0.3), "accent": Color(1.0, 0.6, 0.25),
+		"ambient": Color(0.6, 0.62, 0.62), "tint": Color(0.98, 1.01, 0.97),
+		"floor": Color(0.225, 0.23, 0.225), "stone": Color(0.33, 0.325, 0.325), "accent": Color(0.95, 0.62, 0.36),
 		"particles": "spores",
 		"props": [
 			["Pillar", "pillar", Vector2(-300, -80), Vector2(56, 22), 170.0, false],
@@ -157,8 +164,8 @@ const THEMES := {
 	},
 	"yard": {
 		"half_width": 800.0, "top": -450.0, "bottom": 480.0,
-		"ambient": Color(0.6, 0.58, 0.62), "tint": Color(0.95, 0.92, 0.9),
-		"floor": Color(0.18, 0.18, 0.17), "stone": Color(0.36, 0.35, 0.36), "accent": Color(1.0, 0.6, 0.3),
+		"ambient": Color(0.65, 0.65, 0.67), "tint": Color(1.0, 1.0, 1.0),
+		"floor": Color(0.24, 0.24, 0.24), "stone": Color(0.33, 0.325, 0.325), "accent": Color(0.95, 0.62, 0.36),
 		"particles": "ash",
 		"props": [
 			["Pillar", "pillar", Vector2(-300, -80), Vector2(56, 22), 130.0, false],
@@ -172,8 +179,8 @@ const THEMES := {
 	},
 	"shrine": {
 		"half_width": 780.0, "top": -450.0, "bottom": 480.0,
-		"ambient": Color(0.6, 0.48, 0.48), "tint": Color(1.0, 0.86, 0.84),
-		"floor": Color(0.24, 0.15, 0.11), "stone": Color(0.38, 0.2, 0.17), "accent": Color(1.0, 0.35, 0.25),
+		"ambient": Color(0.64, 0.61, 0.62), "tint": Color(1.04, 0.98, 0.96),
+		"floor": Color(0.235, 0.21, 0.195), "stone": Color(0.33, 0.325, 0.325), "accent": Color(0.95, 0.62, 0.36),
 		"particles": "petals",
 		"props": [
 			["Brazier", "brazier", Vector2(-520, -250), Vector2(48, 24), 70.0, true],
@@ -186,8 +193,8 @@ const THEMES := {
 	},
 	"crypt": {
 		"half_width": 760.0, "top": -450.0, "bottom": 480.0,
-		"ambient": Color(0.42, 0.5, 0.5), "tint": Color(0.84, 1.0, 0.95),
-		"floor": Color(0.13, 0.14, 0.14), "stone": Color(0.3, 0.32, 0.32), "accent": Color(0.5, 1.0, 0.8),
+		"ambient": Color(0.56, 0.59, 0.61), "tint": Color(0.96, 1.01, 1.01),
+		"floor": Color(0.235, 0.24, 0.24), "stone": Color(0.33, 0.325, 0.325), "accent": Color(0.95, 0.62, 0.36),
 		"particles": "wisps",
 		"props": [
 			["Candelabra", "candelabra", Vector2(-420, -260), Vector2(30, 18), 90.0, true],
@@ -203,8 +210,8 @@ const THEMES := {
 	},
 	"glacier": {
 		"half_width": 880.0, "top": -450.0, "bottom": 480.0,
-		"ambient": Color(0.56, 0.64, 0.78), "tint": Color(0.86, 0.94, 1.0),
-		"floor": Color(0.32, 0.4, 0.5), "stone": Color(0.62, 0.76, 0.9), "accent": Color(0.55, 0.85, 1.0),
+		"ambient": Color(0.66, 0.69, 0.74), "tint": Color(0.95, 1.0, 1.05),
+		"floor": Color(0.31, 0.32, 0.33), "stone": Color(0.33, 0.325, 0.325), "accent": Color(0.74, 0.79, 0.85),
 		"particles": "snow",
 		"props": [
 			["Pillar", "menhir", Vector2(-560, -200), Vector2(50, 24), 130.0, true],
@@ -215,8 +222,8 @@ const THEMES := {
 	},
 	"belfry": {
 		"half_width": 860.0, "top": -450.0, "bottom": 480.0,
-		"ambient": Color(0.6, 0.54, 0.5), "tint": Color(1.0, 0.92, 0.82),
-		"floor": Color(0.22, 0.19, 0.17), "stone": Color(0.4, 0.36, 0.32), "accent": Color(1.0, 0.65, 0.3),
+		"ambient": Color(0.65, 0.64, 0.64), "tint": Color(1.03, 1.0, 0.95),
+		"floor": Color(0.255, 0.246, 0.235), "stone": Color(0.33, 0.325, 0.325), "accent": Color(0.95, 0.62, 0.36),
 		"particles": "dust",
 		"props": [
 			["Pillar", "pillar", Vector2(-620, -245), Vector2(60, 24), 170.0, false],
@@ -233,6 +240,7 @@ var cfg: Dictionary
 var flash: float = 0.0          # storm lightning, 0..1
 var _flash_timer: float = 4.0
 var _modulate: CanvasModulate
+var _sky: ShaderMaterial
 var outline: PackedVector2Array    # the floor's shape
 var pits: Array = []               # [style, points] each
 var walls: Array = []              # back walls: {mid, half, slope, height, flat}
@@ -240,6 +248,7 @@ var _map := AStarGrid2D.new()
 
 
 func _ready() -> void:
+	Pieces.enter(theme)
 	cfg = THEMES[theme]
 	y_sort_enabled = true
 	var w: float = cfg.half_width
@@ -256,26 +265,25 @@ func _ready() -> void:
 	# The floor.
 	var ground := FloorArt.new()
 	ground.decor = self
-	bake(ground, Rect2(-w - 60, top - 60, w * 2 + 120, bottom - top + 120), -10)
+	bake(ground, Rect2(-w - 120, top - 120, w * 2 + 240, bottom - top + 240), -10)
 	# Walls: solid all around, following the outline.
 	_solid_edge()
-	var outside := OutsideArt.new()
-	outside.decor = self
-	outside.z_index = -9
-	add_child(outside)
+	_add_sky()
 	if edge() == "water":
+		var lake := PackedVector2Array([Vector2(-w - 1100, top - 60), Vector2(w + 1100, top - 60), Vector2(w + 1100, bottom + 900), Vector2(-w - 1100, bottom + 900)])
 		for piece in outside_pieces():
-			_liquid(piece, Layouts.PITS[Layouts.LAYOUTS[theme].water])
+			for part in Geometry2D.intersect_polygons(piece, lake):
+				_liquid(part, Layouts.LAYOUTS[theme].water, -12)
 	for k in walls.size():
-		if edge() == "void" or (edge() == "water" and not walls[k].flat):
-			continue
-		var back := BackWallArt.new()
+		var back := WallArt.new()
+		back.name = "BackWall%d" % k
 		back.decor = self
 		back.wall = walls[k]
 		back.index = k
 		back.transform = Transform2D(Vector2(1, walls[k].slope), Vector2(0, 1), walls[k].mid)   # leans along slanted walls
 		back.z_index = -5
 		add_child(back)
+	_dress_edges()
 	for pit in pits:
 		_add_pit(pit[0], pit[1])
 	# Obstacles.
@@ -288,43 +296,40 @@ func _ready() -> void:
 			var a: float = deg_to_rad(deg)
 			k += 1
 			_prop("Pillar" if k == 1 else "Pillar%d" % k, "menhir", Vector2(cos(a) * 600.0, sin(a) * 330.0 + 20.0), Vector2(54, 26), 140.0 + 30.0 * (k % 3), k % 2 == 0)
-	# Lights on the back walls.
+	# Small fires at the foot of the walls.
 	for wall in walls:
-		if not wall.flat or wall.height < WALL_HEIGHT:
+		if not wall.flat or wall.height < WALL_HEIGHT or theme not in TORCH_THEMES:
 			continue
-		if theme in TORCH_THEMES:
-			for x in torch_spots(wall.half):
-				var torch := FlickerLight.make(cfg.accent, 300.0, 1.0)
-				torch.position = wall.mid + Vector2(x, -70)
-				add_child(torch)
-		elif theme == "cathedral":   # moonlight through the windows
-			var moon := FlickerLight.make(Color(0.65, 0.7, 1.0), 420.0, 0.9, false)
-			moon.position = wall.mid + Vector2(0, 120)
-			add_child(moon)
-		elif theme == "shrine":   # red paper lanterns
-			for x in [-wall.half * 0.75, wall.half * 0.75]:
-				var lamp := FlickerLight.make(Color(1.0, 0.35, 0.25), 320.0, 1.0)
-				lamp.position = wall.mid + Vector2(x, -130)
-				add_child(lamp)
-	if theme == "glacier":
-		var sky := FlickerLight.make(Color(0.7, 0.85, 1.0), 1100.0, 0.5, false)
-		sky.position = Vector2(w * 0.2, top - 100)
-		add_child(sky)
-	if theme in ["ruins", "henge"]:
-		var moon := FlickerLight.make(Color(0.7, 0.8, 1.0), 900.0, 0.55, false)
-		moon.position = Vector2(-w * 0.3, top - 100)
+		for x in torch_spots(wall.half):
+			var at: Vector2 = wall.mid + Vector2(x, 8)
+			var torch := FlickerLight.make(Color(0.92, 0.7, 0.52), 290.0, 0.8)
+			torch.position = at + Vector2(0, -66)
+			add_child(torch)
+			if theme in ["crypt", "cathedral"]:
+				_wall_piece("CandleHeap", at, Vector2.ONE)
+				for c in Prop.HEAP_FLAMES:
+					_wall_flame(at + c, Vector2(9, 15))
+			else:
+				_wall_piece("Brazier", at, Vector2(0.8, 0.9))
+				_wall_flame(at + Vector2(0, -64), Vector2(34, 46))
+	# The last daylight: one wide, cold pool of it where the fight is.
+	var pool := FlickerLight.make(Color(0.86, 0.9, 0.97), 640.0, 0.42, false)
+	pool.name = "Daylight"
+	pool.position = Vector2(0, 40)
+	pool.set_meta("no_shadow", true)
+	add_child(pool)
+	if theme in ["cathedral", "ruins", "henge", "glacier", "peak", "forest"]:   # and what the dead sun still gives
+		var moon := FlickerLight.make(Color(0.78, 0.84, 0.95), 820.0, 0.5, false)
+		moon.position = Vector2(SKIES[theme][0] * 0.6, top + 10)
 		add_child(moon)
-	for light in get_children():   # torches, lanterns and moonlight throw shadows
+	for light in get_children():   # torches, lanterns and daylight throw shadows
 		if light is PointLight2D and not light.has_meta("no_shadow"):
 			GameFeel.soft_shadows(light)
 	_add_particles()
-	if theme == "forest":
-		_add_fog(14, 0.16)
-	elif theme in ["henge", "oubliette", "cathedral", "crypt", "glacier"]:
-		_add_fog(6, 0.08)
+	_add_fog(9 if theme in ["forest", "henge", "glacier", "crypt"] else 5, 0.075)
 	_add_atmosphere()
 	_add_post_fx()
-	GameFeel.set_ink_rim((cfg.accent as Color).lerp(Color(1, 0.97, 0.9), 0.55))   # fighters catch the arena's light
+	GameFeel.set_ink_rim(Color(0.86, 0.85, 0.82).lerp(cfg.accent, 0.25))   # fighters catch the arena's light
 	var sfx: Node = get_node_or_null("/root/Sfx")
 	if sfx != null and sfx.has_method("play_ambience"):
 		var amb: Array = AMBIENCE.get(theme, ["amb_wind", -16.0])
@@ -337,6 +342,96 @@ func _ready() -> void:
 
 
 # ============================ THE SHAPE OF THE PLACE ============================
+## The black sun of each arena: [x, y, radius, brightness of the haze]
+const SKIES := {
+	"keep": [420.0, -735.0, 58.0, 0.24], "ruins": [-150.0, -600.0, 118.0, 0.36], "cathedral": [0.0, -686.0, 92.0, 0.42],
+	"henge": [160.0, -625.0, 105.0, 0.33], "peak": [0.0, -650.0, 190.0, 0.38], "quarry": [330.0, -725.0, 62.0, 0.3],
+	"forest": [70.0, -620.0, 118.0, 0.38], "oubliette": [0.0, -900.0, 40.0, 0.14], "yard": [200.0, -640.0, 90.0, 0.32],
+	"shrine": [0.0, -650.0, 150.0, 0.34], "crypt": [0.0, -900.0, 40.0, 0.15], "glacier": [-260.0, -735.0, 74.0, 0.42],
+	"belfry": [120.0, -625.0, 96.0, 0.35],
+}
+
+
+func _add_sky() -> void:
+	var s: Array = SKIES[theme]
+	var haze := Color(s[3], s[3] * 0.995, s[3] * 1.02)
+	var w: float = cfg.half_width + 1100.0
+	var area := Rect2(-w, cfg.top - 900.0, w * 2.0, cfg.bottom - cfg.top + 1800.0)
+	var sky := ColorRect.new()
+	sky.name = "DeadSky"
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sky.position = area.position
+	sky.size = area.size
+	sky.z_index = -16
+	_sky = PaintNoise.material("res://effects/dead_sky.gdshader", {
+		"origin": area.position, "area": area.size, "horizon": cfg.top + 10.0, "haze": haze,
+		"sun": Vector3(s[0], s[1], s[2]), "open": 1.0 if edge() == "void" else 0.0,
+	})
+	sky.material = _sky
+	add_child(sky)
+	for kind in (["spires", "flank", "mist"] if edge() == "water" else ["spires", "flank"]) if edge() != "solid" else ["spires"]:
+		var far := OutsideArt.new()
+		far.name = kind.capitalize()
+		far.decor = self
+		far.kind = kind
+		far.haze = haze
+		far.material = GameFeel.unshaded()
+		far.z_index = {"spires": -14, "flank": -11, "mist": -11}[kind]
+		add_child(far)
+
+
+## Low walls below the front edges, heaps and mourners along the back ones:
+## only pictures, at spots nobody walks through.
+func _dress_edges() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(theme) + 9
+	var front: Array = {"forest": ["Roots0", "Rubble0", "Roots1"], "henge": ["Rubble0", "MenhirBroken", "Rubble2"], "glacier": ["Shards", "Rubble0"], "quarry": ["Rubble1", "TombHeapB", "Rubble2"]}.get(theme, ["Parapet0", "Parapet1"])
+	var foot: Array = {
+		"keep": ["Rubble0", "Mourner", "Rubble1"], "ruins": ["Rubble0", "Mourners", "Fallen", "SwordGrave", "Rubble2"],
+		"cathedral": ["Mourners", "CandleHeapS", "Rubble2", "Mourner"], "henge": ["Mourner", "Rubble1"], "peak": [],
+		"quarry": ["Grave", "Rubble1", "GraveCross", "Rubble2"], "forest": ["Roots0", "Grave", "Roots1", "Mourner"],
+		"oubliette": ["Rubble1", "MournerB", "Rubble0"], "crypt": ["CandleHeapS", "Mourner", "Rubble1"],
+		"glacier": ["Shards", "MournerB", "Rubble2"], "belfry": ["Rubble0", "Fallen", "Mourner", "Rubble2"],
+		"yard": ["Rubble0"], "shrine": ["CandleHeapS", "MournerB"],
+	}[theme]
+	var n: int = outline.size()
+	for k in n:
+		var a: Vector2 = outline[k]
+		var b: Vector2 = outline[(k + 1) % n]
+		var long: float = a.distance_to(b)
+		if b.x - a.x > 40.0 and not foot.is_empty():
+			var x: float = rng.randf_range(30, 90)
+			while x < long - 40.0:
+				var at: Vector2 = a.lerp(b, x / long) + Vector2(0, rng.randf_range(3, 11))
+				var spare: bool = true
+				for wall in walls:   # (not on top of the fires)
+					if wall.flat and theme in TORCH_THEMES and wall.height >= WALL_HEIGHT:
+						for t in torch_spots(wall.half):
+							if at.distance_to(wall.mid + Vector2(t, 8)) < 75.0:
+								spare = false
+				if spare and not (theme in ["keep", "shrine"] and absf(at.x) < 130.0):
+					var s: float = rng.randf_range(0.8, 1.05)
+					_wall_piece(foot[rng.randi() % foot.size()], at, Vector2(s, s))
+				x += rng.randf_range(100, 230)
+		elif a.x - b.x > 60.0 and edge() == "solid":
+			var many: int = maxi(1, roundi((a.x - b.x) / 140.0))
+			for i in many:
+				var at: Vector2 = a.lerp(b, (i + 0.5) / many) + Vector2(0, 58 if front[0] == "Parapet0" else 44)
+				_wall_piece(front[(i + k) % front.size()], at, Vector2((a.x - b.x) / many / 146.0, 1.0), Color(0.55, 0.55, 0.57))
+
+
+func _wall_piece(called: String, at: Vector2, size: Vector2, shade: Color = Color.WHITE) -> void:
+	var piece: Polygon2D = Pieces.make(called, at, size, shade)
+	piece.z_index = -4
+	add_child(piece)
+
+
+func _wall_flame(at: Vector2, size: Vector2) -> void:
+	var fire: Node2D = Flame.make(at, size, cfg.accent, 5 if size.y > 30.0 else 0)
+	fire.z_index = -4
+	add_child(fire)
+
+
 const TORCH_THEMES := ["keep", "ruins", "oubliette", "yard", "quarry", "crypt", "belfry"]
 
 
@@ -421,19 +516,21 @@ func _add_pit(style: String, pts: PackedVector2Array) -> void:
 		body.add_child(shape)
 	add_child(body)
 	var art := PitArt.new()
-	art.decor = self
-	art.style = style
 	art.points = pts
+	art.depth = look[1]
+	art.rock = Color(0.32, 0.33, 0.345) if style == "icewater" else Color(0.27, 0.262, 0.258)
 	art.z_index = -9
 	add_child(art)
 	if look[2] != "":
 		for piece in Geometry2D.intersect_polygons(pts, _moved(pts, look[1])):
-			_liquid(piece, look)
-	if look[2] == "lava":   # it lights the place
+			_liquid(piece, style)
+	if look[2] == "lava":   # what is left of its glow
 		var box := Rect2(pts[0], Vector2.ZERO)
 		for p in pts:
 			box = box.expand(p)
-		var glow := FlickerLight.make(look[4], maxf(box.size.x, box.size.y) + 190.0, 0.95)
+		var glow := FlickerLight.make(Color(0.95, 0.5, 0.26), maxf(box.size.x, box.size.y) + 130.0, 0.6)
+		glow.flicker = 0.08
+		glow.flicker_speed = 2.0
 		glow.position = box.get_center()
 		glow.set_meta("no_shadow", true)
 		add_child(glow)
@@ -443,17 +540,24 @@ static func _moved(pts: PackedVector2Array, down: float) -> PackedVector2Array:
 	return Transform2D(0.0, Vector2(0, down)) * pts
 
 
-func _liquid(piece: PackedVector2Array, look: Array) -> void:
+## The world is dead, and so is what runs in it: [dark, light]
+const LIQUIDS := {
+	"lava": [Color(0.085, 0.075, 0.075), Color(0.95, 0.4, 0.12)],
+	"water": [Color(0.022, 0.024, 0.028), Color(0.3, 0.32, 0.35)],
+	"swamp": [Color(0.022, 0.024, 0.02), Color(0.24, 0.25, 0.22)],
+	"sewage": [Color(0.026, 0.028, 0.02), Color(0.25, 0.26, 0.2)],
+	"blood": [Color(0.05, 0.016, 0.014), Color(0.26, 0.13, 0.115)],
+	"icewater": [Color(0.016, 0.02, 0.026), Color(0.34, 0.37, 0.4)],
+}
+
+func _liquid(piece: PackedVector2Array, style: String, z: int = -8) -> void:
 	var pool := Polygon2D.new()
 	pool.name = "Liquid"
 	pool.polygon = piece
-	pool.z_index = -8
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://effects/liquid.gdshader")
-	mat.set_shader_parameter("deep", look[3])
-	mat.set_shader_parameter("bright", look[4])
-	mat.set_shader_parameter("lava", look[2] == "lava")
-	pool.material = mat
+	pool.z_index = z
+	pool.material = PaintNoise.material("res://effects/liquid.gdshader", {
+		"deep": LIQUIDS[style][0], "bright": LIQUIDS[style][1], "lava": style == "lava",
+	})
 	add_child(pool)
 
 
@@ -592,27 +696,39 @@ func _process(delta: float) -> void:
 			Sfx.play("thunder", -14.0)
 	flash = maxf(flash - delta * 3.0, 0.0)
 	var f: float = flash * (0.6 + 0.4 * sin(flash * 40.0))
-	_modulate.color = cfg.ambient.lerp(Color(0.85, 0.9, 1.0), f * 0.7)
+	_modulate.color = cfg.ambient.lerp(Color(0.95, 0.97, 1.0), f * 0.7)
+	_sky.set_shader_parameter("flash", f)
 
 
-## PAINT ONCE: `art` is drawn a single time into a hidden canvas (a
-## SubViewport) covering `area`, and a Sprite2D shows the result. The lights
-## and darkness still fall on the sprite like on anything else.
+## PAINT ONCE: `art` is drawn a single time into a hidden canvas, a second one
+## lays the years over it (effects/floor_paint.gdshader), and a Sprite2D shows
+## the result under the arena's lights (effects/floor_detail.gdshader).
 ## (Without a screen, as in the tests, the art is simply added as it is.)
 func bake(art: Node2D, area: Rect2, z: int) -> void:
 	if DisplayServer.get_name() == "headless":
 		art.z_index = z
 		add_child(art)
 		return
-	var canvas := SubViewport.new()
-	canvas.name = "Baked" + art.get_class()
-	canvas.size = Vector2i((area.size * BAKE_SCALE).ceil())
-	canvas.transparent_bg = true
-	canvas.disable_3d = true
-	canvas.render_target_update_mode = SubViewport.UPDATE_ONCE   # paint once, then never again
-	canvas.add_child(art)
+	var look: Dictionary = {"ash": 0.5, "cracks": 0.7, "stains": 0.4}
+	look.merge(FLOOR_DETAIL.get(theme, {}), true)
+	var shown: Dictionary = {"area": area.size, "relief": look.get("relief", 4.0), "rain": look.get("rain", 0.0)}
+	look.erase("relief")
+	look.erase("rain")
+	look.merge({"origin": area.position, "area": area.size, "half_size": Vector2(cfg.half_width, 465.0), "seed": Vector2(hash(theme) % 1000, hash(theme) % 777)})
+	var size := Vector2i((area.size * BAKE_SCALE).ceil())
+	var paint := _canvas(size)
+	paint.add_child(art)
+	var canvas := _canvas(size)
+	canvas.name = "BakedFloor"
+	canvas.add_child(paint)
+	var years := Sprite2D.new()
+	years.texture = paint.get_texture()
+	years.centered = false
+	years.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	years.material = PaintNoise.material("res://effects/floor_paint.gdshader", look)
+	canvas.add_child(years)
 	add_child(canvas)
-	canvas.canvas_transform = Transform2D(0.0, Vector2(BAKE_SCALE, BAKE_SCALE), 0.0, -area.position * BAKE_SCALE)
+	paint.canvas_transform = Transform2D(0.0, Vector2(BAKE_SCALE, BAKE_SCALE), 0.0, -area.position * BAKE_SCALE)
 	var picture := Sprite2D.new()
 	picture.name = "FloorPicture"
 	picture.texture = canvas.get_texture()
@@ -620,128 +736,92 @@ func bake(art: Node2D, area: Rect2, z: int) -> void:
 	picture.position = area.position
 	picture.scale = Vector2.ONE / BAKE_SCALE
 	picture.z_index = z
-	var mat := ShaderMaterial.new()   # grit, stains and wear over the painted floor
-	mat.shader = load("res://effects/floor_detail.gdshader")
-	mat.set_shader_parameter("world_size", area.size)
-	var detail: Array = FLOOR_DETAIL.get(theme, [0.11, 0.22, Color(0.3, 0.24, 0.2), 0.08])
-	mat.set_shader_parameter("grit", detail[0])
-	mat.set_shader_parameter("stains", detail[1])
-	mat.set_shader_parameter("stain_color", detail[2])
-	mat.set_shader_parameter("wear", detail[3])
-	picture.material = mat
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	picture.material = PaintNoise.material("res://effects/floor_detail.gdshader", shown)
 	add_child(picture)
+	# Keep the finished picture, throw the canvases away (they hold a lot of video memory).
+	for i in 3:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	await RenderingServer.frame_post_draw
+	if not is_inside_tree():
+		return
+	picture.texture = ImageTexture.create_from_image(canvas.get_texture().get_image())
+	canvas.queue_free()
+
+
+func _canvas(size: Vector2i) -> SubViewport:
+	var canvas := SubViewport.new()
+	canvas.size = size
+	canvas.transparent_bg = true
+	canvas.disable_3d = true
+	canvas.gui_disable_input = true
+	canvas.render_target_update_mode = SubViewport.UPDATE_ONCE   # paint once, then never again
+	return canvas
 
 
 func _prop(prop_name: String, kind: String, pos: Vector2, footprint: Vector2, height: float, glow: bool) -> void:
 	var p := Prop.new()
 	p.name = prop_name
 	p.kind = kind
+	p.theme = theme
 	p.position = pos
 	p.footprint = footprint
 	p.height = height
-	p.stone = cfg.stone if kind != "tree" else Color(0.34, 0.28, 0.24)
-	p.accent = cfg.accent
+	p.stone = cfg.stone
+	p.accent = Color(0.95, 0.62, 0.36)   # (every fire in this world is the same dying ember)
 	p.glow = glow
 	add_child(p)
 
 
 # ============================ AIR: particles and fog ============================
+## Ash falls everywhere, on everything. Some places add their own.
 func _add_particles() -> void:
-	var w: float = cfg.half_width
+	var windy: bool = cfg.particles == "ash_wind"
+	var ash := _flakes(110, 7.0, Vector2(1, 0.45) if windy else Vector2(0.35, 1), 18.0, Vector2(50, 120) if windy else Vector2(14, 38), Vector2(1.2, 2.9), Color(0.6, 0.6, 0.6, 0.62))
+	ash.tangential_accel_min = -9.0
+	ash.tangential_accel_max = 9.0
+	match cfg.particles:
+		"embers":
+			_flakes(26, 4.5, Vector2(0.15, -1), 25.0, Vector2(12, 38), Vector2(1.2, 2.2), Color(0.95, 0.5, 0.22, 0.9))
+		"rain":
+			var rain := _flakes(190, 0.7, Vector2(-0.25, 1), 2.0, Vector2(750, 900), Vector2(1, 1), Color(0.6, 0.63, 0.68, 0.26))
+			rain.color_ramp = null
+			rain.color = Color(0.6, 0.63, 0.68, 0.26)
+			rain.texture = _streak_texture()
+			rain.particle_flag_align_y = true
+		"snow":
+			_flakes(130, 6.0, Vector2(-0.3, 1), 20.0, Vector2(25, 60), Vector2(1.3, 3.2), Color(0.8, 0.81, 0.83, 0.75))
+		"petals":   # scraps of burnt prayers
+			var scraps := _flakes(22, 8.0, Vector2(0.6, 1), 25.0, Vector2(18, 42), Vector2(2.4, 4.6), Color(0.42, 0.38, 0.32, 0.85))
+			scraps.angular_velocity_min = -120.0
+			scraps.angular_velocity_max = 120.0
+		"dust", "wisps", "spores":
+			_flakes(34, 8.0, Vector2(0.2, -0.3), 180.0, Vector2(3, 11), Vector2(0.9, 1.7), Color(0.78, 0.76, 0.7, 0.5))
+
+
+func _flakes(amount: int, life: float, way_: Vector2, spread: float, speed: Vector2, size: Vector2, color: Color) -> CPUParticles2D:
 	var parts := CPUParticles2D.new()
-	parts.position = Vector2(0, (cfg.top + cfg.bottom) * 0.5)
+	parts.position = Vector2(0, (cfg.top + cfg.bottom) * 0.5 - 60.0)
 	parts.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	parts.emission_rect_extents = Vector2(w, (cfg.bottom - cfg.top) * 0.5)
+	parts.emission_rect_extents = Vector2(cfg.half_width + 100.0, (cfg.bottom - cfg.top) * 0.5 + 160.0)
 	parts.z_index = 20
 	parts.local_coords = false
 	parts.gravity = Vector2.ZERO
-	parts.material = _unshaded()
-	match cfg.particles:
-		"embers":
-			parts.amount = 70
-			parts.lifetime = 4.0
-			parts.direction = Vector2(0.15, -1)
-			parts.spread = 25.0
-			parts.initial_velocity_min = 15.0
-			parts.initial_velocity_max = 45.0
-			parts.scale_amount_min = 1.5
-			parts.scale_amount_max = 3.0
-			parts.color_ramp = _ramp(Color(1.0, 0.6, 0.2, 0.0), Color(1.0, 0.5, 0.15, 0.9), Color(0.8, 0.2, 0.05, 0.0))
-		"ash", "ash_wind":
-			parts.amount = 90 if cfg.particles == "ash_wind" else 50
-			parts.lifetime = 5.0
-			parts.direction = Vector2(1, 0.35) if cfg.particles == "ash_wind" else Vector2(0.2, 1)
-			parts.spread = 12.0
-			parts.initial_velocity_min = 60.0 if cfg.particles == "ash_wind" else 8.0
-			parts.initial_velocity_max = 140.0 if cfg.particles == "ash_wind" else 20.0
-			parts.scale_amount_min = 1.5
-			parts.scale_amount_max = 2.5
-			parts.color_ramp = _ramp(Color(0.8, 0.8, 0.82, 0.0), Color(0.75, 0.75, 0.78, 0.55), Color(0.7, 0.7, 0.72, 0.0))
-		"dust":
-			parts.amount = 60
-			parts.lifetime = 7.0
-			parts.direction = Vector2(0.3, -0.2)
-			parts.spread = 180.0
-			parts.initial_velocity_min = 3.0
-			parts.initial_velocity_max = 10.0
-			parts.scale_amount_min = 1.0
-			parts.scale_amount_max = 2.2
-			parts.color_ramp = _ramp(Color(1.0, 0.9, 0.7, 0.0), Color(1.0, 0.9, 0.7, 0.45), Color(1.0, 0.9, 0.7, 0.0))
-		"rain":
-			parts.amount = 260
-			parts.lifetime = 0.7
-			parts.direction = Vector2(-0.25, 1)
-			parts.spread = 2.0
-			parts.initial_velocity_min = 750.0
-			parts.initial_velocity_max = 900.0
-			parts.scale_amount_min = 1.0
-			parts.scale_amount_max = 1.0
-			parts.texture = _streak_texture()
-			parts.particle_flag_align_y = true
-			parts.color = Color(0.7, 0.8, 0.95, 0.35)
-		"wisps":
-			parts.amount = 40
-			parts.lifetime = 6.0
-			parts.direction = Vector2(0, -1)
-			parts.spread = 180.0
-			parts.initial_velocity_min = 4.0
-			parts.initial_velocity_max = 16.0
-			parts.scale_amount_min = 1.5
-			parts.scale_amount_max = 3.0
-			parts.color_ramp = _ramp(Color(0.5, 1.0, 0.6, 0.0), Color(0.6, 1.0, 0.7, 0.9), Color(0.5, 1.0, 0.6, 0.0))
-		"snow":
-			parts.amount = 160
-			parts.lifetime = 6.0
-			parts.direction = Vector2(-0.3, 1)
-			parts.spread = 20.0
-			parts.initial_velocity_min = 25.0
-			parts.initial_velocity_max = 60.0
-			parts.scale_amount_min = 1.5
-			parts.scale_amount_max = 3.5
-			parts.color_ramp = _ramp(Color(1, 1, 1, 0.0), Color(0.95, 0.97, 1.0, 0.85), Color(1, 1, 1, 0.0))
-		"petals":
-			parts.amount = 45
-			parts.lifetime = 7.0
-			parts.direction = Vector2(0.6, 1)
-			parts.spread = 25.0
-			parts.initial_velocity_min = 20.0
-			parts.initial_velocity_max = 45.0
-			parts.angular_velocity_min = -90.0
-			parts.angular_velocity_max = 90.0
-			parts.scale_amount_min = 2.0
-			parts.scale_amount_max = 3.5
-			parts.color_ramp = _ramp(Color(0.85, 0.2, 0.25, 0.0), Color(0.9, 0.25, 0.3, 0.9), Color(0.6, 0.1, 0.15, 0.0))
-		"spores":
-			parts.amount = 50
-			parts.lifetime = 6.0
-			parts.direction = Vector2(0, 1)
-			parts.spread = 30.0
-			parts.initial_velocity_min = 5.0
-			parts.initial_velocity_max = 18.0
-			parts.scale_amount_min = 1.0
-			parts.scale_amount_max = 2.0
-			parts.color_ramp = _ramp(Color(0.6, 0.9, 0.4, 0.0), Color(0.6, 0.9, 0.4, 0.5), Color(0.6, 0.9, 0.4, 0.0))
+	parts.material = GameFeel.unshaded()
+	parts.amount = amount
+	parts.lifetime = life
+	parts.preprocess = life
+	parts.direction = way_
+	parts.spread = spread
+	parts.initial_velocity_min = speed.x
+	parts.initial_velocity_max = speed.y
+	parts.scale_amount_min = size.x
+	parts.scale_amount_max = size.y
+	parts.color_ramp = _ramp(Color(color, 0.0), color, Color(color, 0.0))
 	add_child(parts)
+	return parts
 
 
 func _ramp(a: Color, b: Color, c: Color) -> Gradient:
@@ -757,12 +837,6 @@ func _streak_texture() -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
-static func _unshaded() -> CanvasItemMaterial:
-	var m := CanvasItemMaterial.new()
-	m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	return m
-
-
 ## Slow-drifting banks of fog.
 func _add_fog(count: int, alpha: float) -> void:
 	for i in count:
@@ -770,7 +844,7 @@ func _add_fog(count: int, alpha: float) -> void:
 		fog.texture = FlickerLight.soft_texture()
 		fog.scale = Vector2(randf_range(3.0, 5.0), randf_range(1.2, 1.8))
 		fog.position = Vector2(randf_range(-cfg.half_width, cfg.half_width), randf_range(cfg.top, cfg.bottom))
-		fog.modulate = Color(0.75, 0.82, 0.8, alpha)
+		fog.modulate = Color(0.5, 0.5, 0.51, alpha)
 		fog.z_index = 15
 		fog.speed = randf_range(8.0, 22.0) * (1 if randf() < 0.5 else -1)
 		fog.limit = cfg.half_width + 300.0
@@ -787,28 +861,30 @@ class Fog extends Sprite2D:
 
 
 # ============================ THE AIR ============================
-## Rolling fog and soft light shafts over the whole arena (effects/atmosphere.gdshader).
-## theme -> [fog amount, light-shaft amount, shaft colour, shaft slant]
+## Rolling fog and pale light shafts (effects/atmosphere.gdshader):
+## theme -> [fog, shafts, slant]
 const ATMOS := {
-	"keep": [0.10, 0.0, Color(1, 0.8, 0.6), 0.4], "ruins": [0.12, 0.10, Color(0.7, 0.8, 1.0), 0.45],
-	"cathedral": [0.10, 0.22, Color(0.75, 0.8, 1.0), 0.35], "henge": [0.15, 0.0, Color(0.7, 0.8, 1.0), 0.4],
-	"quarry": [0.12, 0.12, Color(1.0, 0.85, 0.6), 0.5], "forest": [0.13, 0.18, Color(0.8, 1.0, 0.75), 0.25],
-	"oubliette": [0.14, 0.14, Color(0.7, 0.9, 0.8), 0.05], "yard": [0.10, 0.0, Color(1, 0.8, 0.6), 0.4],
-	"shrine": [0.10, 0.10, Color(1.0, 0.7, 0.6), 0.4], "crypt": [0.16, 0.12, Color(0.6, 0.7, 1.0), 0.3],
-	"glacier": [0.14, 0.14, Color(0.8, 0.95, 1.0), 0.55], "belfry": [0.12, 0.16, Color(1.0, 0.85, 0.6), 0.3],
-	"peak": [0.16, 0.0, Color(1.0, 0.5, 0.4), 0.4],
+	"keep": [0.3, 0.3, 0.3], "ruins": [0.34, 0.45, 0.45], "cathedral": [0.32, 0.8, 0.3], "henge": [0.42, 0.0, 0.4],
+	"quarry": [0.32, 0.4, 0.5], "forest": [0.44, 0.5, 0.25], "oubliette": [0.32, 0.6, 0.05], "yard": [0.3, 0.0, 0.4],
+	"shrine": [0.34, 0.25, 0.4], "crypt": [0.36, 0.45, 0.2], "glacier": [0.38, 0.4, 0.5], "belfry": [0.32, 0.6, 0.3],
+	"peak": [0.4, 0.3, 0.1],
 }
 
-## The floor's surface (effects/floor_detail.gdshader):
-## theme -> [grit, stains, stain colour, wear in the middle]
+## What the years did to each floor (effects/floor_paint.gdshader).
 const FLOOR_DETAIL := {
-	"keep": [0.12, 0.3, Color(0.22, 0.14, 0.1), 0.08], "ruins": [0.12, 0.25, Color(0.3, 0.28, 0.22), 0.1],
-	"cathedral": [0.05, 0.12, Color(0.2, 0.2, 0.3), 0.12], "henge": [0.1, 0.3, Color(0.2, 0.28, 0.22), 0.04],
-	"quarry": [0.14, 0.25, Color(0.35, 0.26, 0.18), 0.1], "forest": [0.1, 0.35, Color(0.16, 0.24, 0.12), 0.04],
-	"oubliette": [0.12, 0.4, Color(0.16, 0.24, 0.12), 0.06], "yard": [0.12, 0.25, Color(0.3, 0.1, 0.08), 0.08],
-	"shrine": [0.08, 0.22, Color(0.35, 0.08, 0.06), 0.12], "crypt": [0.12, 0.3, Color(0.16, 0.22, 0.24), 0.08],
-	"glacier": [0.06, 0.2, Color(0.7, 0.85, 1.0), 0.1], "belfry": [0.12, 0.25, Color(0.3, 0.24, 0.16), 0.1],
-	"peak": [0.14, 0.3, Color(0.3, 0.1, 0.08), 0.08],
+	"keep": {"ash": 0.5, "stains": 0.5, "stain_color": Color(0.1, 0.085, 0.08)},
+	"ruins": {"ash": 0.62, "cracks": 1.0},
+	"cathedral": {"ash": 0.42, "cracks": 0.6, "wet": 0.33},
+	"henge": {"ash": 0.4, "ground": 1.0, "cracks": 0.3, "wet": 0.4, "rain": 1.0},
+	"quarry": {"ash": 0.66, "ground": 1.0, "cracks": 0.6},
+	"forest": {"ash": 0.52, "ground": 1.0, "cracks": 0.25, "wet": 0.3},
+	"oubliette": {"ash": 0.36, "wet": 0.38, "stains": 0.7, "stain_color": Color(0.09, 0.075, 0.065)},
+	"yard": {"ash": 0.5},
+	"shrine": {"ash": 0.42, "cracks": 0.0, "stains": 0.95, "stain_color": Color(0.12, 0.064, 0.055), "relief": 3.0},
+	"crypt": {"ash": 0.46, "wet": 0.28, "stains": 0.5},
+	"glacier": {"ash": 0.5, "ash_color": Color(0.52, 0.525, 0.535), "ice": 1.0, "cracks": 0.0, "crack_size": 620.0, "relief": 2.6},
+	"belfry": {"ash": 0.56, "cracks": 0.9},
+	"peak": {"ash": 0.66, "ground": 0.7, "cracks": 1.0, "stains": 0.6},
 }
 
 ## What the arena sounds like under the fight (effects/sfx.gd, play_ambience).
@@ -836,15 +912,10 @@ func _add_atmosphere() -> void:
 	rect.position = Vector2(-w - 700, cfg.top - 700)
 	rect.size = Vector2(w * 2 + 1400, cfg.bottom - cfg.top + 1200)
 	rect.z_index = 60
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://effects/atmosphere.gdshader")
-	mat.set_shader_parameter("fog_color", (cfg.tint as Color) * 0.8)
-	mat.set_shader_parameter("fog_amount", a[0] * 2.4)
-	mat.set_shader_parameter("ray_amount", a[1] * 2.6)
-	mat.set_shader_parameter("ray_color", a[2])
-	mat.set_shader_parameter("ray_angle", a[3])
-	mat.set_shader_parameter("world_size", rect.size)
-	rect.material = mat
+	rect.material = PaintNoise.material("res://effects/atmosphere.gdshader", {
+		"fog_color": Color(0.43, 0.43, 0.44), "fog_amount": a[0], "ray_amount": a[1], "ray_angle": a[2],
+		"origin": rect.position, "world_size": rect.size, "half_size": Vector2(w, 465.0), "top": cfg.top,
+	})
 	add_child(rect)
 
 
@@ -858,606 +929,12 @@ func _add_post_fx() -> void:
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://effects/post_fx.gdshader")
-	mat.set_shader_parameter("tint", cfg.tint)
+	mat.set_shader_parameter("tint", (cfg.tint as Color).lerp(Color.WHITE, 0.5))
 	GameFeel.screen_material = mat   # big blows make the screen pulse (GameFeel.screen_pulse)
 	rect.material = mat
 	layer.add_child(rect)
 	add_child(layer)
 	GameFeel.add_glow(self)
-
-
-# ============================ THE FLOOR ============================
-class FloorArt extends Node2D:
-	var decor: ArenaDecor
-	var rng := RandomNumberGenerator.new()
-
-	func _draw() -> void:
-		var c: Dictionary = decor.cfg
-		var w: float = c.half_width
-		var top: float = c.top
-		var bottom: float = c.bottom
-		var base: Color = c.floor
-		rng.seed = hash(decor.theme)
-		draw_rect(Rect2(-w - 60, top - 60, w * 2 + 120, bottom - top + 120), base)
-		match decor.theme:
-			"keep", "oubliette", "yard": _flagstones(w, top, bottom, base, 64.0)
-			"ruins": _flagstones(w, top, bottom, base, 80.0, true)
-			"cathedral": _checker(w, top, bottom)
-			"henge": _henge(w, top, bottom, base)
-			"quarry": _gravel(w, top, bottom, base)
-			"forest": _forest(w, top, bottom, base)
-			"shrine": _planks(w, top, bottom, base)
-			"crypt": _flagstones(w, top, bottom, base, 56.0)
-			"belfry": _flagstones(w, top, bottom, base, 90.0, true)
-			"glacier": _ice(w, top, bottom, base)
-			"peak": _gravel(w, top, bottom, base, false)
-		match decor.theme:
-			"keep":   # glowing cracks of magma
-				for i in 7:
-					_crack(Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom)), Color(1.0, 0.4, 0.08, 0.8), 3.0)
-			"oubliette":   # a drain grate in the middle, and grime
-				for i in 9:
-					_blob(Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom)), rng.randf_range(30, 80), Color(0.1, 0.16, 0.08, 0.5))
-				draw_rect(Rect2(-40, 40, 80, 50), Color(0.05, 0.05, 0.05))
-				for x in range(-36, 40, 12):
-					draw_line(Vector2(x, 42), Vector2(x, 88), Color(0.25, 0.24, 0.24), 3.0)
-				for i in 5:   # scattered bones
-					var p := Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom))
-					draw_line(p, p + Vector2(18, 4).rotated(rng.randf() * TAU), Color(0.65, 0.62, 0.52), 3.0)
-			"shrine":   # the sacred circle in the middle, and petals
-				draw_arc(Vector2(0, 20), 230.0, 0.0, TAU, 64, Color(0.55, 0.08, 0.06, 0.8), 6.0)
-				draw_arc(Vector2(0, 20), 200.0, 0.0, TAU, 64, Color(0.55, 0.08, 0.06, 0.5), 2.0)
-				for i in 12:
-					var a: float = TAU * i / 12.0
-					draw_line(Vector2(0, 20) + Vector2.from_angle(a) * 200.0, Vector2(0, 20) + Vector2.from_angle(a) * 230.0, Color(0.6, 0.1, 0.07, 0.8), 3.0)
-				for i in 60:
-					_blob(Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom)), rng.randf_range(2.0, 4.0), Color(0.75, 0.15, 0.18, 0.7))
-			"crypt":   # coffins, bones and spilled candle wax
-				for p in [Vector2(-300, -160), Vector2(320, 140), Vector2(-260, 300), Vector2(280, -300)]:
-					var r: float = rng.randf_range(-0.3, 0.3)
-					var pts := PackedVector2Array([Vector2(-16, -40), Vector2(16, -40), Vector2(22, -22), Vector2(14, 40), Vector2(-14, 40), Vector2(-22, -22)])
-					for k in pts.size():
-						pts[k] = p + Vector2(pts[k].y, pts[k].x * 0.6).rotated(r)
-					draw_colored_polygon(pts, Color(0.16, 0.11, 0.08, 0.9))
-					pts.append(pts[0])
-					draw_polyline(pts, Color(0.28, 0.2, 0.14), 2.0)
-				for i in 8:
-					var p := Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom))
-					draw_line(p, p + Vector2(18, 4).rotated(rng.randf() * TAU), Color(0.65, 0.62, 0.52), 3.0)
-					draw_circle(p + Vector2(24, -4), 5.0, Color(0.62, 0.6, 0.5))
-			"glacier":   # snow drifts along the edges
-				for i in 16:
-					var side: float = -1.0 if i % 2 == 0 else 1.0
-					_blob(Vector2(side * rng.randf_range(w * 0.7, w), rng.randf_range(top, bottom)), rng.randf_range(50, 120), Color(0.85, 0.9, 0.98, 0.8))
-			"yard", "ruins":
-				for i in 6:   # old blood
-					_blob(Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom)), rng.randf_range(20, 45), Color(0.3, 0.05, 0.05, 0.5))
-		var dais: Array = Layouts.LAYOUTS.get(decor.theme, {}).get("dais", [])
-		if not dais.is_empty():
-			_dais(dais[0], dais[1], c.stone)
-		# A darker band along the edges: the arena fades into gloom.
-		for i in 6:
-			for ring in Geometry2D.offset_polygon(decor.outline, -6.0 - i * 12.0):
-				ring.append(ring[0])
-				draw_polyline(ring, Color(0, 0, 0, 0.34 * (1.0 - i / 6.0)), 12.5)
-
-	## Two low steps up to a worn round platform (you walk right over it).
-	func _dais(at: Vector2, r: Vector2, stone: Color) -> void:
-		for step in 2:
-			var size: Vector2 = r - Vector2(26, 15) * step
-			var y: float = -7.0 * step
-			draw_colored_polygon(Prop._ellipse(at + Vector2(0, y + 9), size, 48), stone.darkened(0.72))
-			draw_colored_polygon(Prop._ellipse(at + Vector2(0, y), size, 48), stone.darkened(0.34 - 0.1 * step))
-			var rim := Prop._ellipse(at + Vector2(0, y), size, 48)
-			rim.append(rim[0])
-			draw_polyline(rim, Color(stone.lightened(0.1), 0.45), 2.0)
-		var inner: Vector2 = r - Vector2(26, 15)
-		var middle := at + Vector2(0, -7)
-		for k in 16:   # its stones fan out from the middle
-			var way := Vector2(cos(TAU * k / 16.0), sin(TAU * k / 16.0))
-			draw_line(middle + way * inner * 0.45, middle + way * inner * 0.98, stone.darkened(0.62), 2.0)
-		for part in [0.45, 0.72]:
-			var ring := Prop._ellipse(middle, inner * part, 48)
-			ring.append(ring[0])
-			draw_polyline(ring, stone.darkened(0.62), 2.0)
-
-	func _flagstones(w: float, top: float, bottom: float, base: Color, size: float, broken: bool = false) -> void:
-		draw_rect(Rect2(-w - 60, top - 60, w * 2 + 120, bottom - top + 120), base.darkened(0.35))   # the grout between stones
-		var y: float = top
-		var row: int = 0
-		while y < bottom:
-			var x: float = -w - (size * 0.5 if row % 2 else 0.0)
-			while x < w:
-				var shade: float = rng.randf_range(-0.05, 0.05)
-				var stone := base.lightened(0.06 + shade) if shade > 0 else base.darkened(-shade)
-				if broken and rng.randf() < 0.18:
-					var hole := Rect2(x + 2, y + 2, size - 4, size * 0.62 - 4)
-					draw_rect(hole, Color(0.16, 0.13, 0.1).lerp(base, 0.3))
-					for k in 6:   # pebbles in the bare earth
-						draw_circle(hole.position + Vector2(rng.randf() * hole.size.x, rng.randf() * hole.size.y), rng.randf_range(1.5, 3.5), base.lightened(rng.randf_range(0.0, 0.15)))
-					x += size
-					continue   # a missing tile: bare earth shows through
-				_stone(Rect2(x + 2, y + 2, size - 4, size * 0.62 - 4), stone)
-				if rng.randf() < 0.15:
-					_crack(Vector2(x + size * 0.5, y + size * 0.3), base.darkened(0.5), 1.5)
-				x += size
-			y += size * 0.62
-			row += 1
-
-	func _checker(w: float, top: float, bottom: float) -> void:
-		var size: float = 72.0
-		var row: int = 0
-		var y: float = top
-		while y < bottom:
-			var x: float = -w
-			var col: int = 0
-			while x < w:
-				var dark: bool = (row + col) % 2 == 0
-				_stone(Rect2(x + 1, y + 1, size - 2, size * 0.6 - 2), Color(0.08, 0.07, 0.09) if dark else Color(0.2, 0.19, 0.2), true)
-				x += size
-				col += 1
-			y += size * 0.6
-			row += 1
-		# The long crimson carpet down the middle: the dueling line.
-		draw_rect(Rect2(-110, top, 220, bottom - top), Color(0.32, 0.04, 0.06))
-		draw_rect(Rect2(-110, top, 10, bottom - top), Color(0.55, 0.42, 0.18))
-		draw_rect(Rect2(100, top, 10, bottom - top), Color(0.55, 0.42, 0.18))
-
-	func _henge(w: float, top: float, bottom: float, base: Color) -> void:
-		for i in 260:   # wet grass tufts
-			var p := Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom))
-			var g := Color(0.16, 0.22, 0.17).darkened(rng.randf_range(0, 0.4))
-			draw_line(p, p + Vector2(rng.randf_range(-3, 3), -rng.randf_range(4, 10)), g, 2.0)
-		for i in 8:   # puddles reflecting the sky
-			var p := Vector2(rng.randf_range(-w * 0.9, w * 0.9), rng.randf_range(top + 40, bottom - 40))
-			draw_colored_polygon(Prop._ellipse(p, Vector2(rng.randf_range(40, 90), rng.randf_range(12, 26)), 16), Color(0.3, 0.38, 0.48, 0.55))
-		# The worn stone ring and the rune circle in the middle.
-		draw_arc(Vector2(0, 20), 600.0, 0.0, TAU, 96, Color(0.24, 0.25, 0.24), 36.0)
-		var rune := Color(0.35, 0.75, 0.95, 0.35)
-		draw_colored_polygon(Prop._ellipse(Vector2(0, 20), Vector2(200, 110), 48), Color(0.1, 0.12, 0.13))
-		for i in 8:
-			var a: float = TAU * i / 8.0
-			draw_line(Vector2(0, 20) + Vector2(cos(a) * 120, sin(a) * 66), Vector2(0, 20) + Vector2(cos(a) * 190, sin(a) * 104), rune, 3.0)
-
-	func _gravel(w: float, top: float, bottom: float, base: Color, tracks: bool = true) -> void:
-		for i in 1300:   # pebbles, each with its shadow and a glint of light on top
-			var p := Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom))
-			var r: float = rng.randf_range(1.2, 4.5)
-			var col := base.lightened(rng.randf_range(0.0, 0.25)) if rng.randf() < 0.5 else base.darkened(rng.randf_range(0.1, 0.4))
-			draw_circle(p + Vector2(0.8, r * 0.45), r, base.darkened(0.45))
-			draw_circle(p, r, col)
-			if r > 2.2:
-				draw_circle(p - Vector2(r * 0.3, r * 0.35), r * 0.35, col.lightened(0.2))
-		if not tracks:
-			return
-		# Old cart tracks.
-		for y in [-300.0, 380.0]:
-			draw_line(Vector2(-w, y), Vector2(w, y), Color(0.3, 0.2, 0.12), 6.0)
-			draw_line(Vector2(-w, y + 26), Vector2(w, y + 26), Color(0.3, 0.2, 0.12), 6.0)
-			var x: float = -w
-			while x < w:
-				draw_rect(Rect2(x, y - 6, 10, 38), Color(0.24, 0.16, 0.1))
-				x += 40.0
-
-	func _forest(w: float, top: float, bottom: float, base: Color) -> void:
-		for i in 18:   # moss
-			_blob(Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom)), rng.randf_range(40, 110), Color(0.16, 0.22, 0.12, 0.6))
-		for i in 300:   # dead leaves
-			var p := Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom))
-			var leaf := Color(0.35, 0.2, 0.1).darkened(rng.randf_range(0.0, 0.5))
-			draw_colored_polygon(PackedVector2Array([p, p + Vector2(5, -2).rotated(rng.randf() * TAU), p + Vector2(9, 1).rotated(rng.randf() * TAU)]), leaf)
-		for i in 12:   # roots
-			var p := Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom))
-			var pts := PackedVector2Array([p])
-			for k in 5:
-				p += Vector2(rng.randf_range(10, 30), rng.randf_range(-12, 12))
-				pts.append(p)
-			draw_polyline(pts, Color(0.18, 0.12, 0.09), 4.0)
-
-	func _planks(w: float, top: float, bottom: float, base: Color) -> void:
-		var y: float = top
-		while y < bottom:
-			var shade: float = rng.randf_range(-0.06, 0.06)
-			var plank := base.lightened(shade) if shade > 0 else base.darkened(-shade)
-			draw_rect(Rect2(-w, y, w * 2, 28), plank)
-			for k in 3:   # the grain of the wood
-				var gy: float = y + rng.randf_range(5, 24)
-				var pts := PackedVector2Array()
-				var gx: float = -w
-				while gx <= w:
-					pts.append(Vector2(gx, gy + sin(gx / rng.randf_range(60, 140) + k) * 2.0))
-					gx += 40.0
-				draw_polyline(pts, plank.darkened(rng.randf_range(0.08, 0.2)), 1.2)
-			draw_rect(Rect2(-w, y + 2, w * 2, 2), plank.lightened(0.14))   # the lit edge
-			draw_rect(Rect2(-w, y + 24, w * 2, 4), plank.darkened(0.3))   # the shadowed edge
-			draw_line(Vector2(-w, y), Vector2(w, y), base.darkened(0.6), 2.0)
-			var x: float = -w + rng.randf_range(0, 200)
-			while x < w:   # plank ends and nails
-				draw_line(Vector2(x, y), Vector2(x, y + 28), base.darkened(0.45), 2.0)
-				draw_circle(Vector2(x + 6, y + 6), 1.5, Color(0.12, 0.1, 0.1))
-				x += rng.randf_range(160, 320)
-			y += 28.0
-
-	func _ice(w: float, top: float, bottom: float, base: Color) -> void:
-		for i in 14:   # pale patches where the snow was swept away
-			_blob(Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom)), rng.randf_range(60, 160), base.lightened(rng.randf_range(0.05, 0.15)))
-		for i in 40:   # cracks in the ice
-			_crack(Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom)), Color(0.85, 0.95, 1.0, 0.55), 1.5)
-		for i in 10:   # shine
-			var p := Vector2(rng.randf_range(-w, w), rng.randf_range(top, bottom))
-			draw_line(p, p + Vector2(40, -14), Color(1, 1, 1, 0.25), 3.0)
-
-	## One floor stone with some depth: a lit top edge, a shadowed bottom
-	## edge, a worn, paler middle and a few pits.
-	func _stone(r: Rect2, col: Color, polished: bool = false) -> void:
-		draw_rect(r, col)
-		var worn := Rect2(r.position + r.size * 0.12, r.size * 0.76)
-		draw_rect(worn, col.lightened(0.035))
-		draw_rect(Rect2(r.position + r.size * 0.25, r.size * 0.5), col.lightened(0.06))
-		draw_rect(Rect2(r.position, Vector2(r.size.x, 2.5)), col.lightened(0.22 if polished else 0.16))
-		draw_rect(Rect2(r.position, Vector2(2.0, r.size.y)), col.lightened(0.09))
-		draw_rect(Rect2(r.position + Vector2(0, r.size.y - 3.5), Vector2(r.size.x, 3.5)), col.darkened(0.32))
-		draw_rect(Rect2(r.position + Vector2(r.size.x - 2.5, 0), Vector2(2.5, r.size.y)), col.darkened(0.2))
-		if polished:   # a soft reflection across the polished stone
-			draw_line(r.position + Vector2(r.size.x * 0.15, r.size.y * 0.7), r.position + Vector2(r.size.x * 0.55, r.size.y * 0.2), Color(1, 1, 1, 0.05), 6.0)
-		else:
-			for k in rng.randi_range(1, 4):
-				var p := r.position + Vector2(rng.randf_range(4, r.size.x - 4), rng.randf_range(4, r.size.y - 4))
-				draw_circle(p, rng.randf_range(0.8, 2.0), col.darkened(0.3))
-
-	func _crack(at: Vector2, color: Color, width: float) -> void:
-		var pts := PackedVector2Array([at])
-		var p := at
-		for k in 6:
-			p += Vector2(rng.randf_range(-22, 22), rng.randf_range(4, 18))
-			pts.append(p)
-		draw_polyline(pts, color, width)
-
-	func _blob(at: Vector2, r: float, color: Color) -> void:
-		draw_colored_polygon(Prop._ellipse(at, Vector2(r, r * 0.55), 14), color)
-
-
-# ============================ THE BACK WALL ============================
-## One stretch of wall along the outline (the middle one is the grand one).
-class BackWallArt extends Node2D:
-	var decor: ArenaDecor
-	var wall: Dictionary
-	var index: int = 0
-	var rng := RandomNumberGenerator.new()
-
-	func _draw() -> void:
-		var c: Dictionary = decor.cfg
-		var w: float = wall.half
-		var stone: Color = c.stone
-		rng.seed = hash(decor.theme) + 7 + index
-		var h: float = wall.height
-		match decor.theme:
-			"henge", "quarry", "glacier":
-				_cliff(w, h, stone)
-			"forest":
-				_tree_line(w, h)
-			_:
-				_masonry(w, h, stone)
-		if h < WALL_HEIGHT or not wall.flat:
-			return
-		if absf(wall.mid.x) > 120.0 or w < 160.0:   # a side wall: something small
-			_side_wall(w, h)
-			_torches(w)
-			return
-		match decor.theme:
-			"keep":
-				_portcullis(Vector2(0, 0), 130.0, 150.0)
-				for x in [-w * 0.4, w * 0.4]:
-					_banner(Vector2(x, -h + 30), Color(0.42, 0.06, 0.06))
-				for x in [-w * 0.88, w * 0.88]:
-					_chain(Vector2(x, -h + 10), 90.0)
-			"oubliette":
-				for x in [-w * 0.75, -w * 0.4, w * 0.4, w * 0.75]:
-					_cell(Vector2(x, 0), 120.0, 130.0)
-				for x in [-w * 0.15, w * 0.15]:
-					_chain(Vector2(x, -h + 10), 120.0)
-			"cathedral":
-				for x in [-w * 0.6, 0.0, w * 0.6]:
-					_window(Vector2(x, -h * 0.55), 70.0, 120.0)
-			"ruins":
-				for x in [-w * 0.5, w * 0.1, w * 0.65]:
-					_breach(Vector2(x, -h + 20), rng.randf_range(80, 140))
-			"shrine":
-				_gate(Vector2(0, 0), 260.0, 170.0)
-				for x in [-w * 0.7, -w * 0.4, w * 0.4, w * 0.7]:
-					_lantern(Vector2(x, -h + 40))
-			"crypt":
-				for x in [-w * 0.8, -w * 0.4, 0.0, w * 0.4, w * 0.8]:
-					_ossuary(Vector2(x, -20), 80.0, 120.0)
-			"belfry":
-				for x in [-w * 0.55, 0.0, w * 0.55]:
-					_hanging_bell(Vector2(x, -h + 20), 1.3 if x == 0.0 else 1.0)
-			"glacier":
-				for i in 9:   # icicles hanging off the cliff
-					var x: float = rng.randf_range(-w, w)
-					draw_colored_polygon(PackedVector2Array([Vector2(x - 8, -h * 0.35), Vector2(x + 8, -h * 0.35), Vector2(x, -h * 0.35 + rng.randf_range(30, 70))]), Color(0.8, 0.92, 1.0, 0.85))
-			"yard":
-				_portcullis(Vector2(0, 0), 110.0, 130.0)
-				_banner(Vector2(-w * 0.45, -h + 30), Color(0.2, 0.2, 0.25))
-				_banner(Vector2(w * 0.45, -h + 30), Color(0.2, 0.2, 0.25))
-		_torches(w)
-
-	func _side_wall(w: float, h: float) -> void:
-		match decor.theme:
-			"keep":
-				if w > 100.0:
-					_banner(Vector2(-w * 0.55, -h + 30), Color(0.42, 0.06, 0.06))
-					_banner(Vector2(w * 0.55, -h + 30), Color(0.42, 0.06, 0.06))
-			"oubliette":
-				_cell(Vector2(-w * 0.55, 0), 100.0, 125.0)
-				_cell(Vector2(w * 0.55, 0), 100.0, 125.0)
-			"cathedral":
-				for x in [-w * 0.5, w * 0.5]:
-					_window(Vector2(x, -h * 0.55), 70.0, 120.0)
-			"crypt":
-				if w > 70.0:
-					_ossuary(Vector2(-w * 0.55, -20), 70.0, 110.0)
-					_ossuary(Vector2(w * 0.55, -20), 70.0, 110.0)
-			"ruins":
-				_breach(Vector2(w * 0.4, -h + 20), rng.randf_range(80, 140))
-
-	## The torches themselves (their lights are added by the arena).
-	func _torches(w: float) -> void:
-		if decor.theme in TORCH_THEMES:
-			for x in ArenaDecor.torch_spots(w):
-				draw_rect(Rect2(x - 4, -76, 8, 22), Color(0.2, 0.15, 0.1))
-				draw_colored_polygon(PackedVector2Array([Vector2(x - 8, -76), Vector2(x, -100), Vector2(x + 8, -76)]), Color(1.0, 0.7, 0.3))
-
-	func _masonry(w: float, h: float, stone: Color) -> void:
-		draw_rect(Rect2(-w, -h, w * 2, h), stone.darkened(0.25))
-		var y: float = -h
-		var row: int = 0
-		while y < 0:
-			var x: float = -w - (24.0 if row % 2 else 0.0)
-			while x < w:
-				var s: float = rng.randf_range(-0.06, 0.08)
-				var left: float = maxf(x + 1.5, -w)
-				var tall: float = minf(21.0, -y - 1.5)
-				if minf(x + 46.5, w) - left < 2.0 or tall < 2.0:
-					x += 48.0
-					continue
-				draw_rect(Rect2(left, y + 1.5, minf(x + 46.5, w) - left, tall), stone.lightened(s) if s > 0 else stone.darkened(-s))
-				x += 48.0
-			y += 24.0
-			row += 1
-		draw_rect(Rect2(-w, -12, w * 2, 12), Color(0, 0, 0, 0.45))   # shadow at its foot
-		draw_rect(Rect2(-w, -h - 10, w * 2, 12), stone.lightened(0.1))   # the top ledge
-
-	func _cliff(w: float, h: float, stone: Color) -> void:
-		var pts := PackedVector2Array([Vector2(-w, 0)])
-		var x: float = -w
-		while x < w:
-			pts.append(Vector2(x, -h + rng.randf_range(-40, 40)))
-			x += rng.randf_range(40, 90)
-		pts.append(Vector2(w, -h))
-		pts.append(Vector2(w, 0))
-		draw_colored_polygon(pts, stone.darkened(0.35))
-		for i in 6:   # rock strata
-			var y: float = -h * (i + 1) / 7.0
-			draw_line(Vector2(-w, y + rng.randf_range(-6, 6)), Vector2(w, y + rng.randf_range(-6, 6)), stone.darkened(0.5), 2.0)
-		draw_rect(Rect2(-w, -12, w * 2, 12), Color(0, 0, 0, 0.45))
-
-	func _tree_line(w: float, h: float) -> void:
-		var x: float = -w
-		while x < w:
-			var tw: float = rng.randf_range(16, 34)
-			var th: float = rng.randf_range(h * 0.9, h * 1.6)
-			var dark := Color(0.1, 0.12, 0.11).lerp(Color(0.16, 0.2, 0.18), rng.randf())
-			draw_colored_polygon(PackedVector2Array([Vector2(x - tw, 0), Vector2(x - tw * 0.4, -th), Vector2(x + tw * 0.4, -th), Vector2(x + tw, 0)]), dark)
-			for k in 3:
-				var y: float = -th * rng.randf_range(0.5, 0.95)
-				draw_line(Vector2(x, y), Vector2(x + rng.randf_range(-60, 60), y - rng.randf_range(20, 50)), dark, 4.0)
-			x += rng.randf_range(30, 70)
-
-	func _portcullis(at: Vector2, width: float, height: float) -> void:
-		draw_rect(Rect2(at.x - width * 0.5 - 12, at.y - height - 12, width + 24, height + 12), Color(0.12, 0.1, 0.1))
-		draw_rect(Rect2(at.x - width * 0.5, at.y - height, width, height), Color(0.02, 0.02, 0.03))
-		var x: float = at.x - width * 0.5 + 10
-		while x < at.x + width * 0.5:
-			draw_line(Vector2(x, at.y - height), Vector2(x, at.y - 6), Color(0.28, 0.26, 0.26), 4.0)
-			draw_colored_polygon(PackedVector2Array([Vector2(x - 4, at.y - 8), Vector2(x, at.y), Vector2(x + 4, at.y - 8)]), Color(0.28, 0.26, 0.26))
-			x += 18.0
-		for y in [at.y - height * 0.7, at.y - height * 0.35]:
-			draw_line(Vector2(at.x - width * 0.5, y), Vector2(at.x + width * 0.5, y), Color(0.25, 0.23, 0.23), 4.0)
-
-	func _cell(at: Vector2, width: float, height: float) -> void:
-		draw_rect(Rect2(at.x - width * 0.5, at.y - height, width, height), Color(0.02, 0.025, 0.02))
-		# Something pale, sitting in the dark of the cell.
-		draw_circle(Vector2(at.x - 10, at.y - 50), 7.0, Color(0.55, 0.52, 0.45))
-		draw_line(Vector2(at.x - 10, at.y - 42), Vector2(at.x - 4, at.y - 16), Color(0.55, 0.52, 0.45), 3.0)
-		var x: float = at.x - width * 0.5 + 8
-		while x < at.x + width * 0.5:
-			draw_line(Vector2(x, at.y - height), Vector2(x, at.y), Color(0.24, 0.23, 0.22), 3.0)
-			x += 16.0
-		draw_line(Vector2(at.x - width * 0.5, at.y - height), Vector2(at.x + width * 0.5, at.y - height), Color(0.24, 0.23, 0.22), 5.0)
-
-	func _window(center: Vector2, width: float, height: float) -> void:
-		var pts := PackedVector2Array()
-		pts.append(center + Vector2(-width * 0.5, height * 0.5))
-		for i in 13:
-			var a: float = PI + PI * i / 12.0
-			pts.append(center + Vector2(cos(a) * width * 0.5, -height * 0.5 + width * 0.5 + sin(a) * width * 0.8))
-		pts.append(center + Vector2(width * 0.5, height * 0.5))
-		draw_colored_polygon(pts, Color(0.06, 0.06, 0.1))
-		var glass := [Color(0.5, 0.1, 0.15), Color(0.15, 0.2, 0.55), Color(0.55, 0.45, 0.15), Color(0.2, 0.4, 0.3)]
-		for i in 10:
-			var p: Vector2 = center + Vector2(rng.randf_range(-width * 0.38, width * 0.38), rng.randf_range(-height * 0.35, height * 0.45))
-			draw_rect(Rect2(p - Vector2(7, 9), Vector2(14, 18)), glass[i % 4])
-		draw_polyline(pts, Color(0.2, 0.19, 0.2), 4.0)
-		draw_line(center + Vector2(0, -height * 0.5), center + Vector2(0, height * 0.5), Color(0.2, 0.19, 0.2), 3.0)
-
-	func _breach(at: Vector2, width: float) -> void:
-		var pts := PackedVector2Array([at + Vector2(-width * 0.5, -12)])
-		for i in 6:
-			pts.append(at + Vector2(-width * 0.5 + width * (i + 0.5) / 6.0, rng.randf_range(10, 80)))
-		pts.append(at + Vector2(width * 0.5, -12))
-		draw_colored_polygon(pts, Color(0.09, 0.11, 0.16))   # night sky through the hole
-
-	## A great red gate (two posts, two beams).
-	func _gate(at: Vector2, width: float, height: float) -> void:
-		var red := Color(0.55, 0.08, 0.06)
-		for s in [-1.0, 1.0]:
-			draw_rect(Rect2(at.x + s * width * 0.38 - 9, at.y - height, 18, height), red)
-		draw_colored_polygon(PackedVector2Array([at + Vector2(-width * 0.6, -height - 10), at + Vector2(width * 0.6, -height - 10), at + Vector2(width * 0.52, -height + 8), at + Vector2(-width * 0.52, -height + 8)]), Color(0.12, 0.06, 0.05))
-		draw_rect(Rect2(at.x - width * 0.45, at.y - height + 32, width * 0.9, 12), red)
-		draw_rect(Rect2(at.x - 20, at.y - height + 8, 40, 26), Color(0.15, 0.08, 0.06))
-		draw_colored_polygon(PackedVector2Array([at + Vector2(-width * 0.3, 0), at + Vector2(width * 0.3, 0), at + Vector2(width * 0.3, -height * 0.7), at + Vector2(-width * 0.3, -height * 0.7)]), Color(0.05, 0.03, 0.04))
-
-	func _lantern(at: Vector2) -> void:
-		draw_line(at + Vector2(0, -30), at, Color(0.2, 0.15, 0.1), 2.0)
-		draw_colored_polygon(Prop._ellipse(at + Vector2(0, 16), Vector2(13, 18), 14), Color(0.85, 0.2, 0.12))
-		draw_rect(Rect2(at.x - 8, at.y - 2, 16, 4), Color(0.15, 0.1, 0.08))
-		draw_rect(Rect2(at.x - 8, at.y + 32, 16, 4), Color(0.15, 0.1, 0.08))
-
-	func _hanging_bell(at: Vector2, s: float) -> void:
-		draw_line(at + Vector2(0, -40), at + Vector2(0, 10), Color(0.2, 0.15, 0.1), 3.0)
-		var bronze := Color(0.42, 0.32, 0.18)
-		draw_colored_polygon(PackedVector2Array([at + Vector2(-12, 10) * s, at + Vector2(12, 10) * s, at + Vector2(20, 28) * s, at + Vector2(24, 60) * s, at + Vector2(34, 72) * s, at + Vector2(-34, 72) * s, at + Vector2(-24, 60) * s, at + Vector2(-20, 28) * s]), bronze)
-		draw_line(at + Vector2(-34, 72) * s, at + Vector2(34, 72) * s, bronze.darkened(0.4), 4.0)
-		draw_line(at + Vector2(-10, 18) * s, at + Vector2(-18, 60) * s, bronze.lightened(0.3), 3.0)
-		draw_line(at + Vector2(40, 0) * s, at + Vector2(50, 170), Color(0.45, 0.38, 0.25), 2.0)   # its rope
-
-	## An arched niche stacked with skulls.
-	func _ossuary(at: Vector2, width: float, height: float) -> void:
-		var pts := PackedVector2Array([at + Vector2(-width * 0.5, 0)])
-		for i in 13:
-			var a: float = PI + PI * i / 12.0
-			pts.append(at + Vector2(cos(a) * width * 0.5, -height + width * 0.5 + sin(a) * width * 0.5))
-		pts.append(at + Vector2(width * 0.5, 0))
-		draw_colored_polygon(pts, Color(0.03, 0.035, 0.035))
-		var y: float = -10.0
-		while y > -height + 30:
-			var x: float = -width * 0.5 + 12
-			while x < width * 0.5 - 8:
-				draw_circle(at + Vector2(x, y), 7.0, Color(0.5, 0.48, 0.4))
-				draw_circle(at + Vector2(x - 2.5, y - 1), 1.8, Color(0.05, 0.05, 0.05))
-				draw_circle(at + Vector2(x + 2.5, y - 1), 1.8, Color(0.05, 0.05, 0.05))
-				x += 16.0
-			y -= 16.0
-		draw_polyline(pts, Color(0.22, 0.24, 0.24), 4.0)
-
-	func _banner(at: Vector2, color: Color) -> void:
-		draw_line(at + Vector2(-26, 0), at + Vector2(26, 0), Color(0.3, 0.25, 0.2), 4.0)
-		draw_colored_polygon(PackedVector2Array([at + Vector2(-22, 0), at + Vector2(22, 0), at + Vector2(22, 110), at + Vector2(10, 96), at + Vector2(0, 116), at + Vector2(-12, 98), at + Vector2(-22, 110)]), color)
-		draw_colored_polygon(PackedVector2Array([at + Vector2(0, 30), at + Vector2(10, 48), at + Vector2(0, 66), at + Vector2(-10, 48)]), Color(0.7, 0.6, 0.35))
-
-	func _chain(at: Vector2, length: float) -> void:
-		var y: float = 0.0
-		while y < length:
-			draw_arc(at + Vector2(0, y), 5.0, 0.0, TAU, 8, Color(0.3, 0.28, 0.28), 2.0)
-			y += 9.0
-
-
-# ============================ PAST THE EDGE ============================
-## What's around the floor: the tops of thick walls, or a sheer drop.
-class OutsideArt extends Node2D:
-	var decor: ArenaDecor
-	var rng := RandomNumberGenerator.new()
-
-	func _draw() -> void:
-		var stone: Color = decor.cfg.stone
-		match decor.theme:
-			"forest": stone = Color(0.13, 0.15, 0.12)
-			"glacier": stone = Color(0.72, 0.8, 0.92)
-		rng.seed = hash(decor.theme) + 3
-		var kind: String = decor.edge()
-		var dark: Color = stone.darkened(0.88) if kind == "solid" else (decor.cfg.accent as Color).darkened(0.9)
-		for piece in decor.outside_pieces():
-			draw_colored_polygon(piece, dark)
-		if kind == "solid":
-			# The wall's top: two bands, falling off into the dark.
-			for band in [[70.0, 0.76], [34.0, 0.56]]:
-				for piece in decor.outside_pieces(band[0]):
-					draw_colored_polygon(piece, stone.darkened(band[1]))
-			_joints(stone)
-		else:
-			if kind == "void":
-				_far_peaks()
-			# The side of the platform, seen below its front edge.
-			var deep: float = 240.0 if kind == "void" else 26.0
-			for k in range(12, 0, -1):
-				var p: float = k / 12.0
-				for piece in Geometry2D.clip_polygons(ArenaDecor._moved(decor.outline, deep * p), decor.outline):
-					if not Geometry2D.is_polygon_clockwise(piece):
-						draw_colored_polygon(piece, stone.darkened(0.35).lerp(dark, p if kind == "void" else p * 0.5))
-		# The lip of the floor catches the light.
-		var lip: PackedVector2Array = decor.outline.duplicate()
-		lip.append(lip[0])
-		draw_polyline(lip, stone.lightened(0.08), 5.0, true)
-		if decor.theme == "forest":
-			_undergrowth()
-
-	## Brambles along the edge of the clearing: here the wood gets too thick.
-	func _undergrowth() -> void:
-		var n: int = decor.outline.size()
-		for k in n:
-			var a: Vector2 = decor.outline[k]
-			var b: Vector2 = decor.outline[(k + 1) % n]
-			var along: Vector2 = (b - a).normalized()
-			var out := Vector2(along.y, -along.x)
-			var t: float = 0.0
-			while t < a.distance_to(b):
-				var at: Vector2 = a + along * t + out * rng.randf_range(8.0, 34.0)
-				var r: float = rng.randf_range(16.0, 30.0)
-				var green := Color(0.15, 0.21, 0.13).lightened(rng.randf_range(0.0, 0.12))
-				draw_colored_polygon(Prop._ellipse(at, Vector2(r, r * 0.7), 12), green.darkened(0.35))
-				draw_colored_polygon(Prop._ellipse(at - Vector2(r * 0.15, r * 0.2), Vector2(r, r * 0.65) * 0.7, 10), green)
-				for s in 3:
-					draw_line(at, at + Vector2(rng.randf_range(-r, r) * 1.1, -r * rng.randf_range(0.8, 1.5)), green.lightened(0.1), 2.0)
-				t += rng.randf_range(14.0, 26.0)
-
-	## Lines between the big blocks along the wall's top.
-	func _joints(stone: Color) -> void:
-		var n: int = decor.outline.size()
-		for k in n:
-			var a: Vector2 = decor.outline[k]
-			var b: Vector2 = decor.outline[(k + 1) % n]
-			var along: Vector2 = (b - a).normalized()
-			var out := Vector2(along.y, -along.x)
-			var t: float = rng.randf_range(24.0, 50.0)
-			while t < a.distance_to(b) - 16.0:
-				draw_line(a + along * t + out * 3.0, a + along * t + out * 33.0, stone.darkened(0.75), 2.0)
-				t += rng.randf_range(42.0, 74.0)
-
-	## Black mountains far below the summit, behind each other in the haze.
-	func _far_peaks() -> void:
-		var w: float = decor.cfg.half_width + 1100.0
-		var haze: Color = decor.cfg.accent
-		for layer in 3:
-			var base: float = decor.cfg.top - 60.0 + layer * 90.0
-			var x: float = -w
-			while x < w:
-				var half: float = rng.randf_range(120.0, 260.0)
-				var tall: float = rng.randf_range(110.0, 260.0)
-				var peak := PackedVector2Array([Vector2(x - half, base + 140.0), Vector2(x - half * 0.2, base - tall * 0.7), Vector2(x, base - tall), Vector2(x + half * 0.3, base - tall * 0.6), Vector2(x + half, base + 140.0)])
-				for piece in Geometry2D.clip_polygons(peak, decor.outline):   # (never over the floor)
-					draw_colored_polygon(piece, haze.darkened(0.6 + layer * 0.1))
-				x += half * 1.1
-
-
-## A hole in the floor: we see its far side going down, and what's in it.
-class PitArt extends Node2D:
-	var decor: ArenaDecor
-	var style: String = "chasm"
-	var points: PackedVector2Array
-
-	func _draw() -> void:
-		var look: Array = Layouts.PITS[style]
-		var side: Color = look[0]
-		for piece in Geometry2D.offset_polygon(points, 9.0):   # the broken rim
-			draw_colored_polygon(piece, side.darkened(0.15))
-		draw_colored_polygon(points, side.lightened(0.12))
-		for k in range(1, 9):
-			for piece in Geometry2D.intersect_polygons(points, ArenaDecor._moved(points, look[1] * k / 8.0)):
-				draw_colored_polygon(piece, side.lerp(look[3], k / 8.0))
-		var rim: PackedVector2Array = points.duplicate()
-		rim.append(rim[0])
-		draw_polyline(rim, side.lightened(0.28), 3.0, true)
 
 
 # ============================ DANGERS: hazards and barrels ============================

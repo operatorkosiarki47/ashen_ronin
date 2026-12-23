@@ -131,7 +131,7 @@ collision_mask = 2
 script = ExtResource("2_hitbox")
 ground_radii = Vector2(160, 88)
 area_kind = "ground"
-trail_color = Color(0.7, 0.9, 1, 1)
+trail_color = Color(0.78, 0.86, 0.92, 1)
 
 [node name="Hurtbox" type="Area2D" parent="."]
 collision_layer = 4

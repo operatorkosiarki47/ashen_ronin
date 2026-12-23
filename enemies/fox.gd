@@ -44,7 +44,7 @@ const KNIFE_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
 @export var shade_deflect_posture: float = 10.0
 @export var shade_swap: bool = true          # hit him while clones live: he swaps with one
 
-const COLOR_WINDUP := Color(1.0, 0.5, 0.2)
+const COLOR_WINDUP := Color(1.7, 1.25, 0.9)
 const PULL_ANGLE: float = 1.4
 const END_ANGLE: float = 1.2
 const HIT_ARC: float = 0.5
@@ -75,15 +75,16 @@ func _init() -> void:
 	strike_kind = "blade"
 	heavy_blows = false
 	roar_pitch = 1.9
-	signature_color = Color(1.0, 0.55, 0.9)
+	signature_color = Color(0.66, 0.66, 0.74)
 	display_name = "THE VEILED FOX"
 	player_potions = 3
 	short_name = "FOX"
 	death_hint = "When he vanishes, he comes from BEHIND. Turn and deflect."
 	color_normal = Color(0.14, 0.14, 0.18)
-	aura_color = Color(1.0, 0.75, 0.45)
-	color_enraged = Color(0.35, 0.12, 0.18)
-	color_stagger = Color(0.45, 0.45, 0.6)
+	aura_color = Color(0.76, 0.76, 0.78)
+	color_enraged = Color(1.0, 0.7, 0.64)   # (these tint the painting)
+	color_stagger = Color(0.72, 0.76, 0.86)
+	color_broken = Color(0.5, 0.52, 0.6)
 	enrage_text_color = Color(1.0, 0.35, 0.4)
 	head_height = 105.0
 	body_center = 36.0
@@ -109,8 +110,8 @@ func _init() -> void:
 	counter_combo = [[Move.VANISH, 0.15], [Move.SLASH, 0.35]]   # breaking free: gone in a puff... then behind you
 	# ---- SECOND PHASE: "Thousand faces" ----
 	second_phase_name = "THE VEILED FOX, THOUSAND FACES"
-	second_phase_color = Color(0.22, 0.1, 0.3)
-	second_phase_aura = Color(0.8, 0.5, 1.0)
+	second_phase_color = Color(0.7, 0.7, 0.82)
+	second_phase_aura = Color(0.62, 0.64, 0.78)
 	second_phase_combos = [
 		[[Move.SPLIT, 0.3], [Move.VANISH, 0.25], [Move.SLASH, 0.3], [Move.VANISH, 0.25], [Move.SLASH, 0.28]],  # "Masquerade"
 		[[Move.KNIVES, 0.4], [Move.SPLIT, 0.3], [Move.KNIVES, 0.4]],   # "Smoke and steel"
@@ -168,7 +169,7 @@ func _process_windup(_delta: float) -> void:
 		Move.SPLIT:
 			# Spinning in his cloak, smoke gathering.
 			visual.scale.x = (1.0 if visual.scale.x >= 0.0 else -1.0) * maxf(absf(cos(state_time * 18.0)), 0.3)
-			body.color = base_color.lerp(Color(0.6, 0.45, 0.9), p)
+			body.color = base_color.lerp(Color(0.45, 0.46, 0.56), p)
 		Move.KNIVES:
 			if current_windup - state_time > 0.15:
 				_face_player()
@@ -275,9 +276,10 @@ func _throw() -> void:
 	var aim: Vector2 = Vector2.from_angle(aim_pivot.rotation)
 	for k in [-1, 0, 1]:
 		var knife = KNIFE_SCENE.instantiate()
+		knife.skin = "bone_knife"
 		get_parent().add_child(knife)
 		knife.launch(aim_pivot.global_position + aim * 20.0, aim.rotated(k * 0.2), knife_speed, knife_damage, self)
-		knife.visual.modulate = Color(0.75, 0.8, 0.9)   # steel knives, not arrows
+		knife.visual.modulate = Color(1.0, 1.0, 1.0)   # steel knives, not arrows
 		knife.visual.scale = Vector2(0.7, 0.9)
 		live_knives.append(knife)
 	Sfx.play("swing", 0.0, 0.2)
@@ -421,7 +423,7 @@ func _dismiss_decoy() -> void:
 func _split() -> void:
 	_face_player()
 	Sfx.play("vanish", 2.0)
-	GameFeel.spark(get_parent(), global_position + Vector2(0, -40), Color(0.5, 0.4, 0.7), 70.0)
+	GameFeel.spark(get_parent(), global_position + Vector2(0, -40), Color(0.42, 0.42, 0.48), 70.0)
 	if player == null:
 		return
 	var count: int = enraged_shade_count if enraged else shade_count
@@ -469,7 +471,7 @@ func receive_hit(attack: Hitbox) -> String:
 			shade.global_position = here
 			shade.pop(true)
 			swaps += 1
-			GameFeel.floating_text(get_parent(), here + Vector2(0, -head_height), "A SHADE!", Color(0.75, 0.6, 1.0), 22)
+			GameFeel.floating_text(get_parent(), here + Vector2(0, -text_height()), "A SHADE!", Color(0.74, 0.76, 0.84), 22)
 			_face_player()
 			return "dodged"
 	return super(attack)

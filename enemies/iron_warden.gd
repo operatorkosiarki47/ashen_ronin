@@ -55,8 +55,9 @@ var ranged_combos: Array = [
 	[[Move.THRUST, 0.80], [Move.SLASH, 0.35]],  # "Lunge": thrust across the arena, then a slash
 ]
 
-const COLOR_WINDUP := Color(1.0, 0.45, 0.15)
-const COLOR_PERIL := Color(1.0, 0.08, 0.08)
+const COLOR_WINDUP := Color(1.7, 1.25, 0.9)   # (tints multiply the dark painting)
+const COLOR_DREAD := Color(0.86, 0.16, 0.12)   # (words)
+const COLOR_PERIL := Color(2.6, 0.4, 0.3)
 const PULL_ANGLE: float = 1.8
 const END_ANGLE: float = 1.5
 const SLAM_RAISED_SCALE: float = 0.35   # weapon foreshortened = held up overhead
@@ -82,15 +83,15 @@ func _init() -> void:
 	strike_kind = "blade"
 	heavy_blows = true
 	roar_pitch = 0.82
-	signature_color = Color(1.0, 0.6, 0.25)
+	signature_color = Color(0.8, 0.62, 0.46)
 	display_name = "THE IRON WARDEN"
 	player_potions = 3
 	short_name = "WARDEN"
 	death_hint = "Deflect the slashes and slams. Dodge the red thrust."
 	color_normal = Color(0.3, 0.31, 0.35)
-	aura_color = Color(1.0, 0.6, 0.35)
-	color_enraged = Color(0.46, 0.16, 0.14)
-	enrage_text_color = COLOR_PERIL
+	aura_color = Color(0.9, 0.7, 0.54)
+	color_enraged = Color(1.05, 0.78, 0.7)   # (these tint the painting)
+	enrage_text_color = COLOR_DREAD
 	head_height = 150.0
 	body_center = 64.0
 	spark_size = 64.0
@@ -111,8 +112,8 @@ func _init() -> void:
 	counter_combo = [[Move.SLASH, 0.3]]   # breaking free: a quick slash
 	# ---- SECOND PHASE: "Unchained" ----
 	second_phase_name = "THE IRON WARDEN, UNCHAINED"
-	second_phase_color = Color(0.55, 0.12, 0.06)
-	second_phase_aura = Color(1.0, 0.45, 0.15)
+	second_phase_color = Color(0.98, 0.7, 0.62)
+	second_phase_aura = Color(0.95, 0.42, 0.22)
 	second_phase_combos = [
 		[[Move.SLAM, 0.45], [Move.SLAM, 0.35], [Move.SLAM, 0.6]],                          # "Earthshaker": three slams, the last one late
 		[[Move.SLASH, 0.4], [Move.SLASH, 0.2], [Move.GRAB, 0.4], [Move.SLAM, 0.3]],          # "Executioner"
@@ -316,7 +317,7 @@ func _on_windup_start() -> void:
 		# The PERIL warning: this one can't be deflected!
 		pass   # (the PERIL warning comes from BossBase)
 	elif combo_index == 0:
-		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -165), "!", COLOR_WINDUP, 30)
+		GameFeel.floating_text(get_parent(), global_position + Vector2(0, -165), "!", Color(0.84, 0.72, 0.58), 30)
 
 
 func _on_state_changed(_new_state: State) -> void:
@@ -354,7 +355,7 @@ func _on_grab_landed(target: Node, result: String) -> void:
 	grab_hitbox.stop()
 	var away: Vector2 = (target.global_position - global_position).normalized()
 	target.velocity = away * 900.0
-	GameFeel.floating_text(get_parent(), target.global_position + Vector2(0, -110), "SEIZED!", COLOR_PERIL, 24)
+	GameFeel.floating_text(get_parent(), target.global_position + Vector2(0, -110), "SEIZED!", COLOR_DREAD, 24)
 	if target.has_method("shake"):
 		target.shake(12.0, 0.35)
 
