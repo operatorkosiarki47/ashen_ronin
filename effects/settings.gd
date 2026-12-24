@@ -67,6 +67,32 @@ func _ready() -> void:
 		_bring_old_saves()
 	load_settings()
 	apply()
+	limit_frames(true)
+
+
+## NO MORE PICTURES THAN THE SCREEN CAN SHOW. VSync should see to that, but many
+## graphics drivers ignore it, and then the card runs flat out (hot and loud)
+## drawing frames nobody sees. The limit sits just above the screen's own
+## speed, so it never gets in the way where VSync does work. While you are in
+## another window the game rests.
+const RESTING_FPS: int = 30
+
+func limit_frames(playing: bool) -> void:
+	if DisplayServer.get_name() == "headless" or Engine.get_main_loop().get_script() != null:
+		return   # (tests and measurements run as fast as they can)
+	var hz: float = DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen())
+	Engine.max_fps = frame_limit(hz) if playing else RESTING_FPS
+
+
+static func frame_limit(hz: float) -> int:
+	return maxi(floori(hz) + 1, 60) if hz > 0.0 else 120   # (0 or less: the screen won't say)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		limit_frames(true)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		limit_frames(false)
 
 
 func set_master_volume(value: float) -> void:

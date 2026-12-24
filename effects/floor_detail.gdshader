@@ -1,11 +1,11 @@
 shader_type canvas_item;
-// THE FLOOR AS IT IS SHOWN: the finished picture (floor_paint.gdshader), whose
-// every slab edge, crack and ash drift catches the lights, and whose water and
-// ice mirror them. Cheap: a handful of picture reads.
+// THE FLOOR AS IT IS SHOWN: the finished picture (floor_paint.gdshader, then
+// floor_soft.gdshader), whose every slab edge, crack and ash drift catches the
+// lights, and whose water and ice mirror them. Cheap: two picture reads.
 
 uniform sampler2D grain_tex : repeat_enable, filter_linear_mipmap;
 uniform vec2 area = vec2(1720.0, 1050.0);
-uniform float relief = 5.0;
+uniform sampler2D slope_tex : repeat_disable, filter_linear;   // which way it leans (floor_soft.gdshader)
 uniform float rain = 0.0;
 uniform vec4 sky : source_color = vec4(0.3, 0.32, 0.35, 1.0);
 
@@ -19,9 +19,6 @@ uniform vec3 split_color = vec3(1.0, 0.4, 0.1);
 varying vec2 tilt;
 varying float mirror;
 
-float bright(sampler2D pic, vec2 uv) {
-	return dot(texture(pic, uv).rgb, vec3(0.33));
-}
 float hash(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
@@ -57,26 +54,14 @@ float border(vec2 p) {
 	return b;
 }
 
-// How much of the fine detail stays (cracks, grit, ash): the floor is a stage,
-// not a picture to read. And how dark it lies under the fighters.
+// How much of the fine detail stays (the same number as in floor_soft.gdshader),
+// and how dark the floor lies under the fighters.
 uniform float detail = 0.36;
 uniform float dim = 0.5;
 
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
-	{
-		vec2 far1 = TEXTURE_PIXEL_SIZE * 7.0;
-		vec2 far2 = TEXTURE_PIXEL_SIZE * 15.0;
-		vec3 soft = vec3(0.0);
-		for (int k = 0; k < 6; k++) {
-			float a = float(k) * 1.0472;
-			soft += texture(TEXTURE, UV + vec2(cos(a), sin(a)) * far1).rgb + texture(TEXTURE, UV + vec2(cos(a + 0.52), sin(a + 0.52)) * far2).rgb;
-		}
-		c.rgb = mix(soft / 12.0, c.rgb, detail);
-	}
-	vec2 px = TEXTURE_PIXEL_SIZE * 1.3;
-	vec2 slope = vec2(bright(TEXTURE, UV - vec2(px.x, 0.0)) - bright(TEXTURE, UV + vec2(px.x, 0.0)), bright(TEXTURE, UV - vec2(0.0, px.y)) - bright(TEXTURE, UV + vec2(0.0, px.y))) * relief;
-	slope = clamp(slope, vec2(-0.6), vec2(0.6)) * (0.25 + detail * 0.5);
+	vec2 slope = (texture(slope_tex, UV).rg - 0.50196) * 1.2 * (0.25 + detail * 0.5);
 	mirror = 1.0 - c.a;
 	vec2 w = UV * area;
 	if (mirror > 0.03) {   // a dead sky slides over still water

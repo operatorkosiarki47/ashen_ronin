@@ -42,6 +42,7 @@ const PaintNoise = preload("res://effects/paint_noise.gd")
 
 const WALL_THICK: float = 30.0
 const WALL_HEIGHT: float = 190.0
+const AIR_LIGHT: int = 2        # the light layer of the fog banks
 const PIT_LAYER: int = 32       # pits stop feet (layer 6), but nothing that flies
 const NAV_CELL: float = 40.0    # the bosses' map of the floor, in squares this big
 const NAV_MARGIN: float = 36.0  # ...how far they keep from walls and pits
@@ -338,6 +339,7 @@ func _ready() -> void:
 	pool.name = "Daylight"
 	pool.position = Vector2(0, 40)
 	pool.set_meta("no_shadow", true)
+	pool.range_item_cull_mask = 1 | AIR_LIGHT
 	add_child(pool)
 	if theme in ["cathedral", "ruins", "henge", "glacier", "peak", "eclipse", "forest"]:   # and what the dead sun still gives
 		var moon := FlickerLight.make(Color(0.78, 0.84, 0.95), 820.0, 0.5, false)
@@ -737,8 +739,10 @@ func _process(delta: float) -> void:
 
 
 ## PAINT ONCE: `art` is drawn a single time into a hidden canvas, a second one
-## lays the years over it (effects/floor_paint.gdshader), and a Sprite2D shows
-## the result under the arena's lights (effects/floor_detail.gdshader).
+## lays the years over it (effects/floor_paint.gdshader), two more soften it
+## and work out its slopes (effects/floor_soft.gdshader), and TILES show the
+## result under the arena's lights (effects/floor_detail.gdshader): each tile
+## only has to look at the lights that reach it.
 ## (Without a screen, as in the tests, the art is simply added as it is.)
 func bake(art: Node2D, area: Rect2, z: int) -> void:
 	if DisplayServer.get_name() == "headless":
@@ -747,7 +751,8 @@ func bake(art: Node2D, area: Rect2, z: int) -> void:
 		return
 	var look: Dictionary = {"ash": 0.5, "cracks": 0.7, "stains": 0.4}
 	look.merge(FLOOR_DETAIL.get(theme, {}), true)
-	var shown: Dictionary = {"area": area.size, "relief": look.get("relief", 4.0), "rain": look.get("rain", 0.0)}
+	var shown: Dictionary = {"area": area.size, "rain": look.get("rain", 0.0)}
+	var relief: float = look.get("relief", 4.0)
 	look.erase("relief")
 	look.erase("rain")
 	look.merge({"origin": area.position, "area": area.size, "half_size": Vector2(cfg.half_width, 465.0), "seed": Vector2(hash(theme) % 1000, hash(theme) % 777)})
@@ -763,17 +768,26 @@ func bake(art: Node2D, area: Rect2, z: int) -> void:
 	years.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	years.material = PaintNoise.material("res://effects/floor_paint.gdshader", look)
 	canvas.add_child(years)
-	add_child(canvas)
+	# (Each canvas sits inside the next one, so they are painted in order.)
+	var soft := _softened(canvas, false, relief)
+	var slopes := _softened(soft, true, relief, canvas)
+	add_child(slopes)
 	paint.canvas_transform = Transform2D(0.0, Vector2(BAKE_SCALE, BAKE_SCALE), 0.0, -area.position * BAKE_SCALE)
-	var picture := Sprite2D.new()
+	var picture := Node2D.new()
 	picture.name = "FloorPicture"
-	picture.texture = canvas.get_texture()
-	picture.centered = false
 	picture.position = area.position
 	picture.scale = Vector2.ONE / BAKE_SCALE
 	picture.z_index = z
-	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	picture.material = PaintNoise.material("res://effects/floor_detail.gdshader", shown)
+	picture.material.set_shader_parameter("slope_tex", slopes.get_texture())
+	for x in range(0, size.x, FloorTile.SIZE):
+		for y in range(0, size.y, FloorTile.SIZE):
+			var tile := FloorTile.new()
+			tile.texture = soft.get_texture()
+			tile.part = Rect2(x, y, mini(FloorTile.SIZE, size.x - x), mini(FloorTile.SIZE, size.y - y))
+			tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			tile.use_parent_material = true
+			picture.add_child(tile)
 	add_child(picture)
 	# Keep the finished picture, throw the canvases away (they hold a lot of video memory).
 	for i in 3:
@@ -783,8 +797,42 @@ func bake(art: Node2D, area: Rect2, z: int) -> void:
 	await RenderingServer.frame_post_draw
 	if not is_inside_tree():
 		return
-	picture.texture = ImageTexture.create_from_image(canvas.get_texture().get_image())
-	canvas.queue_free()
+	var kept: Texture2D = ImageTexture.create_from_image(soft.get_texture().get_image())
+	for tile in picture.get_children():
+		tile.texture = kept
+		tile.queue_redraw()
+	var lean: Image = slopes.get_texture().get_image()
+	lean.convert(Image.FORMAT_RG8)
+	picture.material.set_shader_parameter("slope_tex", ImageTexture.create_from_image(lean))
+	slopes.queue_free()
+
+
+## One square of the floor. (All in whole pixels: no seams between them.)
+class FloorTile extends Node2D:
+	const SIZE: int = 512
+	var texture: Texture2D
+	var part: Rect2
+
+	func _draw() -> void:
+		draw_texture_rect_region(texture, part, part)
+
+
+## A canvas that paints what floor_soft.gdshader makes of `of`; `inside` is
+## kept in it (and painted before it).
+func _softened(inside: SubViewport, slopes: bool, relief: float, of: SubViewport = null) -> SubViewport:
+	var canvas := _canvas(inside.size)
+	canvas.add_child(inside)
+	var s := Sprite2D.new()
+	s.texture = (of if of != null else inside).get_texture()
+	s.centered = false
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://effects/floor_soft.gdshader")
+	mat.set_shader_parameter("slopes", slopes)
+	mat.set_shader_parameter("relief", relief)
+	s.material = mat
+	canvas.add_child(s)
+	return canvas
 
 
 func _canvas(size: Vector2i) -> SubViewport:
@@ -885,6 +933,7 @@ func _add_fog(count: int, alpha: float) -> void:
 		fog.z_index = 15
 		fog.speed = randf_range(8.0, 22.0) * (1 if randf() < 0.5 else -1)
 		fog.limit = cfg.half_width + 300.0
+		fog.light_mask = AIR_LIGHT   # (so faint that only the daylight matters on it)
 		add_child(fog)
 
 

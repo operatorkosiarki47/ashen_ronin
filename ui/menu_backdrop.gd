@@ -86,22 +86,21 @@ func _ready() -> void:
 	_place()
 
 
-## Soft cloud noise, built once and kept.
+## Soft cloud noise (kept ready made in art/noise_menu.res, see paint_noise.gd).
 static func noise_texture() -> Texture2D:
 	if _noise == null:
-		if DisplayServer.get_name() == "headless":
-			_noise = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_L8))
-			return _noise
-		var n := FastNoiseLite.new()
-		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		n.seed = 7
-		n.frequency = 0.0085
-		n.fractal_octaves = 5
-		n.fractal_gain = 0.54
-		var img: Image = n.get_seamless_image(512, 512, false, false, 0.12, true)
-		img.generate_mipmaps()
-		_noise = ImageTexture.create_from_image(img)
+		_noise = preload("res://effects/paint_noise.gd").kept("menu", noise_recipe)
 	return _noise
+
+
+static func noise_recipe() -> FastNoiseLite:
+	var n := FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.seed = 7
+	n.frequency = 0.0085
+	n.fractal_octaves = 5
+	n.fractal_gain = 0.54
+	return n
 
 
 static func _shader(path: String, values: Dictionary = {}) -> ShaderMaterial:

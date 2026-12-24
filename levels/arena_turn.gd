@@ -128,5 +128,4 @@ func _quake(at: Vector2, t: Dictionary) -> void:
 	grit.one_shot = true
 	grit.preprocess = 0.0
 	grit.explosiveness = 0.35
-	get_tree().create_timer(4.0).timeout.connect(func():
-		if is_instance_valid(grit): grit.queue_free())
+	grit.create_tween().tween_callback(grit.queue_free).set_delay(4.0)
