@@ -22,7 +22,6 @@ enum Move { CHARGE, GORE, STOMP, THROW, QUAKE }
 
 @export_group("Rhino attacks")
 @export var attack_range: float = 200.0
-@export var charge_range: float = 900.0
 @export var charge_speed: float = 820.0
 @export var charge_overshoot: float = 260.0   # keeps running this far past where you stood
 @export var charge_damage: float = 35.0
@@ -114,6 +113,7 @@ func _init() -> void:
 		[[Move.CHARGE, 0.7], [Move.CHARGE, 0.5], [Move.CHARGE, 0.5]],  # "Stampede"
 		[[Move.QUAKE, 0.55], [Move.QUAKE, 0.45], [Move.CHARGE, 0.5]],  # "Earthbreaker"
 	]
+	chase_speed = 205.0
 	counter_combo = [[Move.GORE, 0.3]]   # breaking free: a quick horn toss
 	# ---- SECOND PHASE: "Molten core" ----
 	second_phase_name = "THE STONE RHINO, MOLTEN CORE"
@@ -155,7 +155,7 @@ func _decide() -> void:
 		var d: float = global_position.distance_to(player.global_position)
 		if d <= attack_range:
 			_start_combo(_pick_combo())
-		elif d <= charge_range:
+		else:
 			_start_combo(_choose(ranged_combos))
 
 

@@ -86,6 +86,15 @@ func _init() -> void:
 		[[Move.REAP, 0.5], [Move.REAP, 0.3], [Move.ECHO, 0.3], [Move.SOULS, 0.4]],
 		[[Move.GLIDE, 0.25], [Move.HARVEST, 0.45], [Move.REAP, 0.35], [Move.ECHO, 0.35]],
 	]
+	chase_speed = 240.0
+	rush_speed = 820.0
+	rush_cooldown = 2.4
+	far_combos = [
+		[[Move.SOULS, 0.6]],
+		[[Move.SOULS, 0.55], [RUSH, 0.3], [Move.REAP, 0.5], [Move.ECHO, 0.45]],   # he floats in behind them
+		[[RUSH, 0.4], [Move.REAP, 0.5], [Move.ECHO, 0.4]],
+		[[RUSH, 0.4], [Move.HARVEST, 0.6]],
+	]
 	counter_combo = [[Move.HARVEST, 0.4]]
 	second_phase_name = "THE GRAVE REAPER, UNBURIED"
 	second_phase_color = Color(0.8, 1.14, 1.0)
@@ -129,9 +138,9 @@ func _decide() -> void:
 	var d: float = global_position.distance_to(player.global_position)
 	if d <= attack_range:
 		_start_combo(_pick_combo())
-	elif state_time >= wait * 1.6:
-		# Out of reach: souls crawl to you, or he glides in.
-		_start_combo([[Move.SOULS, 0.6]] if randf() < 0.5 else [[Move.GLIDE, 0.3], [Move.REAP, 0.35], [Move.ECHO, 0.4]])
+	else:
+		# Out of reach: souls crawl to you, or he glides in (a short way, or all of it).
+		_far_answer([[[Move.GLIDE, 0.3], [Move.REAP, 0.35], [Move.ECHO, 0.4]]] if d <= 400.0 else [])
 
 
 # ================= WINDUP =================
@@ -255,9 +264,11 @@ func _raise_souls() -> void:
 	if second_phase:
 		lines = [0.0, -0.45, 0.45]
 	var dir: Vector2 = (player.global_position - global_position).normalized()
+	# (Enough of them to reach you, and one more.)
+	var many: int = clampi(ceili(global_position.distance_to(player.global_position) / souls_spacing) + 1, souls_count, 12)
 	for spread in lines:
 		var d: Vector2 = dir.rotated(spread)
-		for i in souls_count:
+		for i in many:
 			var where: Vector2 = global_position + Vector2(d.x, d.y * 0.8) * souls_spacing * (i + 1)
 			ground_strike(where, 0.55 + 0.12 * i, souls_damage, "souls", 52.0)
 

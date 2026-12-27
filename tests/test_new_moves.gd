@@ -161,7 +161,22 @@ func test_warden() -> void:
 	boss.enraged = false
 	await open("res://levels/warden_arena.tscn", Vector2(0, 420))
 	await play([[1, 0.5]])
-	check("warden phase 1: no eruptions", strikes("eruption").is_empty())
+	check("warden phase 1, you keep away: the floor erupts all the way to you (%d circles)" % strikes("eruption").size(), strikes("eruption").size() >= 3)
+	await open("res://levels/warden_arena.tscn", Vector2(0, 420))
+	player.global_position = boss.global_position + Vector2(0, 150)
+	await play([[1, 0.5]])
+	check("warden phase 1, up close: no eruptions", strikes("eruption").is_empty())
+	# KEEPING AWAY: nobody just walks after you.
+	await open("res://levels/duelist_arena.tscn", Vector2(0, 420))
+	boss.can_move = true
+	boss.idle_time = 1.0
+	boss.chase_speed = 0.0      # (walking, so that only the rush can bring him here in time)
+	boss.global_position = player.global_position + Vector2(0, -560)
+	await wait_until(func(): return boss.is_rushing(), 240)
+	check("duelist, you stay far away: he RUSHES you", boss.is_rushing())
+	check("...and a rush is not a blow (no parry sign)", not boss._cue_was_on)
+	await wait_until(func(): return not boss.is_rushing(), 180)
+	check("...right up to you (%d px)" % boss.global_position.distance_to(player.global_position), boss.global_position.distance_to(player.global_position) < 200.0)
 
 
 # ---------------------------------------------------------------- ARCHER

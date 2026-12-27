@@ -88,6 +88,16 @@ func _init() -> void:
 		[[Move.NOVA, 0.6], [Move.SHARDS, 0.4], [Move.THRUST, 0.3]],
 		[[Move.RING, 0.4], [Move.THRUST, 0.4], [Move.SWEEP, 0.25], [Move.NOVA, 0.45]],
 	]
+	chase_speed = 200.0
+	rush_speed = 760.0
+	rush_cooldown = 3.5
+	far_combos = [
+		[[Move.SHARDS, 0.55]],
+		[[Move.RING, 0.5]],
+		[[Move.RING, 0.5], [Move.SHARDS, 0.6]],
+		[[Move.SHARDS, 0.5], [RUSH, 0.35], [Move.THRUST, 0.5], [Move.SWEEP, 0.4]],   # she slides in behind her shards
+		[[RUSH, 0.45], [Move.SWEEP, 0.5], [Move.THRUST, 0.35]],
+	]
 	counter_combo = [[Move.NOVA, 0.45]]
 	second_phase_name = "THE FROST WIDOW, WINTER'S HEART"
 	second_phase_color = Color(0.72, 0.86, 1.08)
@@ -137,9 +147,9 @@ func _decide() -> void:
 	var d: float = global_position.distance_to(player.global_position)
 	if d <= attack_range:
 		_start_combo(_pick_combo())
-	elif state_time >= wait * 1.4:
-		# Out of reach: she doesn't chase, she throws.
-		_start_combo([[Move.SHARDS, 0.55]] if randf() < 0.6 else [[Move.RING, 0.5]])
+	else:
+		# Out of reach: she throws, and now and then slides in after it.
+		_far_answer()
 
 
 # ================= WINDUP =================

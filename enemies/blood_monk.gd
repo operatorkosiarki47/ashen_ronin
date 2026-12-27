@@ -84,6 +84,14 @@ func _init() -> void:
 		[[Move.PALM, 0.4], [Move.PALM, 0.13], [Move.PALM, 0.13], [Move.PALM, 0.13], [Move.PALM, 0.13], [Move.PALM, 0.13], [Move.KICK, 0.25]],
 		[[Move.DASH, 0.25], [Move.KICK, 0.2], [Move.DASH, 0.15], [Move.SWEEP, 0.35]],
 	]
+	chase_speed = 295.0
+	rush_speed = 940.0
+	rush_cooldown = 1.8
+	far_combos = [
+		[[RUSH, 0.35], [Move.PALM, 0.4], [Move.PALM, 0.16], [Move.KICK, 0.3]],
+		[[RUSH, 0.35], [Move.KICK, 0.45], [Move.SWEEP, 0.45]],
+		[[RUSH, 0.3], [Move.PALM, 0.4], [Move.PALM, 0.4], [Move.PALM, 0.14], [Move.PALM, 0.14]],
+	]
 	counter_combo = [[Move.SWEEP, 0.3]]   # hit too often: he sweeps your legs
 	second_phase_name = "THE BLOOD MONK, AWAKENED"
 	second_phase_color = Color(1.45, 0.66, 0.62)
@@ -132,8 +140,8 @@ func _decide() -> void:
 		_start_combo([[Move.MEDITATE, 0.4]])
 	elif d <= attack_range:
 		_start_combo(_pick_combo())
-	elif d <= attack_range * 2.6 and state_time >= wait * 1.5:
-		# Too far for his fists: blink in and strike.
+	elif not _far_answer() and d <= attack_range * 2.0 and state_time >= wait * 1.5:
+		# Just too far for his fists: blink in and strike.
 		_start_combo([[Move.DASH, 0.3], [Move.PALM, 0.16], [Move.PALM, 0.16], [Move.KICK, 0.3]])
 
 

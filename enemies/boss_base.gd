@@ -44,6 +44,11 @@ const GROUND_STRIKE: PackedScene = preload("res://enemies/lightning_strike.tscn"
 ## (Matches the player's deflect window, so pressing on the flash works.)
 const DEFLECT_CUE: float = 0.23
 const CUE_COLOR := Color(1.0, 1.0, 1.0)
+## RUSH: a move every boss can use in a combo. It crouches, then dashes up to
+## you, around pits and pillars. No hit by itself: the next move of the combo
+## has its own windup and its own cue.
+const RUSH: int = 100
+const RUSH_TIME: float = 0.85           # it gives up after this long
 const CUE_COLOR_UNBLOCKABLE := Color(1.0, 0.18, 0.1)
 
 @export_group("Attacks")
@@ -88,6 +93,16 @@ const CUE_COLOR_UNBLOCKABLE := Color(1.0, 0.18, 0.1)
 @export var break_free_window: float = 1.5   # the hits must come this close together
 
 # ---- Set by each boss in its _init() (not tuning numbers, so not in the Inspector) ----
+## KEEPING AWAY FROM IT: what it does when you stay out of its reach. It picks
+## up its pace (chase_speed), and answers with one of its far_combos.
+var far_combos: Array = []
+var chase_speed: float = 0.0            # it runs this fast after you (0 = it never runs)
+var far_patience: float = 0.9           # it puts up with it for this long
+var rush_speed: float = 820.0
+var rush_cooldown: float = 3.0
+var _far_time: float = 0.0              # you have been out of reach this long
+var _rush_rest: float = 0.0
+var _walk_was: float = 100.0            # its walking speed at the start (slowed or roused, its run follows)
 var display_name: String = "THE BOSS"   # the boss bar and victory screen
 var short_name: String = "BOSS"         # "BOSS DEFEATED", "THE BOSS IS ENRAGED!"
 var death_hint: String = ""             # tip on the defeat screen
@@ -204,6 +219,7 @@ func _ready() -> void:
 	if preload("res://effects/figure_skin.gd").wear(self, scene_file_path.get_file().get_basename()):
 		color_normal = Color.WHITE   # the painting has its own colours; tints multiply it
 	health = max_health
+	_walk_was = maxf(move_speed, 1.0)
 	base_color = color_normal
 	critical_mark.visible = false
 	# A faint light around the boss in its own color, so it stands out in the dark.
@@ -259,6 +275,7 @@ func _physics_process(delta: float) -> void:
 	if hit_streak_timer <= 0.0:
 		hit_streak = 0
 	_clock += delta
+	_watch_distance(delta)
 	if partner != null:
 		_watch_partner(delta)
 	_tick(delta)
@@ -283,9 +300,15 @@ func _physics_process(delta: float) -> void:
 			elif not is_waiting():
 				_decide()
 		State.WINDUP:
-			_process_windup(delta)
+			if current_move == RUSH:
+				_rush_windup()
+			else:
+				_process_windup(delta)
 		State.ATTACK:
-			_process_attack(delta)
+			if current_move == RUSH:
+				_rush()
+			else:
+				_process_attack(delta)
 		State.RECOVER:
 			if state_time >= recover_time * mind.rest_factor():
 				_change_state(State.IDLE)
@@ -311,7 +334,75 @@ func _physics_process(delta: float) -> void:
 		_:
 			_process_other_state(delta)
 
-	_move(delta)
+	if is_rushing() and state == State.ATTACK:
+		move_and_slide()
+	elif _is_pressing():
+		velocity = velocity.move_toward((player.global_position - global_position).normalized() * chase_speed * 0.8, acceleration * 2.0 * delta)
+		move_and_slide()
+	else:
+		_move(delta)
+
+
+# ================= WHEN YOU KEEP AWAY =================
+func _watch_distance(delta: float) -> void:
+	_rush_rest = maxf(_rush_rest - delta, 0.0)
+	if not _player_alive() or is_waiting():
+		_far_time = 0.0
+	elif global_position.distance_to(player.global_position) > preferred_distance + distance_tolerance + 25.0:
+		_far_time += delta
+	else:
+		_far_time = 0.0
+
+
+## You are out of reach. If it has had enough of that: one of its far answers
+## (and any of `more`). Returns true if it started one.
+func _far_answer(more: Array = []) -> bool:
+	if _far_time < far_patience * (0.6 if mind.has("hunt") else 1.0) or state_time < _idle_wait():
+		return false
+	var pool: Array = more.duplicate()
+	for c in far_combos:
+		if (_rush_rest <= 0.0 and can_move) or not c.any(func(hit): return hit[0] == RUSH):
+			pool.append(c)
+	if pool.is_empty():
+		return false
+	_start_combo(_choose(pool))
+	return true
+
+
+## Just rushed up to you, winding up the first blow: it stays on your heels
+## (you can still sidestep, dodge or parry: it plants its feet before the blow).
+func _is_pressing() -> bool:
+	return state == State.WINDUP and combo_index > 0 and combo[combo_index - 1][0] == RUSH and current_windup - state_time > 0.12 \
+		and can_move and _player_alive() and global_position.distance_to(player.global_position) > preferred_distance * 0.7
+
+
+func is_rushing() -> bool:
+	return current_move == RUSH and (state == State.WINDUP or state == State.ATTACK)
+
+
+func _rush_windup() -> void:
+	var p: float = minf(state_time / maxf(current_windup, 0.01), 1.0)
+	visual.scale.y = lerpf(1.0, 0.86, p)      # low, like a drawn bow
+	if state_time >= current_windup:
+		_change_state(State.ATTACK)
+		_rush_rest = rush_cooldown
+		_way = Vector2.ZERO
+		Sfx.play("leap", -1.0, 0.05, roar_pitch)
+
+
+func _rush() -> void:
+	_face_player()
+	var d: float = global_position.distance_to(player.global_position) if player != null else 0.0
+	var stop: float = preferred_distance * 0.85
+	if d > stop and state_time < RUSH_TIME and _player_alive():
+		var way: Vector2 = (player.global_position - global_position).normalized() if _place() == null else _way_to(player.global_position)
+		velocity = way * rush_speed
+		return
+	velocity *= 0.25
+	if d > stop + 150.0:
+		_change_state(State.IDLE)      # you got away: it does not swing at the air
+	else:
+		_next_hit()
 
 
 # ================= TWO AT ONCE =================
@@ -400,7 +491,8 @@ func _start_windup() -> void:
 	if second_phase:
 		current_windup *= second_phase_speedup
 	# READS YOUR TIMING: some strikes are held longer (the cue still flashes right before the hit).
-	current_windup *= mind.windup_factor(current_windup)
+	if current_move != RUSH:
+		current_windup *= mind.windup_factor(current_windup)
 	current_windup *= windup_scale
 	_on_windup_start()
 	_face_player()
@@ -494,7 +586,16 @@ func _idle_footwork(speed: float, backpedal_speed: float, circle_speed: float) -
 	# (Not his turn: he gives the other one room.)
 	var want: float = preferred_distance + (80.0 if is_waiting() and preferred_distance < 250.0 else 0.0)
 	if d > want + distance_tolerance or cut_off:
-		return (toward if place == null else _way_to(player.global_position)) * speed
+		var goal: Vector2 = player.global_position
+		# You keep running? So does it, to where you are GOING. It slows down again near you.
+		var hurry: float = clampf((_far_time - 0.4) / 0.8, 0.0, 1.0) * clampf((d - want) / 180.0, 0.0, 1.0)
+		if hurry > 0.0 and chase_speed > 0.0:
+			speed = lerpf(speed, maxf(speed, chase_speed * move_speed / _walk_was), hurry)
+			if "velocity" in player:
+				var ahead: Vector2 = goal + player.velocity * clampf(d / 900.0, 0.0, 0.6)
+				if place != null and place.is_floor(ahead, 30.0):
+					goal = ahead
+		return (toward if place == null else _way_to(goal)) * speed
 	if d < want - distance_tolerance:
 		return _open_way(-toward) * backpedal_speed
 	var around: Vector2 = toward.orthogonal() * strafe_direction
@@ -543,7 +644,7 @@ func _safe_spot(spot: Vector2) -> Vector2:
 func _walk_bob(delta: float) -> void:
 	if state == State.IDLE and velocity.length() > 20.0:
 		var before: int = int(walk_cycle / PI)
-		walk_cycle += delta * walk_bob_speed
+		walk_cycle += delta * walk_bob_speed * clampf(velocity.length() / maxf(move_speed, 1.0), 1.0, 1.7)
 		if int(walk_cycle / PI) != before:   # a foot comes down
 			var heavy: bool = head_height >= 130.0 if step_sound == "" else step_sound == "step_heavy"
 			if step_sound != "none":
@@ -669,7 +770,7 @@ func _update_weapon_cue() -> void:
 	var color: Color = WeaponLook.OUTLINE_COLOR
 	var width: float = WeaponLook.OUTLINE_WIDTH
 	var cue: bool = false
-	if (state == State.WINDUP or state == State.ATTACK) and not (Run.has_mod("no_tells") and not is_unblockable_move()):
+	if (state == State.WINDUP or state == State.ATTACK) and not is_rushing() and not (Run.has_mod("no_tells") and not is_unblockable_move()):
 		var t: float = time_until_impact()
 		if t >= 0.0 and t <= DEFLECT_CUE:
 			color = Settings.peril_color() if is_unblockable_move() else Settings.cue_color()

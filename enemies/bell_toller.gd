@@ -78,6 +78,16 @@ func _init() -> void:
 		[[Move.TOLL, 0.55], [Move.TOLL, 0.45], [Move.SWING, 0.4]],
 		[[Move.SWING, 0.5], [Move.UPPER, 0.25], [Move.SWING, 0.35], [Move.SLAM, 0.45]],
 	]
+	chase_speed = 200.0
+	rush_speed = 640.0
+	rush_cooldown = 3.5
+	far_combos = [
+		[[Move.TOLL, 0.6]],
+		[[Move.TOLL, 0.6], [Move.TOLL, 0.75]],
+		[[Move.TOLL, 0.6], [RUSH, 0.4], [Move.SWING, 0.55]],              # he comes in behind the sound
+		[[RUSH, 0.5], [Move.SWING, 0.55], [Move.UPPER, 0.35]],
+		[[RUSH, 0.5], [Move.SLAM, 0.7]],
+	]
 	counter_combo = [[Move.TOLL, 0.35]]
 	second_phase_name = "THE BELL TOLLER, CRACKED BELL"
 	second_phase_color = Color(0.98, 0.7, 0.62)
@@ -119,8 +129,8 @@ func _decide() -> void:
 	var d: float = global_position.distance_to(player.global_position)
 	if d <= attack_range:
 		_start_combo(_pick_combo())
-	elif state_time >= wait * 1.8:
-		_start_combo([[Move.TOLL, 0.6]])   # far away? the toll reaches you anyway
+	else:
+		_far_answer()   # far away? the toll reaches you anyway, and so does he
 
 
 # ================= WINDUP =================

@@ -104,6 +104,16 @@ func _init() -> void:
 		[[Move.CUT, 0.4], [Move.FEINT, 0.25], [Move.CUT, 0.2], [Move.STEP, 0.1], [Move.CUT, 0.25], [Move.LUNGE, 0.3]],  # "Flurry"
 		[[Move.STEP, 0.15], [Move.CUT, 0.3], [Move.STEP, 0.1], [Move.PIERCE, 0.45]],  # "Shadow fencing"
 	]
+	chase_speed = 285.0
+	rush_speed = 900.0
+	rush_cooldown = 1.6
+	far_combos = [      # you can't outrun your own reflection
+		[[RUSH, 0.35], [Move.CUT, 0.42], [Move.CUT, 0.24]],
+		[[RUSH, 0.35], [Move.LUNGE, 0.5]],
+		[[RUSH, 0.3], [Move.FEINT, 0.4], [Move.CUT, 0.3]],
+		[[RUSH, 0.3], [Move.STEP, 0.15], [Move.CUT, 0.42]],
+		[[RUSH, 0.4], [Move.CUT, 0.42], [Move.PIERCE, 0.6]],
+	]
 	counter_combo = [[Move.RIPOSTE, 0.35]]   # hit too often while recovering: instant riposte
 	# ---- SECOND PHASE: "Shattered" ----
 	second_phase_name = "THE MIRROR DUELIST, SHATTERED"
@@ -147,6 +157,8 @@ func _decide() -> void:
 	if state_time >= wait and _player_alive():
 		if global_position.distance_to(player.global_position) <= attack_range:
 			_start_combo(_pick_combo())
+		else:
+			_far_answer()
 
 
 # ================= HIS GUARD: parrying YOU =================

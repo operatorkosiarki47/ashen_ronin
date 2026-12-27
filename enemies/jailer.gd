@@ -101,6 +101,14 @@ func _init() -> void:
 	enraged_combos = [
 		[[Move.HOOK, 0.6], [Move.SLAM, 0.25], [Move.SWEEP, 0.5], [Move.HOOK, 0.5], [Move.SLAM, 0.25]],  # "Chain gang"
 	]
+	chase_speed = 190.0
+	rush_speed = 640.0
+	far_combos = [
+		[[Move.CHAIN_SLAM, 0.7]],
+		[[Move.CHAIN_SLAM, 0.65], [Move.CHAIN_SLAM, 0.5]],
+		[[RUSH, 0.5], [Move.LASH, 0.5], [Move.LASH, 0.35]],
+		[[RUSH, 0.45], [Move.HOOK, 0.65], [Move.SLAM, 0.3]],
+	]
 	counter_combo = [[Move.SLAM, 0.3]]   # breaking free: a quick slam
 	# ---- SECOND PHASE: "Warden of the pit" ----
 	second_phase_name = "THE HOOK JAILER, WARDEN OF THE PIT"
@@ -178,7 +186,7 @@ func _decide() -> void:
 		var d: float = global_position.distance_to(player.global_position)
 		if d <= attack_range:
 			_start_combo(_pick_combo())
-		elif d <= hook_range:
+		elif not _far_answer(ranged_combos if d <= hook_range else []) and d <= hook_range:
 			_start_combo(_choose(ranged_combos))
 
 
@@ -427,9 +435,12 @@ func _chain_slam() -> void:
 	var space := get_world_2d().direct_space_state
 	# Spaced so the LAST link lands right where you stand (no safe gaps).
 	var spacing: float = chain_slam_spacing
+	var links: int = chain_slam_count
 	if player != null:
-		spacing = clampf(global_position.distance_to(player.global_position) / chain_slam_count, 70.0, chain_slam_spacing)
-	for k in chain_slam_count:
+		var d: float = global_position.distance_to(player.global_position)
+		links = clampi(ceili(d / chain_slam_spacing), chain_slam_count, 8)      # (long enough to reach you)
+		spacing = clampf(d / links, 70.0, chain_slam_spacing)
+	for k in links:
 		var spot: Vector2 = global_position + dir * spacing * (k + 1)
 		var ray := PhysicsRayQueryParameters2D.create(global_position, spot, 1)
 		if not space.intersect_ray(ray).is_empty():

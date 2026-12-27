@@ -24,7 +24,6 @@ enum Move { ORB, TWIN, LIGHTNING, STORM, STAFF, SEEKER, BLINK, NOVA, FAN }
 const ORB_SCENE: PackedScene = preload("res://enemies/orb.tscn")
 
 @export_group("Magic")
-@export var cast_range: float = 800.0
 @export var staff_range: float = 140.0
 @export var orb_speed: float = 420.0
 @export var orb_damage: float = 20.0
@@ -163,7 +162,7 @@ func _decide() -> void:
 			_start_combo(nova_combo)
 		else:
 			_start_combo(staff_combo)
-	elif d <= cast_range:
+	else:      # (the storm reaches everywhere)
 		_start_combo(_pick_combo())
 
 

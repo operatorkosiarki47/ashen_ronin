@@ -61,6 +61,16 @@ func _init() -> void:
 		[[KNIVES, 0.4], [KNIVES, 0.3], [Move.PIERCE, 0.45]],
 		[[Move.STEP, 0.1], [Move.CUT, 0.25], [Move.STEP, 0.1], [Move.CUT, 0.22], [Move.LUNGE, 0.3]],
 	]
+	chase_speed = 285.0
+	rush_speed = 900.0
+	rush_cooldown = 2.0
+	far_combos = [
+		[[KNIVES, 0.5]],
+		[[KNIVES, 0.45], [KNIVES, 0.4]],
+		[[KNIVES, 0.45], [RUSH, 0.25], [Move.CUT, 0.42], [Move.CUT, 0.24]],   # behind his own knives
+		[[RUSH, 0.35], [Move.LUNGE, 0.5]],
+		[[RUSH, 0.3], [Move.FEINT, 0.4], [Move.PIERCE, 0.55]],
+	]
 	counter_combo = [[SLIP, 0.02], [KNIVES, 0.25]]
 	second_phase_name = "THE HOLLOW RONIN, ASH AND FURY"
 	second_phase_color = Color(1.0, 0.62, 0.5)

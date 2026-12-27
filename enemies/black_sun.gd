@@ -103,6 +103,17 @@ func _init() -> void:
 		[[Move.SINK, 0.2], [Move.CUT, 0.45], [Move.CUT, 0.3], [Move.RAY, 0.4]],
 		[[Move.SPEARS, 0.45], [Move.GRASP, 0.62]],
 	]
+	chase_speed = 220.0
+	rush_speed = 860.0
+	far_patience = 1.2
+	far_combos = [
+		[[Move.SINK, 0.25], [Move.CUT, 0.5]],
+		[[Move.SPEARS, 0.55]],
+		[[Move.SPEARS, 0.5], [Move.SINK, 0.25], [Move.CUT, 0.52]],
+		[[Move.BURST, 0.7]],
+		[[RUSH, 0.4], [Move.RAY, 0.5], [Move.CUT, 0.36]],
+		[[RUSH, 0.4], [Move.GRASP, 0.68]],
+	]
 	counter_combo = [[Move.SINK, 0.12], [Move.CUT, 0.45]]
 	# ---- SECOND LIFE ----
 	second_phase_name = "THE BLACK SUN, ITS EYE OPEN"
@@ -180,8 +191,8 @@ func _decide() -> void:
 	var d: float = global_position.distance_to(player.global_position)
 	if d <= attack_range:
 		_start_combo(_pick_combo())
-	elif state_time > _idle_wait() + 1.4:      # you keep away: it comes to you
-		_start_combo([[Move.SINK, 0.25], [Move.CUT, 0.5]] if randf() < 0.5 else [[Move.SPEARS, 0.5], [Move.RAY, 0.5]])
+	else:      # you keep away: it comes to you, or its light does
+		_far_answer([[[Move.ORBS, 0.65]]] if phase > 1 and live_orbs.is_empty() else [])
 
 
 # ================= WINDUP =================
@@ -299,8 +310,10 @@ func _spear(where: Vector2, delay: float) -> void:
 func _cast_spears() -> void:
 	Sfx.play("orb", 0.0, 0.05, 0.6)
 	var way: Vector2 = player.global_position - global_position if player != null else Vector2.DOWN
-	var many: int = 5 if phase < 3 else 7
-	var step: float = maxf(way.length() / 3.0, 105.0)
+	# (One lands on you, however far you are: never a gap wider than a stride.)
+	var to_you: int = clampi(ceili(way.length() / 150.0), 3, 9)
+	var many: int = to_you + (2 if phase < 3 else 4)
+	var step: float = maxf(way.length() / to_you, 105.0)
 	for k in many:
 		_spear(global_position + way.normalized() * step * (k + 1), spear_delay + k * 0.09)
 

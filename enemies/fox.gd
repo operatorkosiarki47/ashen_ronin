@@ -107,6 +107,12 @@ func _init() -> void:
 		[[Move.VANISH, 0.3], [Move.SLASH, 0.36], [Move.VANISH, 0.25], [Move.SLASH, 0.34], [Move.VANISH, 0.25], [Move.SLASH, 0.32]],  # "Shadow dance"
 		[[Move.SPLIT, 0.35], [Move.SLASH, 0.3], [Move.SLASH, 0.2], [Move.VANISH, 0.25], [Move.SLASH, 0.3]],  # "Legion"
 	]
+	chase_speed = 280.0
+	far_combos = [
+		[[Move.KNIVES, 0.5], [Move.VANISH, 0.35], [Move.SLASH, 0.4]],
+		[[Move.VANISH, 0.4], [Move.SLASH, 0.42], [Move.SLASH, 0.22]],
+		[[Move.SPLIT, 0.5], [Move.KNIVES, 0.5]],
+	]
 	counter_combo = [[Move.VANISH, 0.15], [Move.SLASH, 0.35]]   # breaking free: gone in a puff... then behind you
 	# ---- SECOND PHASE: "Thousand faces" ----
 	second_phase_name = "THE VEILED FOX, THOUSAND FACES"
@@ -149,7 +155,9 @@ func _decide() -> void:
 	var d: float = global_position.distance_to(player.global_position)
 	if d <= attack_range:
 		_start_combo(_pick_combo())
-	elif d <= throw_range:
+	elif d > throw_range:
+		_start_combo(ambush_combo)      # nowhere is far enough
+	elif not (randf() < 0.5 and live_shades().is_empty() and _far_answer()):
 		# Far away: throw knives, or vanish and come from behind.
 		_start_combo(ambush_combo if randf() < ambush_chance else throw_combo)
 

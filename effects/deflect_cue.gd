@@ -127,6 +127,8 @@ func _find_threat() -> void:
 				continue
 			if "health" in enemy and enemy.health <= 0.0:
 				continue
+			if enemy.has_method("is_rushing") and enemy.is_rushing():
+				continue      # (only running at you: no blow yet)
 			_consider(enemy.time_until_impact(), enemy.has_method("is_unblockable_move") and enemy.is_unblockable_move(), enemy.global_position)
 	for group in ["arrow", "orb"]:
 		for shot in tree.get_nodes_in_group(group):

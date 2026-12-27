@@ -109,6 +109,13 @@ func _init() -> void:
 		[[Move.SLASH, 0.50], [Move.SLASH, 0.22], [Move.SLASH, 0.22], [Move.SLAM, 0.50], [Move.THRUST, 0.45]],  # "Fury"
 		[[Move.SLAM, 0.50], [Move.GRAB, 0.55], [Move.SLAM, 0.40]],  # "Crusher"
 	]
+	chase_speed = 215.0
+	rush_speed = 680.0
+	far_combos = [
+		[[Move.SLAM, 0.85]],                                              # the floor bursts all the way to you
+		[[RUSH, 0.5], [Move.SLASH, 0.5], [Move.SLAM, 0.6]],
+		[[Move.SLAM, 0.8], [RUSH, 0.35], [Move.SLASH, 0.5]],
+	]
 	counter_combo = [[Move.SLASH, 0.3]]   # breaking free: a quick slash
 	# ---- SECOND PHASE: "Unchained" ----
 	second_phase_name = "THE IRON WARDEN, UNCHAINED"
@@ -155,7 +162,7 @@ func _decide() -> void:
 		var d: float = global_position.distance_to(player.global_position)
 		if d <= attack_range:
 			_start_combo(_pick_combo())
-		elif d <= thrust_range:
+		elif not _far_answer(ranged_combos if d <= thrust_range else []) and d <= thrust_range:
 			_start_combo(_choose(ranged_combos))
 
 
@@ -262,11 +269,13 @@ func _slam_impact_effects() -> void:
 	GameFeel.spark(get_parent(), floor_point + Vector2(0, -10), Color(1.0, 0.8, 0.5), 30.0)
 	if player != null and player.has_method("shake"):
 		player.shake(10.0, 0.3)
-	# PHASE 2: the ground ERUPTS in a line toward you, one burst after another.
+	# PHASE 2, or when you keep away: the ground ERUPTS in a line toward you, one burst after another.
 	# Spaced so the LAST burst lands right where you stand (no safe gaps).
-	if enraged and player != null:
-		var step: float = clampf(floor_point.distance_to(player.global_position) / 3.0, 70.0, 150.0)
-		for k in 3:
+	var gap: float = floor_point.distance_to(player.global_position) if player != null else 0.0
+	if player != null and (enraged or gap > 200.0):
+		var bursts: int = clampi(ceili(gap / 150.0), 3, 7)
+		var step: float = clampf(gap / bursts, 70.0, 150.0)
+		for k in bursts:
 			ground_strike(floor_point + aim * (step * (k + 1)), eruption_delay + 0.15 * k, eruption_damage, "eruption", 60.0)
 	if second_phase:
 		_second_phase_ring()

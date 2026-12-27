@@ -30,7 +30,6 @@ enum Move { SHOT, SPREAD, POWER, KICK, RAIN, SLASH, DISENGAGE }
 const ARROW_SCENE: PackedScene = preload("res://enemies/arrow.tscn")
 
 @export_group("Shooting")
-@export var shoot_range: float = 750.0     # shoots if you're closer than this
 @export var release_time: float = 0.15     # after each release, before the next draw
 @export var aim_lock_time: float = 0.15    # stops tracking you this long before releasing
 @export var arrow_speed: float = 650.0
@@ -207,7 +206,7 @@ func _decide() -> void:
 			if enraged:
 				pool.append_array(enraged_melee_combos)
 			_start_combo(_choose(pool))
-	elif d <= shoot_range and state_time >= wait:
+	elif state_time >= wait:      # (no distance is safe from him)
 		_start_combo(_pick_combo())
 
 
