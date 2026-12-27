@@ -21,6 +21,7 @@ var player: Node    # for live details (the talisman's embers)
 
 func _ready() -> void:
 	material = preload("res://effects/figure_skin.gd")._lit()
+	light_mask = 0      # (lit by the light map)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 

@@ -19,6 +19,7 @@ uniform float stone = 1.0;         // how clear the masonry is
 uniform float blur = 0.0;          // out of focus (the nearest things)
 uniform float ash = 0.6;
 uniform float seed = 0.0;
+uniform bool keep = false;         // for the picture that is kept: no fog yet, embers at their middle
 
 float tex(vec2 v) {
 	return texture(noise_tex, v).r;
@@ -84,12 +85,13 @@ void fragment() {
 		float top = 1.0 - solid(TEXTURE, uv - vec2(0.0, px.y * 3.5));
 		col += vec3(0.36, 0.35, 0.335) * top * ash * (0.3 + 0.9 * mid);
 		// embers behind the windows
-		float flick = 0.8 + 0.2 * sin(TIME * 2.3 + p.x * 40.0) * sin(TIME * 5.1 + p.x * 90.0);
+		float flick = keep ? 0.8 : 0.8 + 0.2 * sin(TIME * 2.3 + p.x * 40.0) * sin(TIME * 5.1 + p.x * 90.0);
 		col += vec3(0.72, 0.27, 0.085) * c.g * flick;
-		// fog
+		if (!keep) {   // fog
 		float roll = tex(vec2(p.x * 0.5 + TIME * 0.004, p.y * 1.1 - TIME * 0.001)) - 0.5;
 		float f = smoothstep(fog_top, fog_low, UV.y + roll * 0.24) * fog_max;
 		col = mix(col, fog.rgb * (0.8 + 0.5 * tex(vec2(p.x * 0.9 - TIME * 0.005, p.y * 2.0))), f);
+		}
 		COLOR = vec4(col, a) * tint;
 	}
 }

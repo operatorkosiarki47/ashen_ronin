@@ -3,6 +3,8 @@ shader_type canvas_item;
 // `ruin` grows, cracks spread over him from a few sick spots, chips drop out of
 // the surface, and what burns inside him shows through.
 
+#include "res://effects/light_map.gdshaderinc"
+
 uniform float relief = 1.0;
 uniform float lift = 1.12;
 uniform float ruin = 0.0;            // 0 whole .. 1 about to fall
@@ -56,6 +58,8 @@ float soft(vec2 p) {
 
 void vertex() {
 	spot = VERTEX;
+	lit_at = place_in_light(MODEL_MATRIX, VERTEX);
+	lit_axes = axes_in_light(MODEL_MATRIX);
 }
 
 void fragment() {
@@ -80,10 +84,11 @@ void fragment() {
 		float heat = smoothstep(0.3, 1.0, ruin) * beat + shock * 1.6;
 		c.rgb += inner * heat * (crack * smoothstep(wide * 0.8, 0.0, big.x) * 1.5 + chip * 0.16);
 	}
+	if (light_area.z > 0.0) {
+		vec3 here = light_here();
+		vec2 n = lit_axes.xy * NORMAL.x + lit_axes.zw * NORMAL.y;
+		float facing = 0.95 + dot(n, light_side(here)) * 1.05 * relief;
+		c.rgb *= 1.0 + here * lift * clamp(facing, 0.25, 2.2) / light_dark;
+	}
 	COLOR = c;
-}
-
-void light() {
-	float facing = 0.95 + dot(NORMAL.xy, LIGHT_DIRECTION.xy) * 1.05 * relief;
-	LIGHT = vec4(LIGHT_COLOR.rgb * COLOR.rgb * LIGHT_ENERGY * lift * clamp(facing, 0.25, 2.2), LIGHT_COLOR.a);
 }

@@ -30,12 +30,14 @@ const WEAPON_AT := Rect2(154, 28, 62, 56)
 
 var player: Node
 var pips: Array[ColorRect] = []
-var knife_panel: Control   # the throwing knives left (next to the flask)
+var knife_panel: Still   # the throwing knives left (next to the flask)
 var _throw_key: String = "Ctrl"
 var _heal_key: String = "R"
 var _skill_key: String = "Q"
 var weapon_panel: Control  # the weapon: its name, embers, dodges, the charge
 var _flask_panel: Control
+var _flask_niche: Still    # (what stands still is painted once: ui/still.gd)
+var _weapon_niche: Still
 var _picture: Node2D       # the weapon itself, small
 var _sun: ColorRect
 var _t: float = 0.0
@@ -49,14 +51,13 @@ func _ready() -> void:
 	$Health.get_child(-1).show_behind_parent = true
 	_sun = Gothic.eclipse(Vector2(20, 20), 18.0, Gothic.TARNISH, 0.9)
 	$Health.add_child(_sun)
-	var seal := Control.new()
-	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	seal.draw.connect(func():
+	var seal := Still.new(Rect2(-4, 0, 210, 60), func(ci: CanvasItem):
 		var f: Font = Gothic.brush()
 		var w: float = f.get_string_size("灰", HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
-		seal.draw_string(f, Vector2(20 - w * 0.5, 27), "灰", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Gothic.BONE)
-		Gothic.thorns(seal, Vector2(38, 34), Vector2(190, 37), 8.0, Color(0.25, 0.235, 0.22), 2.0))
+		ci.draw_string(f, Vector2(20 - w * 0.5, 27), "灰", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Gothic.BONE)
+		Gothic.thorns(ci, Vector2(38, 34), Vector2(190, 37), 8.0, Color(0.25, 0.235, 0.22), 2.0))
 	$Health.add_child(seal)
+	seal.repaint()
 	var back := Gothic.soot(Rect2(-60, -36, 350, 190), 0.6, Vector2(80, 44))
 	$Root.add_child(back)
 	$Root.move_child(back, 0)
@@ -92,7 +93,9 @@ func _process(delta: float) -> void:
 	var want: float = 1.0 if has_potion else 0.75 * float(player.parry_charge) / maxf(player.parries_to_refill, 1.0)
 	_level = move_toward(_level, want, delta * 1.6)
 	_flask_panel.queue_redraw()
-	knife_panel.queue_redraw()
+	knife_panel.show_if([player.knives, player.max_knives, player.parry_streak, player.streak_step, _throw_key])
+	_flask_niche.show_if([has_potion, player.potions, _heal_key])
+	_weapon_niche.show_if([_art_ready(), _skill_key, player.weapon.get("art", {}).is_empty()] if "weapon" in player and not player.weapon.is_empty() else null)
 	weapon_panel.queue_redraw()
 
 
@@ -116,16 +119,27 @@ func _panel(n: String, paint: Callable) -> Control:
 	return c
 
 
-func _key(ci: Control, r: Rect2, key: String, on: bool) -> void:
+## Like _panel, for what rarely changes (ui/still.gd).
+func _still(n: String, box: Rect2, paint: Callable) -> Still:
+	var s := Still.new(box, paint)
+	s.name = n
+	$Root.add_child(s)
+	return s
+
+
+func _key(ci: CanvasItem, r: Rect2, key: String, on: bool) -> void:
 	Gothic.text(ci, Vector2(r.get_center().x, r.end.y + 17), key, 12, Gothic.ASH if on else Gothic.DIM, 0.5)
 
 
 ## THE TONIC: a stoppered glass vial with blood in it.
 func _build_flask_panel() -> void:
+	_flask_niche = _still("TonicNiche", FLASK_AT.grow_individual(14, 12, 14, 24), func(ci: CanvasItem):
+		var on: bool = player.potions > 0
+		Gothic.niche(ci, FLASK_AT, 0.35 if on else 0.0)
+		_key(ci, FLASK_AT, _heal_key, on))
 	_flask_panel = _panel("Tonic", func():
 		var ci: Control = _flask_panel
 		var on: bool = player.potions > 0
-		Gothic.niche(ci, FLASK_AT, 0.35 if on else 0.0)
 		var c := Vector2(FLASK_AT.get_center().x, FLASK_AT.end.y - 19)
 		var glass := PackedVector2Array([c + Vector2(-3.4, -19), c + Vector2(3.4, -19), c + Vector2(3.2, -11), c + Vector2(9, -4), c + Vector2(11, 5), c + Vector2(8, 13), c + Vector2(-8, 13), c + Vector2(-11, 5), c + Vector2(-9, -4), c + Vector2(-3.2, -11)])
 		ci.draw_colored_polygon(glass, Color(0.1, 0.1, 0.105))
@@ -143,7 +157,6 @@ func _build_flask_panel() -> void:
 		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-2.8, -24), c + Vector2(3, -23.4), c + Vector2(3.4, -18.4), c + Vector2(-3.4, -18.4)]), Color(0.3, 0.25, 0.2))
 		ci.draw_line(c + Vector2(-3.8, -13.5), c + Vector2(3.8, -14.5), Color(0.42, 0.13, 0.12), 2.0, true)   # a rag tied around its neck
 		Gothic.text(ci, Vector2(FLASK_AT.end.x - 1, FLASK_AT.end.y - 4), str(player.potions), 15, Gothic.BONE if on else Gothic.DIM, 0.5)
-		_key(ci, FLASK_AT, _heal_key, on)
 		if player.potion_refills():
 			var n: int = player.parries_to_refill
 			for i in n:
@@ -156,8 +169,7 @@ func _build_flask_panel() -> void:
 
 ## THE KNIVES: hung in their niche, one per throw left.
 func _build_knife_panel() -> void:
-	knife_panel = _panel("Knives", func():
-		var ci: Control = knife_panel
+	knife_panel = _still("Knives", Rect2(14, -76, 260, 180), func(ci: CanvasItem):
 		var any: bool = player.knives > 0
 		Gothic.niche(ci, KNIVES_AT, 0.35 if any else 0.0)
 		var n: int = player.max_knives
@@ -188,6 +200,10 @@ func _build_knife_panel() -> void:
 ## THE WEAPON: its picture, its art (Q) as a dark hand sweeping off the niche,
 ## and over the niches its name and whatever it runs on.
 func _build_weapon_panel() -> void:
+	_weapon_niche = _still("WeaponNiche", WEAPON_AT.grow_individual(14, 12, 14, 24), func(ci: CanvasItem):
+		Gothic.niche(ci, WEAPON_AT, 0.5 if _art_ready() else 0.0)
+		if not player.weapon.get("art", {}).is_empty():
+			_key(ci, WEAPON_AT, _skill_key, _art_ready()))
 	weapon_panel = _panel("Weapon", _draw_weapon)
 	_picture = WeaponArt.new()
 	_picture.name = "Picture"
@@ -203,13 +219,16 @@ func _build_weapon_panel() -> void:
 	weapon_panel.draw.connect(over.queue_redraw)
 
 
+func _art_ready() -> bool:
+	return player.weapon.get("art", {}).is_empty() or player.art_timer <= 0.0
+
+
 func _draw_weapon() -> void:
 	if not "weapon" in player or player.weapon.is_empty():
 		return
 	var ci: Control = weapon_panel
 	var art: Dictionary = player.weapon.get("art", {})
-	var ready: bool = art.is_empty() or player.art_timer <= 0.0
-	Gothic.niche(ci, WEAPON_AT, 0.5 if ready else 0.0)
+	var ready: bool = _art_ready()
 	# The picture (redrawn only when the weapon changes).
 	var id: String = str(player.get("weapon_id"))
 	if _picture.kind != id:
@@ -227,7 +246,6 @@ func _draw_weapon() -> void:
 			var frac: float = 1.0 - player.art_timer / maxf(float(art.get("cooldown", 10.0)), 0.01)
 			var y0: float = WEAPON_AT.end.y + 1.0
 			ci.draw_line(Vector2(WEAPON_AT.position.x - 3, y0), Vector2(WEAPON_AT.position.x - 3 + (WEAPON_AT.size.x + 6) * frac, y0), Gothic.EMBER_HOT, 2.0, true)
-		_key(ci, WEAPON_AT, _skill_key, ready)
 	# What it runs on.
 	var y: float = -10.0 if player.potion_refills() else 2.0   # (room for the drops over the vial)
 	if player._charging:

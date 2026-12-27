@@ -151,6 +151,14 @@ func stop() -> void:
 	_set_filter(false)
 
 
+## Still composing in the background?
+func is_busy() -> bool:
+	_mutex.lock()
+	var yes: bool = not _busy.is_empty() or not _queue.is_empty()
+	_mutex.unlock()
+	return yes
+
+
 func is_playing() -> bool:
 	return _main.playing
 

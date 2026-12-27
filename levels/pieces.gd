@@ -56,6 +56,7 @@ static func make(called: String, at: Vector2 = Vector2.ZERO, scale: Vector2 = Ve
 		_lit = ShaderMaterial.new()
 		_lit.shader = load("res://effects/figure_lit.gdshader")
 		_lit.set_shader_parameter("lift", 1.2)
+		LightMap.wear(_lit)
 	var got: Array = _all[called]
 	if got[1] == null:
 		var both := CanvasTexture.new()
@@ -68,4 +69,5 @@ static func make(called: String, at: Vector2 = Vector2.ZERO, scale: Vector2 = Ve
 	node.texture = got[1]
 	node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	node.material = _lit
+	node.light_mask = 0      # (lit by the light map)
 	return node

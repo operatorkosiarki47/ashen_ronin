@@ -49,6 +49,7 @@ static func attach(to: Node2D, who: String) -> Node:
 	r._list = BREAKS.get(who, []).duplicate(true)
 	r._mat = ShaderMaterial.new()
 	r._mat.shader = load("res://effects/figure_ruin.gdshader")
+	LightMap.wear(r._mat)
 	r._mat.set_shader_parameter("seed", float(hash(who) % 50))
 	r._mat.set_shader_parameter("inner", Vector3(to.second_phase_aura.r, to.second_phase_aura.g, to.second_phase_aura.b))
 	var plain: Material = preload("res://effects/figure_skin.gd")._lit()
@@ -121,6 +122,7 @@ func _throw(part: Polygon2D, weight: float) -> void:
 	piece.texture = part.texture
 	piece.texture_filter = part.texture_filter
 	piece.material = preload("res://effects/figure_skin.gd")._lit()
+	piece.light_mask = 0
 	piece.color = Color(0.8, 0.8, 0.82)
 	piece.weight = weight
 	piece.ground = boss.global_position.y + randf_range(-14.0, 26.0)

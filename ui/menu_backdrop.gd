@@ -49,7 +49,7 @@ func _ready() -> void:
 	_sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sky.material = _shader("res://ui/menu_sky.gdshader", {"sun": moon_at})
-	add_child(_sky)
+	_add_sky()
 	_depth(_draw_far, 6.0, {"dark": Color(0.15, 0.147, 0.147), "light": Color(0.27, 0.262, 0.252), "fog": Color(0.27, 0.262, 0.252), "fog_top": 0.44, "fog_low": 0.7, "erode": 2.6, "stone": 0.25, "ash": 0.2, "seed": 1.3})
 	_fog(0.66, 0.1, 0.75, 1.0, Color(0.33, 0.318, 0.3))
 	_depth(_draw_mid, 11.0, {"dark": Color(0.085, 0.084, 0.088), "light": Color(0.25, 0.242, 0.232), "fog": Color(0.29, 0.28, 0.266), "fog_top": 0.52, "fog_low": 0.78, "erode": 3.4, "stone": 0.6, "ash": 0.35, "seed": 2.9})
@@ -129,9 +129,54 @@ func _depth(painter: Callable, move: float, look: Dictionary) -> void:
 	picture.centered = false
 	picture.offset = -PAD
 	look["sun"] = (moon_at * Vector2(1920, 1080) + PAD) / px
+	look["keep"] = true
 	picture.material = _shader("res://ui/menu_layer.gdshader", look)
+	# The weathered stone never changes: worked out once and kept.
+	var stone := SubViewport.new()
+	stone.size = Vector2i(px)
+	stone.transparent_bg = true
+	stone.disable_3d = true
+	stone.gui_disable_input = true
+	stone.render_target_update_mode = SubViewport.UPDATE_ALWAYS   # (for a moment: until the drawing itself is there)
+	picture.offset = Vector2.ZERO
+	stone.add_child(picture)
+	add_child(stone)
+	get_tree().create_timer(0.3).timeout.connect(func():
+		if is_instance_valid(stone):
+			stone.render_target_update_mode = SubViewport.UPDATE_ONCE)
+	picture = Sprite2D.new()
+	picture.texture = stone.get_texture()
+	picture.centered = false
+	picture.offset = -PAD
+	var moving: Dictionary = {}
+	for k in ["fog", "fog_top", "fog_low", "fog_max", "seed"]:
+		if look.has(k):
+			moving[k] = look[k]
+	picture.material = _shader("res://ui/menu_layer_kept.gdshader", moving)
 	add_child(picture)
 	_depths.append([picture, move])
+
+
+## The sky drifts so slowly that a new picture of it every third frame does.
+var _sky_view: SubViewport = null
+var _frames: int = 0
+
+func _add_sky() -> void:
+	if _headless:
+		add_child(_sky)
+		return
+	_sky_view = SubViewport.new()
+	_sky_view.disable_3d = true
+	_sky_view.gui_disable_input = true
+	_sky_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_sky_view.add_child(_sky)
+	add_child(_sky_view)
+	var shown := TextureRect.new()
+	shown.texture = _sky_view.get_texture()
+	shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shown)
 
 
 func _fog(at: float, thick: float, amount: float, speed: float, color: Color) -> void:
@@ -153,12 +198,18 @@ func set_shade(amount: float, darken: float = 0.0) -> void:
 
 func _place() -> void:
 	(_sky.material as ShaderMaterial).set_shader_parameter("aspect", size.x / maxf(size.y, 1.0))
+	if _sky_view != null:   # (as many pixels as it covers)
+		_sky_view.size = Vector2i((size * (get_viewport().get_final_transform() * get_global_transform_with_canvas()).get_scale()).ceil().max(Vector2(8, 8)))
+		_sky_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	get_node("Shade").queue_redraw()
 	_shift()
 
 
 func _process(delta: float) -> void:
 	_t += delta
+	_frames += 1
+	if _sky_view != null and _frames % 3 == 0:
+		_sky_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var s: Vector2 = get_viewport_rect().size
 	var m: Vector2 = (get_viewport().get_mouse_position() / s * 2.0 - Vector2.ONE).clamp(-Vector2.ONE, Vector2.ONE)
 	_look = _look.lerp(m, 1.0 - exp(-delta * 1.6))
@@ -318,7 +369,6 @@ func _add_hero() -> void:
 		canvas.size = Vector2i(HERO_BOX * 2.0)
 		canvas.transparent_bg = true
 		canvas.disable_3d = true
-		canvas.msaa_2d = Viewport.MSAA_4X
 		canvas.gui_disable_input = true
 		canvas.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
 		_wind = Node2D.new()

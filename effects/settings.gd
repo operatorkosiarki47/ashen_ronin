@@ -27,10 +27,9 @@ var shake_amount: float = 1.0
 var flash_amount: float = 1.0
 ## Colour-blind friendly attack colours: magenta instead of red, cyan instead of white.
 var colorblind: bool = false
-var bloom: bool = true    # bright things glow (GameFeel.add_glow); off for slow PCs
 
 ## Every setting above, as first set (a NEW game file starts from these).
-const KEYS: Array = ["master_volume", "sfx_volume", "music_volume", "muted", "deflect_ring", "shake_amount", "flash_amount", "colorblind", "bloom"]
+const KEYS: Array = ["master_volume", "sfx_volume", "music_volume", "muted", "deflect_ring", "shake_amount", "flash_amount", "colorblind"]
 var _defaults: Dictionary = {}
 
 const PERIL_RED := Color(1.0, 0.18, 0.1)
@@ -68,6 +67,7 @@ func _ready() -> void:
 	load_settings()
 	apply()
 	limit_frames(true)
+	_start_graphics()
 
 
 ## NO MORE PICTURES THAN THE SCREEN CAN SHOW. VSync should see to that, but many
@@ -86,6 +86,100 @@ func limit_frames(playing: bool) -> void:
 
 static func frame_limit(hz: float) -> int:
 	return maxi(floori(hz) + 1, 60) if hz > 0.0 else 120   # (0 or less: the screen won't say)
+
+
+# ============================ GRAPHICS ============================
+## Three levels. HIGH: everything. MEDIUM: no fog in the air, simpler shadows.
+## LOW: also drawn at 1152x648 and stretched (a third of the pixels of a 1080p
+## screen), no glow, no torch shadows: for very old computers. AUTO starts with a guess from the graphics card and steps
+## down by itself when the game cannot keep up. Kept for the whole computer
+## (user://graphics.cfg), not per game file.
+signal graphics_changed(level: int)
+
+const AUTO: int = -1
+const LOW: int = 0
+const MEDIUM: int = 1
+const HIGH: int = 2
+const LEVEL_NAMES: Array = ["Low", "Medium", "High"]
+const DRAWN_AT := Vector2i(1152, 648)
+const GRAPHICS_FILE: String = "user://graphics.cfg"
+
+var quality: int = AUTO         # what you chose
+var level: int = HIGH           # what is on now
+var _guess: int = HIGH          # what AUTO thinks
+var _slow: float = 0.0          # how long the game has been too slow
+var _calm: float = 8.0          # no judging before this runs out (loading is always slow)
+var _real: bool = false         # a real game (not a test)
+
+
+func _start_graphics() -> void:
+	_real = DisplayServer.get_name() != "headless" and Engine.get_main_loop().get_script() == null
+	if not _real:
+		return
+	var kind: int = RenderingServer.get_video_adapter_type()
+	_guess = LOW if kind == RenderingDevice.DEVICE_TYPE_CPU else (MEDIUM if kind == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU else HIGH)
+	var file := ConfigFile.new()
+	if file.load(GRAPHICS_FILE) == OK:
+		quality = clampi(int(file.get_value("graphics", "quality", AUTO)), AUTO, HIGH)
+		_guess = clampi(int(file.get_value("graphics", "auto", _guess)), LOW, HIGH)
+	get_window().size_changed.connect(_fit_picture)
+	set_level(quality if quality != AUTO else _guess)
+
+
+func set_quality(to: int) -> void:
+	quality = clampi(to, AUTO, HIGH)
+	_calm = 4.0
+	set_level(quality if quality != AUTO else _guess)
+	_save_graphics()
+
+
+func quality_name() -> String:
+	return LEVEL_NAMES[quality] if quality != AUTO else "Auto (%s)" % LEVEL_NAMES[level]
+
+
+func set_level(to: int) -> void:
+	level = to
+	_slow = 0.0
+	_fit_picture()
+	graphics_changed.emit(level)
+
+
+func _save_graphics() -> void:
+	if _real:
+		var file := ConfigFile.new()
+		file.set_value("graphics", "quality", quality)
+		file.set_value("graphics", "auto", _guess)
+		file.save(GRAPHICS_FILE)
+
+
+## LOW: fewer pixels, stretched over the window. (On a window that small anyway
+## nothing changes. The layout stays 648 high everywhere.)
+func _fit_picture() -> void:
+	var w: Window = get_window()
+	var fewer: bool = level == LOW and w.size.y > DRAWN_AT.y * 1.04
+	var mode: int = Window.CONTENT_SCALE_MODE_VIEWPORT if fewer else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	if w.content_scale_mode != mode:
+		w.content_scale_mode = mode
+
+
+## AUTO: too slow for four seconds on end -> one level down, for good.
+func _process(delta: float) -> void:
+	if not _real or quality != AUTO or level == LOW:
+		return
+	var music: Node = get_node_or_null("/root/Music")
+	if not get_window().has_focus() or (music != null and music.is_busy()):
+		_calm = maxf(_calm, 3.0)   # (composing the music is slow too, but it passes)
+	_calm -= delta
+	if _calm > 0.0:
+		_slow = 0.0
+		return
+	var aim: float = minf(Engine.max_fps, 60.0) if Engine.max_fps > 0 else 60.0
+	_slow = _slow + delta if Engine.get_frames_per_second() < aim * 0.83 else 0.0
+	if _slow > 4.0:
+		_guess = level - 1
+		_calm = 6.0
+		set_level(_guess)
+		_save_graphics()
 
 
 func _notification(what: int) -> void:
@@ -142,7 +236,6 @@ func save_settings() -> void:
 	config.set_value("comfort", "shake", shake_amount)
 	config.set_value("comfort", "flash", flash_amount)
 	config.set_value("comfort", "colorblind", colorblind)
-	config.set_value("comfort", "bloom", bloom)
 	for action in _bound:
 		config.set_value("controls", action, _bound[action])
 	config.save(save_path)
@@ -160,7 +253,6 @@ func load_settings() -> void:
 	shake_amount = config.get_value("comfort", "shake", shake_amount)
 	flash_amount = config.get_value("comfort", "flash", flash_amount)
 	colorblind = config.get_value("comfort", "colorblind", colorblind)
-	bloom = config.get_value("comfort", "bloom", bloom)
 	if config.has_section("controls"):
 		for action in config.get_section_keys("controls"):
 			var e = config.get_value("controls", action, {})

@@ -16,8 +16,12 @@ uniform float split_seed = 0.0;
 uniform vec2 heart = vec2(860.0, 525.0);
 uniform vec3 split_color = vec3(1.0, 0.4, 0.1);
 
-varying vec2 tilt;
-varying float mirror;
+#include "res://effects/light_map.gdshaderinc"
+
+void vertex() {
+	lit_at = place_in_light(MODEL_MATRIX, VERTEX);
+	lit_axes = axes_in_light(MODEL_MATRIX);
+}
 
 float hash(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -62,7 +66,7 @@ uniform float dim = 0.5;
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
 	vec2 slope = (texture(slope_tex, UV).rg - 0.50196) * 1.2 * (0.25 + detail * 0.5);
-	mirror = 1.0 - c.a;
+	float mirror = 1.0 - c.a;
 	vec2 w = UV * area;
 	if (mirror > 0.03) {   // a dead sky slides over still water
 		float cloud = texture(grain_tex, w * vec2(1.0, 2.2) / 900.0 + vec2(TIME * 0.004, 0.0)).r;
@@ -103,12 +107,11 @@ void fragment() {
 		}
 	}
 	// (a step darker than the fighters: they must stand out from it)
-	tilt = slope;
-	COLOR = vec4(c.rgb * dim + glow, step(0.008, c.a));
-}
-
-void light() {
-	float facing = clamp(1.0 + dot(tilt, LIGHT_DIRECTION.xy) * 1.3, 0.3, 2.0);
-	vec3 seen = COLOR.rgb * facing + vec3(0.16) * mirror * LIGHT_COLOR.rgb;
-	LIGHT = vec4(LIGHT_COLOR.rgb * seen * LIGHT_ENERGY, LIGHT_COLOR.a);
+	vec3 seen = c.rgb * dim + glow;
+	if (light_area.z > 0.0) {
+		vec3 here = light_here();
+		float facing = clamp(1.0 + dot(slope, light_side(here)) * 1.3, 0.3, 2.0);
+		seen += here * (seen * facing + 0.16 * mirror * here) / light_dark;
+	}
+	COLOR = vec4(seen, step(0.008, c.a));
 }

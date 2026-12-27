@@ -579,7 +579,11 @@ static func warm_up(parent: Node2D) -> void:
 	_stain_texture(0)
 	_shred_texture()
 	hair_texture()
-	for mat in [ghost_material(Color(0.5, 0.85, 1.0)), unshaded(), slash_material(), _additive()]:
+	var all: Array = [ghost_material(Color(0.5, 0.85, 1.0)), unshaded(), slash_material(), _additive()]
+	for path in ["effects/clash", "effects/deflect_ring", "effects/peril_seal", "enemies/dust_ring", "enemies/ghost_fire", "enemies/strike_fill"]:
+		if ResourceLoader.exists("res://%s.gdshader" % path):
+			all.append(preload("res://effects/paint_noise.gd").material("res://%s.gdshader" % path))
+	for mat in all:
 		var dot := Polygon2D.new()
 		dot.polygon = tri
 		dot.material = mat
@@ -596,32 +600,9 @@ static func unshaded() -> CanvasItemMaterial:
 
 
 ## BLOOM: bright things (fire, sparks, glints, eyes, magic) glow and bleed
-## light into the dark around them. Needs the project's 2D HDR (on), and is
-## switched off in Settings ("Bloom") for slow PCs.
+## light into the dark around them (effects/bloom.gd). Off on LOW graphics.
 static func add_glow(parent: Node) -> void:
-	var settings: Node = parent.get_tree().root.get_node_or_null("Settings") if parent.is_inside_tree() else null
-	if settings != null and "bloom" in settings and not settings.bloom:
-		return
-	var env := Environment.new()
-	env.background_mode = Environment.BG_CANVAS
-	env.glow_enabled = true
-	env.glow_normalized = false
-	env.glow_intensity = 0.55
-	env.glow_strength = 1.0
-	env.glow_bloom = 0.02
-	env.glow_hdr_threshold = 0.72
-	env.glow_hdr_scale = 2.0
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	env.set_glow_level(0, 0.0)
-	env.set_glow_level(1, 0.6)
-	env.set_glow_level(2, 1.0)
-	env.set_glow_level(3, 0.8)
-	env.set_glow_level(4, 0.5)
-	env.set_glow_level(5, 0.3)
-	var world := WorldEnvironment.new()
-	world.name = "Glow"
-	world.environment = env
-	parent.add_child(world)
+	parent.add_child(load("res://effects/bloom.gd").new())
 
 
 ## THE INK LOOK: a dark outline and a rim of light around a whole figure
@@ -692,6 +673,7 @@ static func flash_light(parent: Node, where: Vector2, color: Color, radius: floa
 	if DisplayServer.get_name() == "headless" or parent == null or not parent.is_inside_tree():
 		return
 	var light := PointLight2D.new()
+	light.range_item_cull_mask = 1 | 4      # 4 = the light map
 	light.texture = FlickerLight.soft_texture()
 	light.texture_scale = radius / 128.0
 	light.color = color

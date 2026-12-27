@@ -17,7 +17,6 @@ signal closed
 @onready var flash_slider: HSlider = $FlashRow/Slider
 @onready var flash_value: Label = $FlashRow/Value
 @onready var colorblind_box: CheckBox = $ColorblindBox
-@onready var bloom_box: CheckBox = $BloomBox
 @onready var back_button: Button = $BackButton
 
 var _last_preview_ms: int = -1000
@@ -57,7 +56,6 @@ func _ready() -> void:
 	shake_slider.value = Settings.shake_amount * 100.0
 	flash_slider.value = Settings.flash_amount * 100.0
 	colorblind_box.button_pressed = Settings.colorblind
-	bloom_box.button_pressed = Settings.bloom
 	shake_slider.value_changed.connect(func(v: float):
 		Settings.shake_amount = v / 100.0
 		Settings.apply()
@@ -67,10 +65,6 @@ func _ready() -> void:
 		Settings.apply()
 		_update_labels())
 	colorblind_box.toggled.connect(func(on: bool): Settings.colorblind = on)
-	bloom_box.toggled.connect(func(on: bool):
-		Settings.bloom = on
-		for g in get_tree().root.find_children("Glow", "WorldEnvironment", true, false):
-			g.environment.glow_enabled = on)
 	_add_controls()
 	_update_labels()
 	back_button.pressed.connect(close)
@@ -120,10 +114,10 @@ func _dress() -> void:
 	var seen: VBoxContainer = _column("SIGHT")
 	for n in ["MasterRow", "SfxRow", "MusicRow", "MuteBox"]:
 		get_node(n).reparent(heard, false)
-	for n in ["ShakeRow", "FlashRow", "RingBox", "ColorblindBox", "BloomBox"]:
+	for n in ["ShakeRow", "FlashRow", "RingBox", "ColorblindBox"]:
 		get_node(n).reparent(seen, false)
+	_add_graphics(seen)
 	colorblind_box.text = "Colour-blind colours"
-	bloom_box.text = "Glow (off for slow PCs)"
 	var h: float = 40.0 * big
 	for slider in [master_slider, sfx_slider, music_slider, shake_slider, flash_slider]:
 		var row: HBoxContainer = slider.get_parent()
@@ -142,9 +136,39 @@ func _dress() -> void:
 			row.queue_redraw()
 		slider.focus_entered.connect(light)
 		slider.focus_exited.connect(light)
-	for box in [mute_box, ring_box, colorblind_box, bloom_box]:
+	for box in [mute_box, ring_box, colorblind_box]:
 		Kit.dress_check(box, int(18 * big), h)
 	_word_button(back_button)
+
+
+## "Graphics": each press goes to the next one (Auto, High, Medium, Low).
+func _add_graphics(into: Control) -> void:
+	var b := Button.new()
+	b.name = "Graphics"
+	b.custom_minimum_size = Vector2(372 * big, 40 * big)
+	b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	for s in ["normal", "hover", "pressed", "disabled", "hover_pressed", "focus"]:
+		b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+	b.add_theme_font_override("font", Gothic.font())
+	b.add_theme_font_size_override("font_size", int(18 * big))
+	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
+		b.add_theme_color_override(c, Kit.GOLD)
+	var l := Label.new()
+	l.text = "Graphics"
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Gothic.letter(l, int(18 * big), Color(0.78, 0.755, 0.71))
+	b.add_child(l)
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	b.draw.connect(func(): Kit.row_mark(b, b.has_focus()))
+	b.mouse_entered.connect(b.grab_focus)
+	b.text = Settings.quality_name()
+	Settings.graphics_changed.connect(func(_l): b.text = Settings.quality_name())
+	b.pressed.connect(func():
+		Settings.set_quality(Settings.HIGH if Settings.quality == Settings.AUTO else Settings.quality - 1)
+		b.text = Settings.quality_name()
+		Kit.play(b, "ui_select", -12.0))
+	into.add_child(b)
 
 
 func _column(title: String) -> VBoxContainer:

@@ -51,6 +51,8 @@ static func make(color: Color, radius: float, energy: float, fire: bool = true) 
 	else:
 		light = PointLight2D.new()
 		light.energy = energy
+	light.range_item_cull_mask = 1 | 4      # 4 = the light map (levels/light_map.gd)
+	light.shadow_item_cull_mask = 1 | 4
 	light.texture = soft_texture()
 	light.texture_scale = radius / 128.0
 	light.color = color

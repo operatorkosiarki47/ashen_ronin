@@ -20,7 +20,7 @@ const Gothic = preload("res://ui/gothic.gd")
 
 var pointer: BossPointer   # the arrow at the screen edge when he's off screen
 var mind_label: Label      # what the boss has learned about you (above its name)
-var _marks: Control        # lives and damage
+var _marks: Still        # lives and damage
 var _in: float = 0.0       # sliding in at the start
 
 
@@ -53,11 +53,9 @@ func _ready() -> void:
 	mind_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	Gothic.letter(mind_label, 12, Color(0.6, 0.65, 0.7), 1)
 	$Root.add_child(mind_label)
-	_marks = Control.new()
+	_marks = Still.new(Rect2(-302, -70, 90, 28), _draw_marks)
 	_marks.name = "Marks"
-	_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_marks.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_marks.draw.connect(_draw_marks)
 	$Root.add_child(_marks)
 	if side != 0:
 		$Root.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -85,7 +83,7 @@ func _process(delta: float) -> void:
 	if _in < 1.0:
 		_in = minf(_in + delta / 0.9, 1.0)
 		$Root.modulate.a = _in
-	_marks.queue_redraw()
+	_marks.show_if([_lives(), _spent()])
 
 
 ## Two bars side by side, clear of the hero's flask and knives. Once he is
@@ -101,19 +99,30 @@ func _stand_aside(alone: float) -> void:
 	$Root.position = Vector2(middle - screen.x * 0.5 * k, screen.y * (1.0 - k) - 4.0 * (1.0 - a))
 
 
-func _draw_marks() -> void:
+func _risen() -> bool:
+	return "second_phase" in boss and boss.second_phase
+
+
+func _lives() -> int:
+	return boss.phases if boss.get("rises_again") == true or (_risen() and boss.get("grieving") != true) else 1
+
+
+func _spent() -> int:
+	return boss.phase - 1 if _risen() else 0
+
+
+func _draw_marks(ci: CanvasItem) -> void:
 	# Lives: one black sun each; a spent one is only a scratch.
-	var risen: bool = "second_phase" in boss and boss.second_phase
-	var lives: int = boss.phases if boss.get("rises_again") == true or (risen and boss.get("grieving") != true) else 1
-	var spent: int = boss.phase - 1 if risen else 0
+	var lives: int = _lives()
+	var spent: int = _spent()
 	for i in lives:
 		var at := Vector2(-288 + i * 20.0, -56)
 		if lives > 1 and i >= lives - spent:
-			_marks.draw_line(at + Vector2(-4, 4), at + Vector2(4, -4), Color(Gothic.DIM, 0.8), 1.4, true)
-			_marks.draw_line(at + Vector2(-4, -4), at + Vector2(4, 4), Color(Gothic.DIM, 0.8), 1.4, true)
+			ci.draw_line(at + Vector2(-4, 4), at + Vector2(4, -4), Color(Gothic.DIM, 0.8), 1.4, true)
+			ci.draw_line(at + Vector2(-4, -4), at + Vector2(4, 4), Color(Gothic.DIM, 0.8), 1.4, true)
 			continue
 		for k in 8:
 			var d := Vector2.from_angle(k * TAU / 8.0 + 0.2)
-			_marks.draw_line(at + d * 5.0, at + d * (9.0 if k % 2 == 0 else 7.0), Gothic.TARNISH, 1.2, true)
-		_marks.draw_circle(at, 5.6, Gothic.TARNISH)
-		_marks.draw_circle(at + Vector2(0.5, 0.6), 4.7, Gothic.SOOT)
+			ci.draw_line(at + d * 5.0, at + d * (9.0 if k % 2 == 0 else 7.0), Gothic.TARNISH, 1.2, true)
+		ci.draw_circle(at, 5.6, Gothic.TARNISH)
+		ci.draw_circle(at + Vector2(0.5, 0.6), 4.7, Gothic.SOOT)

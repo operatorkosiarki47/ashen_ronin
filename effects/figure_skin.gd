@@ -71,6 +71,7 @@ func _dress(body: Node) -> void:
 		node.texture = _picture(p)
 		node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		node.material = _lit()
+		node.light_mask = 0      # (lit by the light map)
 
 
 
@@ -80,6 +81,7 @@ static func _lit() -> ShaderMaterial:
 	if _light_mat == null:
 		_light_mat = ShaderMaterial.new()
 		_light_mat.shader = load("res://effects/figure_lit.gdshader")
+		LightMap.wear(_light_mat)
 	return _light_mat
 
 

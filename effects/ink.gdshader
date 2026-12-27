@@ -18,7 +18,7 @@ uniform float lift = 1.22;             // fighters are lit a little more than th
 uniform vec2 light_dir = vec2(-0.45, -0.9);   // where the light comes FROM (screen space)
 
 float alpha_at(vec2 uv) {
-	return texture(screen_tex, uv).a;
+	return textureLod(screen_tex, uv, 0.0).a;
 }
 
 void fragment() {
@@ -27,16 +27,21 @@ void fragment() {
 	if (c.a > 0.0001) {
 		c.rgb /= c.a;   // the group buffer is premultiplied
 	}
-	// Outline: the most opaque neighbour within `outline` pixels.
-	float around = 0.0;
-	for (int k = 0; k < 8; k++) {
-		float a = float(k) * 0.785398;
-		around = max(around, alpha_at(SCREEN_UV + vec2(cos(a), sin(a)) * px * outline));
-	}
-	float beyond = 0.0;
-	for (int k = 0; k < 12; k++) {
-		float a = float(k) * 0.523599;
-		beyond = max(beyond, alpha_at(SCREEN_UV + vec2(cos(a), sin(a)) * px * (outline + halo)));
+	// Outline: the most opaque neighbour within `outline` pixels. (Nothing to
+	// look for inside him, nor where there is nobody near: most of the area.)
+	float around = c.a;
+	float beyond = c.a;
+	if (c.a < 0.99) {
+		for (int k = 0; k < 12; k++) {
+			float a = float(k) * 0.523599;
+			beyond = max(beyond, alpha_at(SCREEN_UV + vec2(cos(a), sin(a)) * px * (outline + halo)));
+		}
+		if (beyond > 0.004) {
+			for (int k = 0; k < 8; k++) {
+				float a = float(k) * 0.785398;
+				around = max(around, alpha_at(SCREEN_UV + vec2(cos(a), sin(a)) * px * outline));
+			}
+		}
 	}
 	// Rim: inside the figure, but the pixels toward the light are empty.
 	vec2 toward = normalize(light_dir) * px;

@@ -450,7 +450,8 @@ static func picture(host: Node, size: Vector2, painter: Callable) -> Dictionary:
 	canvas.size = Vector2i(size.ceil())
 	canvas.transparent_bg = true
 	canvas.disable_3d = true
-	canvas.msaa_2d = Viewport.MSAA_4X
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility":   # (OpenGL has none; the baked pictures do)
+		canvas.msaa_2d = Viewport.MSAA_4X
 	canvas.gui_disable_input = true
 	canvas.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var art := Node2D.new()

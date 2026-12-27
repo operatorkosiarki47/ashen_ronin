@@ -42,7 +42,6 @@ const PaintNoise = preload("res://effects/paint_noise.gd")
 
 const WALL_THICK: float = 30.0
 const WALL_HEIGHT: float = 190.0
-const AIR_LIGHT: int = 2        # the light layer of the fog banks
 const PIT_LAYER: int = 32       # pits stop feet (layer 6), but nothing that flies
 const NAV_CELL: float = 40.0    # the bosses' map of the floor, in squares this big
 const NAV_MARGIN: float = 36.0  # ...how far they keep from walls and pits
@@ -287,6 +286,8 @@ func _ready() -> void:
 	# The floor.
 	var ground := FloorArt.new()
 	ground.decor = self
+	if DisplayServer.get_name() != "headless":
+		add_child(preload("res://levels/light_map.gd").new(self, Rect2(-w - 320, top - 460, w * 2 + 640, bottom - top + 760)))
 	bake(ground, Rect2(-w - 120, top - 120, w * 2 + 240, bottom - top + 240), -10)
 	# Walls: solid all around, following the outline.
 	_solid_edge()
@@ -339,7 +340,6 @@ func _ready() -> void:
 	pool.name = "Daylight"
 	pool.position = Vector2(0, 40)
 	pool.set_meta("no_shadow", true)
-	pool.range_item_cull_mask = 1 | AIR_LIGHT
 	add_child(pool)
 	if theme in ["cathedral", "ruins", "henge", "glacier", "peak", "eclipse", "forest"]:   # and what the dead sun still gives
 		var moon := FlickerLight.make(Color(0.78, 0.84, 0.95), 820.0, 0.5, false)
@@ -778,7 +778,7 @@ func bake(art: Node2D, area: Rect2, z: int) -> void:
 	picture.position = area.position
 	picture.scale = Vector2.ONE / BAKE_SCALE
 	picture.z_index = z
-	picture.material = PaintNoise.material("res://effects/floor_detail.gdshader", shown)
+	picture.material = LightMap.wear(PaintNoise.material("res://effects/floor_detail.gdshader", shown))
 	picture.material.set_shader_parameter("slope_tex", slopes.get_texture())
 	for x in range(0, size.x, FloorTile.SIZE):
 		for y in range(0, size.y, FloorTile.SIZE):
@@ -787,6 +787,7 @@ func bake(art: Node2D, area: Rect2, z: int) -> void:
 			tile.part = Rect2(x, y, mini(FloorTile.SIZE, size.x - x), mini(FloorTile.SIZE, size.y - y))
 			tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			tile.use_parent_material = true
+			tile.light_mask = 0      # (lit by the light map)
 			picture.add_child(tile)
 	add_child(picture)
 	# Keep the finished picture, throw the canvases away (they hold a lot of video memory).
@@ -929,11 +930,12 @@ func _add_fog(count: int, alpha: float) -> void:
 		fog.texture = FlickerLight.soft_texture()
 		fog.scale = Vector2(randf_range(3.0, 5.0), randf_range(1.2, 1.8))
 		fog.position = Vector2(randf_range(-cfg.half_width, cfg.half_width), randf_range(cfg.top, cfg.bottom))
-		fog.modulate = Color(0.5, 0.5, 0.51, alpha * CALM)
+		# (so faint that only the daylight mattered on it: put into its colour)
+		fog.modulate = Color(0.72, 0.735, 0.77, alpha * CALM)
+		fog.light_mask = 0
 		fog.z_index = 15
 		fog.speed = randf_range(8.0, 22.0) * (1 if randf() < 0.5 else -1)
 		fog.limit = cfg.half_width + 300.0
-		fog.light_mask = AIR_LIGHT   # (so faint that only the daylight matters on it)
 		add_child(fog)
 
 
@@ -1025,6 +1027,20 @@ func _add_post_fx() -> void:
 	layer.add_child(rect)
 	add_child(layer)
 	GameFeel.add_glow(self)
+	var settings: Node = get_node_or_null("/root/Settings")
+	if settings != null:
+		settings.graphics_changed.connect(_fit_graphics)
+		_fit_graphics.call_deferred(settings.level)
+
+
+## Lower graphics levels (effects/settings.gd) leave out what is only air.
+func _fit_graphics(level: int) -> void:
+	if not is_inside_tree():
+		return
+	get_node("Atmosphere").visible = level > 1
+	for light in get_tree().get_nodes_in_group("shadow_lights"):
+		light.shadow_enabled = level > 0
+		light.shadow_filter = Light2D.SHADOW_FILTER_PCF13 if level > 1 else Light2D.SHADOW_FILTER_PCF5
 
 
 # ============================ DANGERS: hazards and barrels ============================
