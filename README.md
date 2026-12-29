@@ -24,6 +24,20 @@ Download `ashen_ronin_windows.zip` from the **Releases** page, unzip it and run
 
 New here? Pick **Tutorial** in the menu: seven short lessons, about two minutes.
 
+## Update to a new version
+
+The game does not update itself. To get a newer version:
+
+1. Close the game.
+2. Download `ashen_ronin_windows.zip` from the
+   [latest release](https://github.com/operatorkosiarki47/ashen_ronin/releases/latest).
+3. Unzip it into the folder where you keep the game and choose
+   *Replace the file* when Windows asks.
+4. Run `ashen_ronin.exe`.
+
+Your progress and settings are safe: they are kept apart from the game, in
+`%APPDATA%\Godot\app_userdata\Ashen Ronin`. Don't delete that folder.
+
 ## Controls
 
 | Action | Key |
